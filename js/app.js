@@ -4200,9 +4200,10 @@
     const sbq = creditSaisieBq(), ouvert = versementOuvert();
     const reste = resteAVerser(sbq);
     if (document.activeElement !== $("#cv-montant")) $("#cv-montant").value = reste > 0 ? reste : "";
-    $("#cv-save").disabled = !sbq || reste <= 0 || !ouvert;
-    $("#cv-form").classList.toggle("hidden", !ouvert);
-    $("#cv-ferme").classList.toggle("hidden", ouvert || !canCreditSaisie());
+    // Le formulaire reste visible tous les jours ; c'est au moment de verser qu'on rappelle « le 1er ou le 2 »
+    $("#cv-save").disabled = !sbq || reste <= 0;
+    $("#cv-form").classList.remove("hidden");
+    $("#cv-ferme").classList.add("hidden");
     $("#cv-ferme").innerHTML = ouvert ? "" : "🔒 Le reversement de la commission se fait uniquement <b>le 1er et le 2 de chaque mois</b> (commission du mois écoulé). Prochaine ouverture : <b>" + fmtDate(premierDuMois(addDays(premierDuMois(t), 32))) + "</b>.";
 
     // Recharge : montant proposé automatiquement (dotation du réseau)
@@ -4445,7 +4446,7 @@
     if (!canCreditSaisie()) return toast("Vous n'êtes pas autorisé à reverser la commission (case « Contrôle Crédit » dans RH → Autorisations).");
     if (!bq) return toast("Choisissez une boutique.");
     if (!(montant > 0)) return toast("Indiquez le montant versé.");
-    if (!versementOuvert()) return toast("Le reversement se fait uniquement le 1er et le 2 de chaque mois.");
+    if (!versementOuvert()) return toast("🔒 Le reversement se fait le 1er ou le 2 du mois (prochain : " + fmtDate(premierDuMois(addDays(premierDuMois(today()), 32))) + ").");
     const reste = resteAVerser(bq);
     if (montant > reste) return toast("Le versement dépasse la commission à reverser (" + money0(reste) + ").");
     const row = { boutique: bq, cc: isAdmin() ? null : me.cc, mois: premierDuMois(today()), montant, mode: $("#cv-mode").value, note: "", saisi_par: me.nom || me.email || "" };
