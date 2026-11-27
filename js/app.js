@@ -1378,9 +1378,9 @@
   // Toutes les cases (cartes de chiffres) de l'application sont cliquables :
   // si elles n'ont pas d'action propre, elles amènent au détail (le premier cadre qui suit les cases)
   document.addEventListener("click", (e) => {
-    const k = e.target.closest(".kpis .kpi, .fg-card, .mini, .kpi-hero .kpi"); if (!k) return;
-    if (e.target.closest("input, select, button, a, textarea") || k.querySelector("input, select") || k.matches("[data-kpi-go], [data-fsv], [data-alert-go]")) return;
-    const zone = k.closest(".kpis, .frigo-cards, .fd-mini, .kpi-hero") || k.parentElement;
+    const k = e.target.closest(".kpis .kpi, .fg-card, .mini, .kpi-hero .kpi, .op-card, .solde-card, .perf-card, .hc-stat, .com-big, .crr-card, .perm-card, .dc-sansvente, .rep-mini"); if (!k) return;
+    if (e.target.closest("input, select, button, a, textarea") || k.querySelector("input, select") || k.matches("[data-kpi-go], [data-fsv], [data-alert-go], [data-go-filtre], .cliquable[data-crr-bq]")) return;
+    const zone = k.closest(".kpis, .frigo-cards, .fd-mini, .kpi-hero, .op-cards, .hc-stats, .hello-cc, .report-grid") || k.parentElement;
     let cible = zone.nextElementSibling;
     while (cible && (cible.offsetHeight < 20 || !cible.matches(".card, .table-wrap, details, .card-list, .grid2, .report-grid, .op-cards"))) cible = cible.nextElementSibling;
     if (!cible) { const v = k.closest(".view"); cible = v && [...v.querySelectorAll(".card")].find((c) => c.offsetHeight > 20 && !c.contains(k) && (k.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); }
