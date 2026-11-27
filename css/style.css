@@ -1353,3 +1353,9 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
 
 /* Simplification (17/11/2026) : textes d'explication masqués */
 .explication { display: none !important; }
+
+/* Alertes « À surveiller » cliquables */
+.alert-item.cliquable { cursor: pointer; position: relative; padding-right: 30px; transition: transform .12s, box-shadow .12s; }
+.alert-item.cliquable:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(11, 18, 48, .12); }
+.alert-item .alert-go { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 1.4rem; font-weight: 800; opacity: .45; }
+.alert-item.cliquable:hover .alert-go { opacity: .9; }
