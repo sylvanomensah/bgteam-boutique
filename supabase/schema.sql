@@ -1225,7 +1225,7 @@ alter table public.credit_soldes enable row level security;
 -- Tous les CC de la boutique voient le crédit (achats, soldes, commissions) ; seuls les CC autorisés saisissent
 drop policy if exists credit_soldes_select on public.credit_soldes;
 create policy credit_soldes_select on public.credit_soldes for select to authenticated
-  using (public.is_global() or (public.is_member() and boutique = public.my_boutique()));
+  using (public.is_global() or public.can_gerer_commissions() or (public.is_member() and boutique = public.my_boutique())); -- Edwige (Dashboard) voit le contrôle de toutes les boutiques
 -- Contrôle du crédit restant (lu sur la puce) : fait chaque soir par un CC de la boutique, une seule fois par jour
 -- (aujourd'hui, ou la veille en rattrapage) ; l'admin peut enregistrer n'importe quel jour et corriger.
 drop policy if exists credit_soldes_insert on public.credit_soldes;
