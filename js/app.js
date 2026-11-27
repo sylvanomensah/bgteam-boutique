@@ -1375,6 +1375,19 @@
     } else show(vue);
     window.scrollTo({ top: 0 });
   });
+  // Toutes les cases (cartes de chiffres) de l'application sont cliquables :
+  // si elles n'ont pas d'action propre, elles amènent au détail (le premier cadre qui suit les cases)
+  document.addEventListener("click", (e) => {
+    const k = e.target.closest(".kpis .kpi, .fg-card, .mini, .kpi-hero .kpi"); if (!k) return;
+    if (e.target.closest("input, select, button, a, textarea") || k.querySelector("input, select") || k.matches("[data-kpi-go], [data-fsv], [data-alert-go]")) return;
+    const zone = k.closest(".kpis, .frigo-cards, .fd-mini, .kpi-hero") || k.parentElement;
+    let cible = zone.nextElementSibling;
+    while (cible && (cible.offsetHeight < 20 || !cible.matches(".card, .table-wrap, details, .card-list, .grid2, .report-grid, .op-cards"))) cible = cible.nextElementSibling;
+    if (!cible) { const v = k.closest(".view"); cible = v && [...v.querySelectorAll(".card")].find((c) => c.offsetHeight > 20 && !c.contains(k) && (k.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); }
+    if (!cible) return;
+    cible.scrollIntoView({ behavior: "smooth", block: "start" });
+    cible.classList.remove("bloc-flash"); void cible.offsetWidth; cible.classList.add("bloc-flash");
+  });
   function renderDashboard() {
     renderDashCom();
     if (dashFgPage) { renderDashFg(); return; }

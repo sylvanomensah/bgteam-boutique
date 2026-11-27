@@ -1363,3 +1363,8 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
 #rc-kpis .kpi.cliquable { cursor: pointer; transition: transform .12s, box-shadow .12s; }
 #rc-kpis .kpi.cliquable:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(11, 18, 48, .14); }
 .card.bloc-flash { animation: blocflash .8s ease-out; }
+/* Toutes les cases de chiffres sont cliquables */
+.kpis .kpi, .fg-card, .fd-mini .mini { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.kpis .kpi:hover, .fg-card:hover, .fd-mini .mini:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(11, 18, 48, .14); }
+.kpis .kpi.kpi-saisie, .kpis .kpi.kpi-saisie:hover { cursor: default; transform: none; }
+.bloc-flash { animation: blocflash .8s ease-out; }
