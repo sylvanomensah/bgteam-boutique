@@ -1359,3 +1359,7 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
 .alert-item.cliquable:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(11, 18, 48, .12); }
 .alert-item .alert-go { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 1.4rem; font-weight: 800; opacity: .45; }
 .alert-item.cliquable:hover .alert-go { opacity: .9; }
+/* Récap crédit : cases cliquables */
+#rc-kpis .kpi.cliquable { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+#rc-kpis .kpi.cliquable:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(11, 18, 48, .14); }
+.card.bloc-flash { animation: blocflash .8s ease-out; }

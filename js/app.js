@@ -4288,6 +4288,12 @@
   function venteJourChoisi(bq) { return isAdmin() && $("#cs-date").value ? $("#cs-date").value : venteCible(bq); }
   // Récap d'un mois : crédits achetés YAS / MOOV, commission générée, historiques
   ["#rc-rech-q", "#rc-clot-q", "#rc-ventes-q", "#rc-vers-q"].forEach((id) => $(id).addEventListener("input", () => renderCredit()));
+  $("#rc-kpis").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-kpi-go]"); if (!c) return;
+    const t = $(c.dataset.kpiGo); const card = t && t.closest(".card"); if (!card) return;
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    card.classList.remove("bloc-flash"); void card.offsetWidth; card.classList.add("bloc-flash");
+  });
   function renderRecapCredit(scope) {
     const mois = $("#cr-mois").value || today().slice(0, 7), codes = scope.map((b) => b.code), s = (l, f) => l.reduce((a, x) => a + f(x), 0);
     const nomMois = fmtMonth(mois + "-01");
@@ -4316,6 +4322,8 @@
         '</b></td><td class="num"><b>' + money0(s(moov, (x) => x.montant)) + '</b></td><td class="num pos"><b>' + money0(s(ach, (x) => x.commission)) + "</b></td></tr>";
     }
     const heure = (d) => d ? new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "—";
+    // Cases cliquables : vont au tableau correspondant du récap
+    [...$("#rc-kpis").children].forEach((c, i) => { const cible = ["#rc-rech", "#rc-ventes", "#rc-rech", "#rc-vers"][i]; if (cible) { c.dataset.kpiGo = cible; c.classList.add("cliquable"); c.title = "Voir le détail"; } });
     $("#rc-rech").innerHTML = ach.length ? ach.slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt))).map((x) =>
       "<tr><td>" + fmtDate(x.date) + "</td><td>" + heure(x.createdAt) + "</td><td>" + esc(boutiqueName(x.boutique)) + "</td><td>" + logoOp(x.op, true) + '</td><td class="num">' + money0(x.montant) +
       '</td><td class="num pos">+' + money0(x.commission) + "</td><td>" + esc(x.saisiPar || "—") + "</td></tr>").join("")
