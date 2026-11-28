@@ -1422,12 +1422,11 @@
     const all = metrics(du, au, "ALL");
     const td = (v, cls) => '<td class="num ' + (cls || "") + '">' + money(Math.round(v)) + "</td>";
     $("#tb-bq-period").textContent = "(" + periodLabel(dash.periode, dash.ref) + ")";
-    $("#tb-bq-table").innerHTML = '<thead><tr><th>Boutique</th><th class="num">Chiffre d\'affaires</th><th class="num">Coût d\'achat</th><th class="num">Marge brute</th><th class="num">Charges</th><th class="num">Bénéfice net</th><th class="num">Marge nette</th><th class="num">Tickets</th><th>Évolution du CA</th><th class="num">Ruptures</th></tr></thead><tbody>' +
+    $("#tb-bq-table").innerHTML = '<thead><tr><th>Boutique</th><th class="num">Chiffre d\'affaires</th><th class="num">Coût d\'achat</th><th class="num">Bénéfice net</th><th class="num">Marge nette</th><th class="num">Tickets</th><th>Évolution du CA</th><th class="num">Ruptures</th></tr></thead><tbody>' +
       rows.map(({ b, m: x, pm: px, st }) => '<tr class="clickable' + (bq === b.code ? " selected" : "") + '" data-tb-bq="' + esc(b.code) + '"><td><b>' + esc(b.nom) + "</b>" + (b.actif ? "" : ' <span class="badge mute">inactive</span>') + "</td>" +
-        td(x.ca) + td(x.cogs) + td(x.marge) + td(x.charges) + td(x.net, x.net < 0 ? "neg" : "pos") + '<td class="num">' + pct(x.net, x.ca) + " %</td>" + '<td class="num">' + num(x.tickets) + "</td><td>" +
+        td(x.ca) + td(x.cogs) + td(x.net, x.net < 0 ? "neg" : "pos") + '<td class="num">' + pct(x.net, x.ca) + " %</td>" + '<td class="num">' + num(x.tickets) + "</td><td>" +
         deltaHtml(x.ca, px.ca, true).replace('class="delta', 'class="kpi-inline delta') + '</td><td class="num ' + (st.rupt.length ? "neg" : "") + '">' + st.rupt.length + "</td></tr>").join("") +
-      '<tr><td><i>Charges générales (non affectées)</i></td><td></td><td></td><td></td>' + td(general) + td(-general, general ? "neg" : "") + "<td></td><td></td><td></td><td></td></tr>" +
-      '<tr class="total"><td>BÉNÉFICE GLOBAL</td>' + td(all.ca) + td(all.cogs) + td(all.marge) + td(all.charges) + td(all.net, all.net < 0 ? "neg" : "pos") + '<td class="num">' + pct(all.net, all.ca) + " %</td>" +
+      '<tr class="total"><td>BÉNÉFICE GLOBAL</td>' + td(all.ca) + td(all.cogs) + td(all.net, all.net < 0 ? "neg" : "pos") + '<td class="num">' + pct(all.net, all.ca) + " %</td>" +
       '<td class="num">' + num(all.tickets) + "</td><td></td><td></td></tr></tbody>";
 
     // 3. Alertes de pilotage
