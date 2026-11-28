@@ -1881,6 +1881,21 @@ grant execute on function public.admin_pin_existe() to authenticated;
 grant execute on function public.admin_pin_verifier(text) to authenticated;
 grant execute on function public.admin_pin_definir(text, text) to authenticated;
 
+-- Versements de commission : photo du message de la transaction (Paiement marchand), n° de transaction unique
+alter table public.credit_versements add column if not exists recu_path text;
+alter table public.credit_versements add column if not exists tx_id text;
+alter table public.credit_versements add column if not exists recu_infos jsonb;
+create unique index if not exists credit_versements_tx_unique on public.credit_versements (tx_id) where tx_id is not null and tx_id <> '';
+drop policy if exists recus_insert on storage.objects;
+create policy recus_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'recus' and (
+    (public.can_entrees() and (name like 'courses/%' or name like 'remontees/%'))
+    or ((public.is_admin() or public.can_credit()) and name like 'commissions/%')));
+drop policy if exists recus_select on storage.objects;
+create policy recus_select on storage.objects for select to authenticated using (bucket_id = 'recus' and public.is_member()
+  and (public.is_admin() or public.is_global() or public.can_entrees() or public.can_frigo_dotation()
+       or (name like 'commissions/%' and (public.can_gerer_commissions() or public.can_credit()))));
+
 -- Temps réel : diffuse les nouvelles ventes, entrées et courses aux écrans ouverts
 -- (les règles de sécurité ci-dessus s'appliquent aussi à cette diffusion).
 do $$

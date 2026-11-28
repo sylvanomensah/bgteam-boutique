@@ -208,7 +208,7 @@
       retraits: retraits.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant), note: x.note || "", saisiPar: x.saisi_par || "" })),
       crAchats: crAchats.map((x) => ({ id: x.id, boutique: x.boutique, cc: x.cc ? String(x.cc) : "", date: x.date, op: x.operateur, montant: Number(x.montant), commission: Number(x.commission),
         reference: x.reference || "", saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
-      crVers: crVers.map((x) => ({ id: x.id, boutique: x.boutique, cc: x.cc ? String(x.cc) : "", mois: x.mois, montant: Number(x.montant), mode: x.mode, note: x.note || "",
+      crVers: crVers.map((x) => ({ recuPath: x.recu_path || "", txId: x.tx_id || "", id: x.id, boutique: x.boutique, cc: x.cc ? String(x.cc) : "", mois: x.mois, montant: Number(x.montant), mode: x.mode, note: x.note || "",
         statut: x.statut, recuPar: x.recu_par || "", saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
       crSoldes: crSoldes.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, op: x.operateur, solde: Number(x.solde), saisiPar: x.saisi_par || "", at: x.updated_at || x.created_at || "" })),
       fgCourses: fgCourses.map((x) => {
@@ -1215,7 +1215,7 @@
     $("#dc-vers-bloc").classList.toggle("hidden", !db.crVers.some((v) => codes.includes(v.boutique) && v.statut !== "Reçue"));
     const vers = db.crVers.filter((v) => codes.includes(v.boutique) && v.statut !== "Reçue").sort((a, b) => (a.statut === "Reçue") - (b.statut === "Reçue") || String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 60);
     $("#dc-vers").innerHTML = vers.length ? vers.map((v) => "<tr><td>" + (v.createdAt ? new Date(v.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—") + "</td><td>" + esc(boutiqueName(v.boutique)) +
-      "</td><td>" + esc(v.cc ? ccName(v.cc) : "Admin") + '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(v.mode || "") + "</td><td>" +
+      "</td><td>" + esc(v.cc ? ccName(v.cc) : "Admin") + '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(v.mode || "") + (v.recuPath ? ' <button class="btn small" data-cv-photo="' + esc(v.recuPath) + '">📷 Voir</button>' : "") + "</td><td>" +
       (v.statut === "Reçue" ? '<span class="badge ok">✓ Reçue</span> <small class="muted">' + esc(v.recuPar || "") + "</small>"
         : '<button class="btn small success" data-dc-recu="' + v.id + '">✓ J\'ai reçu ' + money0(v.montant) + "</button>") + "</td></tr>").join("")
       : '<tr><td colspan="6" class="empty">Aucun versement déclaré.</td></tr>';
@@ -4197,6 +4197,7 @@
         '<div class="info-row"><span>' + (v.createdAt ? new Date(v.createdAt).toLocaleDateString("fr-FR") : "—") + " · <b>" + money0(v.montant) + "</b> (" + esc(v.mode || "") + ")</span><span>" +
         (v.statut === "Reçue" ? '<span class="badge ok">✓ Validé' + (v.recuPar ? " par " + esc(v.recuPar) : "") + "</span>" : '<span class="badge warn">⏳ En attente de validation</span>') + "</span></div>").join("");
     }
+    syncCvPhoto();
     const sbq = creditSaisieBq(), ouvert = versementOuvert();
     const reste = resteAVerser(sbq);
     if (document.activeElement !== $("#cv-montant")) $("#cv-montant").value = reste > 0 ? reste : "";
@@ -4265,7 +4266,7 @@
     $("#cv-rows").innerHTML = vers.length ? vers.map((v) => {
       const canDel = admin || (v.createdBy === me.id && v.statut === "Déclarée" && Date.now() - new Date(v.createdAt).getTime() < EDIT_WINDOW_MS);
       return "<tr><td>" + new Date(v.createdAt).toLocaleDateString("fr-FR") + "</td><td>" + heureDe(v.createdAt) + "</td><td>" + esc(boutiqueName(v.boutique)) + "</td><td>" + (v.cc ? esc(ccName(v.cc)) : "Admin") +
-        '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(v.mode) + "</td><td>" +
+        '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(v.mode) + (v.recuPath ? ' <button class="btn small" data-cv-photo="' + esc(v.recuPath) + '">📷 Voir</button>' : "") + "</td><td>" +
         (v.statut === "Reçue" ? '<span class="badge ok">✓ Reçu par l\'admin</span>' : '<span class="badge warn">⏳ En attente</span>') + "</td><td>" +
         (admin ? '<button class="btn small' + (v.statut === "Reçue" ? "" : " success") + '" data-cv-recu="' + v.id + '" data-v="' + (v.statut === "Reçue" ? "0" : "1") + '">' + (v.statut === "Reçue" ? "Annuler" : "✓ Argent reçu") + "</button> " : "") +
         (canDel ? '<button class="btn small danger" data-cv-del="' + v.id + '">✕</button>' : "") + "</td></tr>";
@@ -4351,7 +4352,7 @@
     ["#rc-clot", "#rc-ventes"].forEach((id) => { listeSemaines(id, id + "-dates"); limiter3(id, $(id + "-q").value); });
     $("#rc-vers").innerHTML = vers.length ? vers.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map((v) =>
       "<tr><td>" + new Date(v.createdAt).toLocaleDateString("fr-FR") + "</td><td>" + heureDe(v.createdAt) + "</td><td>" + esc(boutiqueName(v.boutique)) + "</td><td>" + (v.cc ? esc(ccName(v.cc)) : "Admin") +
-      '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(v.mode) + "</td><td>" +
+      '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(v.mode) + (v.recuPath ? ' <button class="btn small" data-cv-photo="' + esc(v.recuPath) + '">📷 Voir</button>' : "") + "</td><td>" +
       (v.statut === "Reçue" ? '<span class="badge ok">✓ Reçu</span>' : '<span class="badge warn">⏳ En attente</span>') + "</td></tr>").join("")
       : '<tr><td colspan="7" class="empty">Aucun versement en ' + esc(nomMois) + ".</td></tr>";
     listeSemaines("#rc-vers", "#rc-vers-dates"); limiter3("#rc-vers", $("#rc-vers-q").value);
@@ -4441,6 +4442,38 @@
     };
     dlg.showModal();
   });
+  let cvPhotoBlob = null, cvOcr = null, cvOcrEnCours = false;
+  function syncCvPhoto() {
+    const avecRecu = $("#cv-mode").value !== "Espèces";
+    $("#cv-photo-zone").classList.toggle("hidden", !avecRecu);
+    let lecture = "";
+    const code = String(db.settings.paiement_code || "").replace(/\D/g, "");
+    if (cvPhotoBlob && cvOcrEnCours) lecture = '<span class="ocr-info">🔎 Lecture automatique du message…</span>';
+    else if (cvPhotoBlob && cvOcr && cvOcr.lu) lecture = '<span class="ocr-info ok">✅ Lu : ' + money0(cvOcr.montant) + " · N° " + esc(cvOcr.tx) + (cvOcr.marchand ? " · code marchand " + esc(code) + " ✓" : code ? ' · <b class="neg">code marchand ' + esc(code) + " non trouvé</b>" : "") + "</span>";
+    else if (cvPhotoBlob && cvOcr) lecture = '<span class="ocr-info warn">⚠ Message mal lu : l\u2019admin vérifiera la photo.</span>';
+    $("#cv-photo-preview").innerHTML = cvPhotoBlob ? '<img src="' + URL.createObjectURL(cvPhotoBlob) + '" alt="Message de la transaction"><div class="ocr-col">' + lecture + '<button type="button" class="btn small danger" id="cv-photo-rm">Retirer</button></div>' : "";
+  }
+  $("#cv-mode").addEventListener("change", syncCvPhoto);
+  $("#cv-photo").addEventListener("change", async (e) => {
+    const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+    try { cvPhotoBlob = await compressImage(file); } catch (er) { cvPhotoBlob = null; return toast("Photo illisible, réessayez."); }
+    cvOcr = null; cvOcrEnCours = true; syncCvPhoto();
+    try {
+      const T = await loadTesseract();
+      const res = await Promise.race([T.recognize(cvPhotoBlob, "eng"), new Promise((_, rej) => setTimeout(() => rej(new Error("délai dépassé")), 60000))]);
+      const texte = res && res.data ? res.data.text : "", code = String(db.settings.paiement_code || "").replace(/\D/g, "");
+      cvOcr = Object.assign(lireRecu(texte), { marchand: !!code && texte.replace(/\D/g, "").includes(code) });
+      if (cvOcr.montant && document.activeElement !== $("#cv-montant")) $("#cv-montant").value = cvOcr.montant;
+    } catch (er) { cvOcr = { lu: false, erreur: errMsg(er) }; }
+    cvOcrEnCours = false; syncCvPhoto();
+  });
+  $("#cv-photo-preview").addEventListener("click", (e) => { if (e.target.closest("#cv-photo-rm")) { cvPhotoBlob = null; cvOcr = null; syncCvPhoto(); } });
+  // N° de transaction déjà utilisé (versements de commission et remontées de fonds)
+  const txDejaUtilise = (tx) => { const n = String(tx || "").replace(/\D/g, ""); return n.length >= 6 && (db.crVers.some((v) => v.txId === n) || db.remontees.some((r) => r.txId === n)); };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-cv-photo]"); if (!b) return;
+    signedPhotoUrl(b.dataset.cvPhoto).then((u) => showPhoto(u, "Message de la transaction"), () => toast("Photo indisponible."));
+  });
   $("#cv-save").addEventListener("click", (e) => {
     const bq = creditSaisieBq(), montant = Number($("#cv-montant").value);
     if (!canCreditSaisie()) return toast("Vous n'êtes pas autorisé à reverser la commission (case « Contrôle Crédit » dans RH → Autorisations).");
@@ -4449,8 +4482,23 @@
     if (!versementOuvert()) return toast("🔒 Le reversement se fait le 1er ou le 2 du mois (prochain : " + fmtDate(premierDuMois(addDays(premierDuMois(today()), 32))) + ").");
     const reste = resteAVerser(bq);
     if (montant > reste) return toast("Le versement dépasse la commission à reverser (" + money0(reste) + ").");
-    const row = { boutique: bq, cc: isAdmin() ? null : me.cc, mois: premierDuMois(today()), montant, mode: $("#cv-mode").value, note: "", saisi_par: me.nom || me.email || "" };
-    act(async () => chk(await sb.from("credit_versements").insert(row)), "Versement de " + money0(montant) + " déclaré. Le solde diminuera quand l'admin confirmera la réception.", e.target);
+    const mode = $("#cv-mode").value, avecRecu = mode !== "Espèces";
+    if (avecRecu && !cvPhotoBlob && !isAdmin()) return toast("Joignez la photo du message de la transaction (📷).");
+    if (avecRecu && cvPhotoBlob && cvOcrEnCours) return toast("Lecture du message en cours, patientez quelques secondes.");
+    if (cvOcr && cvOcr.lu && cvOcr.montant && cvOcr.montant !== montant) return toast("Le montant du message (" + money0(cvOcr.montant) + ") ne correspond pas au montant déclaré (" + money0(montant) + ").");
+    if (cvOcr && cvOcr.tx && txDejaUtilise(cvOcr.tx)) return toast("⛔ Ce message (N° " + cvOcr.tx + ") a déjà servi pour un autre versement.");
+    if (cvOcr && cvOcr.lu && db.settings.paiement_code && !cvOcr.marchand && !confirm("Le code marchand " + db.settings.paiement_code + " n\u2019a pas été trouvé sur la photo. Envoyer quand même ? (l\u2019admin vérifiera)")) return;
+    const row = { boutique: bq, cc: isAdmin() ? null : me.cc, mois: premierDuMois(today()), montant, mode, note: "", saisi_par: me.nom || me.email || "" };
+    if (cvOcr && cvOcr.tx) { row.tx_id = String(cvOcr.tx).replace(/\D/g, ""); row.recu_infos = { montant: cvOcr.montant, tx: cvOcr.tx, marchand: !!cvOcr.marchand }; }
+    act(async () => {
+      if (avecRecu && cvPhotoBlob) {
+        const path = "commissions/" + today().slice(0, 7) + "/" + uuid() + ".jpg";
+        chk(await sb.storage.from("recus").upload(path, cvPhotoBlob, { contentType: "image/jpeg", upsert: false }));
+        row.recu_path = path;
+      }
+      chk(await sb.from("credit_versements").insert(row));
+      cvPhotoBlob = null; cvOcr = null; syncCvPhoto();
+    }, "Versement de " + money0(montant) + " déclaré. Edwige (ou l'admin) le validera après vérification.", e.target);
   });
   // Contrôle du crédit restant lu sur la puce (hier d'abord si oublié), confirmé par « Oui »
   $("#cs-save").addEventListener("click", (e) => {
