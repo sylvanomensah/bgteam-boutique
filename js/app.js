@@ -4910,8 +4910,18 @@
       "<table><thead><tr><th>Jour</th><th>Boutique</th><th class=\"n\">Surplus</th><th>Déclaré par</th></tr></thead><tbody>" +
       liste.filter((r) => r.montant > 0).map((r) => "<tr><td>" + esc(jourLong(r.date)) + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.montant) + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
       "</tbody><tfoot><tr><td colspan=\"2\">TOTAL (" + liste.filter((r) => r.montant > 0).length + " jour(s) avec surplus)</td><td class=\"n\">" + money0(total) + "</td><td></td></tr></tfoot></table>" +
-      "<script>window.onload=function(){window.print();}</script></body></html>");
+      pdfControleGG(bq, mois) + "<script>window.onload=function(){window.print();}</script></body></html>");
   });
+  // Contrôle définitif des GG du mois (enregistré en fin de mois) ajouté au PDF des surplus
+  function pdfControleGG(bq, mois) {
+    const ctrl = (db.bet || []).filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois && r.date === lastDayOfMonth(mois + "-01"));
+    if (!ctrl.length) return "<p><i>Contrôle des GG du mois : pas encore enregistré (il se fait le " + fmtDate(lastDayOfMonth(mois + "-01")) + ").</i></p>";
+    const T = (f) => ctrl.reduce((a, r) => a + f(r), 0), ec = T(betEcart);
+    return "<h3>Contrôle définitif des GG — " + esc(fmtMonth(mois + "-01")) + "</h3><table><thead><tr><th>Boutique</th><th class=\"n\">GG Rapide</th><th class=\"n\">GG Zone</th><th class=\"n\">Total fond remonté</th><th class=\"n\">Écart</th><th>Saisi par</th></tr></thead><tbody>" +
+      ctrl.map((r) => "<tr><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.rapide) + "</td><td class=\"n\">" + money0(r.zone) + "</td><td class=\"n\">" + money0(r.fonds) + "</td><td class=\"n\"><b>" + (betEcart(r) > 0 ? "+" : "") + money0(betEcart(r)) + "</b></td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
+      "</tbody>" + (ctrl.length > 1 ? "<tfoot><tr><td>TOTAL</td><td class=\"n\">" + money0(T((r) => r.rapide)) + "</td><td class=\"n\">" + money0(T((r) => r.zone)) + "</td><td class=\"n\">" + money0(T((r) => r.fonds)) + "</td><td class=\"n\">" + (ec > 0 ? "+" : "") + money0(ec) + "</td><td></td></tr></tfoot>" : "") + "</table>" +
+      "<p>Écart = Total fond remonté − (GG Rapide + GG Zone). Négatif = il manque de l'argent.</p>";
+  }
   // 📊 Export Excel des surplus du mois : admin et CC 01 (Nic) seulement
   const peutExcelBet = () => isAdmin() || (!!me && /^0*1$/.test(String(me.cc || "")));
   $("#bet-rem-xls").addEventListener("click", () => {
