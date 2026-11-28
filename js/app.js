@@ -4665,7 +4665,7 @@
     lignes.forEach((x) => {
       const besoin = Math.max(0, Math.ceil(x.vitesse * 14 - x.stock));
       const q = Math.min(besoin, Math.floor(reste / x.cout));
-      if (q > 0) { liste.push({ nom: x.nom, qte: q }); reste -= q * x.cout; }
+      if (q > 0) { liste.push({ nom: x.nom, qte: q, prix: x.cout }); reste -= q * x.cout; }
     });
     return { liste, budget };
   }
@@ -4677,9 +4677,9 @@
       "<style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:19px;margin:0 0 4px}p{margin:0 0 14px;color:#555}table{width:100%;border-collapse:collapse;font-size:14px}" +
       "th,td{border:1px solid #ccc;padding:8px 10px;text-align:left}th{background:#f1f3f9}td.n,th.n{text-align:right;width:120px}tfoot td{font-weight:bold;background:#eef2ff}</style></head><body>" +
       "<h1>🛒 Proposition d'achat — " + esc(boutiqueName(bq)) + "</h1><p>" + fmtDate(today()) + " · course de " + money0(budget) + "</p>" +
-      "<table><thead><tr><th>#</th><th>Produit</th><th class=\"n\">Quantité</th></tr></thead><tbody>" +
-      liste.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nom) + "</td><td class=\"n\"><b>" + num(x.qte) + "</b></td></tr>").join("") +
-      "</tbody><tfoot><tr><td colspan=\"2\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + " articles</td></tr></tfoot></table>" +
+      "<table><thead><tr><th>#</th><th>Produit</th><th class=\"n\">Quantité</th><th class=\"n\">Dernier prix d'achat</th><th class=\"n\">Montant</th></tr></thead><tbody>" +
+      liste.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nom) + "</td><td class=\"n\"><b>" + num(x.qte) + "</b></td><td class=\"n\">" + moneyU(x.prix) + "</td><td class=\"n\">" + money0(x.qte * x.prix) + "</td></tr>").join("") +
+      "</tbody><tfoot><tr><td colspan=\"2\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + " articles</td><td></td><td class=\"n\">" + money0(sumBy(liste, (x) => x.qte * x.prix)) + "</td></tr></tfoot></table>" +
       "<script>window.onload=function(){window.print();}<\/script></body></html>");
     w.document.close();
   }
