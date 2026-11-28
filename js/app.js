@@ -1207,7 +1207,7 @@
     const enCredit = (x) => x.boutique && boutiquesCredit().some((b) => b.code === x.boutique);
     const listes = {
       // contrôle du crédit restant (lu sur la puce) pas encore déclaré aujourd'hui
-      controle: contacts.filter((x) => enCredit(x) && shiftDe(x.cc, today()) !== "matin" && !venteFaite(x.boutique, today())),
+      controle: contacts.filter((x) => enCredit(x) && (shiftDe(x.cc, today()) !== "matin" || hierManquant(x.boutique)) && !venteFaite(x.boutique, today())),
       // commission des mois passés pas encore versée (relance du 1er et du 2 du mois)
       commission: contacts.filter((x) => enCredit(x) && commissionInfo(x.boutique).duAncien > 0),
     };
@@ -1453,7 +1453,7 @@
       const add = (liste, niv, txt, qui, go) => liste.push({ niv, txt, qui, go });
       const credit = boutiquesCredit().some((x) => x.code === b.code), frigo = db.fgCourses.some((c) => c.boutique === b.code);
       // --- Actions non faites par les CC ---
-      if (credit && hierManquant(b.code)) add(faire, "crit", "Contrôle du crédit d’hier non fait (recharges bloquées)", noms(ccs.filter((c) => c.credit && shiftDe(c.code, hier) !== "matin")), "credit|" + b.code);
+      if (credit && hierManquant(b.code)) add(faire, "crit", "Contrôle du crédit d’hier non fait (recharges bloquées)", noms(ccs.filter((c) => c.credit && (shiftDe(c.code, hier) !== "matin" || shiftDe(c.code, t) === "matin"))), "credit|" + b.code);
       if (credit && !venteFaite(b.code, t) && mn >= debutControle(b.code, t) + 30) add(faire, "warn", "Contrôle du crédit de ce soir pas encore fait", noms(ccs.filter((c) => c.credit && shiftDe(c.code, t) !== "matin")), "credit|" + b.code);
       const resteSem = ventesDeclarees(b.code, semPrec, weekEnd(semPrec)) - sumMontant(remonteesOf(b.code, semPrec));
       if (new Date().getDay() !== 1 && resteSem > 0.5) add(faire, "crit", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés : " + money0(resteSem), noms(ccs.filter((c) => c.entrees)), "fonds|" + b.code);
@@ -3614,7 +3614,8 @@
         '</span> <button class="btn small success" data-view-link="compte">Voir et confirmer</button></div>';
     }
     // 🌙 Clôture du soir du crédit : rappel à tous les CC de la boutique (dès 17 h, ou si celle d'hier manque)
-    if (me && !isAdmin() && canCloture() && shiftDe(me.cc, today()) !== "matin" && boutiquesCredit().some((b) => b.code === myBoutiqueCode())) { // contrôle du soir : shift du soir
+    // Contrôle du soir : le shift du soir ; s'il ne l'a pas fait, le contrôle d'hier passe à l'équipe du matin
+    if (me && !isAdmin() && canCloture() && (shiftDe(me.cc, today()) !== "matin" || hierManquant(myBoutiqueCode())) && boutiquesCredit().some((b) => b.code === myBoutiqueCode())) {
       const bqc = myBoutiqueCode(), manqueHier = hierManquant(bqc), manqueSoir = !venteFaite(bqc, today()) && new Date().getHours() >= 15;
       // Notification dès 15 h ; bouton « Faire le contrôle » à partir de 20 h (ou tout de suite si le contrôle d'hier manque)
       const boutonCs = manqueHier || controleOuvert(bqc);
