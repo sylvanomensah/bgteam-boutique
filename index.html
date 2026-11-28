@@ -510,11 +510,13 @@
     <section id="view-fonds" class="view">
       <h1>Fonds &amp; dépenses</h1>
       <div class="card filterbar">
+        <div class="seg fd-activite" id="fd-activite"><button type="button" data-act="frigo" class="active">🧊 Frigo</button><button type="button" data-act="credit">📱 Crédit</button></div>
         <label>Boutique<select id="fd-boutique"></select></label>
         <label>Mois<input type="month" id="fd-mois"></label>
         <div class="fd-mini admin-only" id="fd-mini"></div>
         <p class="hint explication" style="margin:0">Chaque lundi, le CC chargé des entrées remonte les fonds de vente de la semaine écoulée (lundi → dimanche). Ils sont comparés aux ventes déclarées dans l'application.</p>
       </div>
+      <div id="fd-credit-zone" class="hidden"></div>
       <div class="kpis" id="fd-kpis"></div>
 
 
@@ -709,8 +711,8 @@
           <p class="hint" id="cr-preview" style="margin-top:0"></p>
           <div class="actions"><button class="btn success" id="cr-save">Enregistrer la recharge</button></div>
         </div>
-        <!-- Commission à reverser -->
-        <div class="card need-credit">
+        <!-- Commission à reverser (aussi affichée dans Fonds & dépenses → 📱 Crédit) -->
+        <div class="card need-credit" id="cv-card">
           <h2>Commission à reverser</h2>
           <div class="com-solde" id="cv-solde"></div>
           <div class="cv-ferme hidden" id="cv-ferme"></div>

@@ -1473,3 +1473,9 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
 .dc-suivi { margin: 0 0 16px; padding: 12px; border-radius: 14px; background: #fafbff; border: 1px solid var(--border, #e3e6ef); }
 /* Caisse : bandeau « Bonjour … / ventes / tickets / série » retiré (28/11/2026) */
 #c-hello { display: none !important; }
+
+/* Fonds & dépenses : filtre Frigo / Crédit */
+.fd-activite { flex: 0 0 auto; align-self: flex-end; }
+#view-fonds.mode-credit > :not(h1):not(.filterbar):not(#fd-credit-zone) { display: none !important; }
+#view-fonds.mode-credit #fd-mini { display: none !important; }
+#fd-credit-zone .card { margin-top: 0; }

@@ -3303,7 +3303,28 @@
     const f = $("#fd-boutique").value || "ALL";
     return global && f !== "ALL" ? bqs.filter((b) => b.code === f) : bqs;
   }
+  // Fonds & dépenses : filtre 🧊 Frigo (remontées des fonds) / 📱 Crédit (reversement de la commission du crédit)
+  let fdActivite = (() => { try { return localStorage.getItem("fd-activite") || "frigo"; } catch (e) { return "frigo"; } })();
+  const cvAncre = document.createComment("place du cadre Commission");
+  if ($("#cv-card")) $("#cv-card").before(cvAncre);
+  function remettreCvCard() { const c = $("#cv-card"); if (c && c.parentElement && c.parentElement.id === "fd-credit-zone") cvAncre.after(c); }
+  $("#fd-activite").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    fdActivite = b.dataset.act; try { localStorage.setItem("fd-activite", fdActivite); } catch (er) {}
+    renderFonds();
+  });
   function renderFonds() {
+    document.querySelectorAll("#fd-activite [data-act]").forEach((b) => b.classList.toggle("active", b.dataset.act === fdActivite));
+    $("#view-fonds").classList.toggle("mode-credit", fdActivite === "credit");
+    $("#fd-credit-zone").classList.toggle("hidden", fdActivite !== "credit");
+    if (fdActivite === "credit") {
+      // même boutique que le filtre de Fonds, puis on affiche le cadre « Commission à reverser » ici
+      const fb = $("#fd-boutique").value, cs = $("#cr-boutique");
+      if (cs && fb && fb !== "ALL" && [...cs.options].some((o) => o.value === fb)) cs.value = fb;
+      try { renderCredit(); } catch (er) { console.error(er); }
+      const c = $("#cv-card"); if (c) $("#fd-credit-zone").appendChild(c);
+      if (!$("#fd-boutique").options.length) { /* premier affichage : on laisse la suite remplir les filtres */ }
+    } else remettreCvCard();
     const global = isGlobal(), admin = isAdmin();
     document.body.classList.toggle("no-global", !global);
     // Filtres
@@ -4246,6 +4267,7 @@
   });
 
   function renderCredit() {
+    remettreCvCard();
     const glob = isGlobal(), admin = isAdmin(), t = today();
     const bcur = $("#cr-boutique").value || "ALL";
     if (glob) {
