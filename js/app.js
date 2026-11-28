@@ -4832,8 +4832,8 @@
       "th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}th{background:#f1f3f9}td.n,th.n{text-align:right}tfoot td{font-weight:bold;background:#eef2ff}</style></head><body>" +
       "<h1>" + esc(db.settings.nom || "BGTeam") + " — Surplus 1er Bet</h1><p>" + esc(lib) + " · " + esc(fmtMonth(mois + "-01")) + " · imprimé le " + fmtDate(today()) + " par " + esc(me.nom || me.email || "") + "</p>" +
       "<table><thead><tr><th>Jour</th><th>Boutique</th><th class=\"n\">Surplus</th><th>Déclaré par</th></tr></thead><tbody>" +
-      liste.map((r) => "<tr><td>" + esc(jourLong(r.date)) + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.montant) + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
-      "</tbody><tfoot><tr><td colspan=\"2\">TOTAL (" + liste.length + " jour" + (liste.length > 1 ? "s" : "") + ")</td><td class=\"n\">" + money0(total) + "</td><td></td></tr></tfoot></table>" +
+      liste.filter((r) => r.montant > 0).map((r) => "<tr><td>" + esc(jourLong(r.date)) + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.montant) + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
+      "</tbody><tfoot><tr><td colspan=\"2\">TOTAL (" + liste.filter((r) => r.montant > 0).length + " jour(s) avec surplus)</td><td class=\"n\">" + money0(total) + "</td><td></td></tr></tfoot></table>" +
       "<script>window.onload=function(){window.print();}</script></body></html>");
   });
   // 📊 Export Excel des surplus du mois : admin et CC 01 (Nic) seulement
