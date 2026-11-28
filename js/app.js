@@ -348,7 +348,9 @@
     toast("📄 Préparation du PDF…");
     try {
       const lib = await chargerHtml2pdf();
-      await lib().set({ margin: [10, 10, 10, 10], filename: nom, image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: "#ffffff" },
+      const posY = window.scrollY, posX = window.scrollX; window.scrollTo(0, 0); // la capture part du haut de la page (sinon blanc en haut et lignes coupées)
+      setTimeout(() => window.scrollTo(posX, posY), 4000);
+      await lib().set({ margin: [10, 10, 10, 10], filename: nom, image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0 },
         jsPDF: { unit: "mm", format: "a4", orientation: paysage ? "landscape" : "portrait" }, pagebreak: { mode: ["css", "legacy"] } }).from('<div style="width:' + (paysage ? 1050 : 720) + 'px;background:#fff">' + boite.innerHTML + "</div>", "string").save();
       toast("📄 PDF téléchargé : " + nom);
     } catch (e) { toast("PDF impossible : " + errMsg(e)); }
