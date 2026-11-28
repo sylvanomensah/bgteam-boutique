@@ -1471,3 +1471,5 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
 .sv-item .alert-go { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-weight: 800; opacity: .45; }
 .sv-moi { margin-bottom: 12px; padding: 10px 12px; border-radius: 14px; background: #eef2ff; }
 .dc-suivi { margin: 0 0 16px; padding: 12px; border-radius: 14px; background: #fafbff; border: 1px solid var(--border, #e3e6ef); }
+/* Caisse : bandeau « Bonjour … / ventes / tickets / série » retiré (28/11/2026) */
+#c-hello { display: none !important; }
