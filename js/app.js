@@ -1141,6 +1141,10 @@
   function jourDemande() { return Number(today().slice(8, 10)) <= 2; }
   // Cadre « Commissions du crédit télécom » du tableau de bord (gestionnaire des commissions et admin)
   function renderDashCom() {
+    if (!isAdmin() && canGererCom()) {
+      try { const sv = suiviBoutiques("ALL", true); $("#dc-suivi").innerHTML = '<h3 class="sub-title" style="margin:0 0 8px">⚠ À surveiller ' + (sv.total ? "(" + sv.total + ")" : "") + "</h3>" + sv.html; $("#dc-suivi").classList.remove("hidden"); }
+      catch (er) { $("#dc-suivi").classList.add("hidden"); }
+    } else $("#dc-suivi").classList.add("hidden");
     const card = $("#dash-com");
     card.classList.toggle("hidden", !canGererCom());
     if (!canGererCom()) return;
@@ -1441,7 +1445,9 @@
     cible.classList.remove("bloc-flash"); void cible.offsetWidth; cible.classList.add("bloc-flash");
   });
   // ---------- Suivi des boutiques (tableau de bord admin) ----------
-  function suiviBoutiques(filtreBq) {
+  function suiviBoutiques(filtreBq, gestion) {
+    // gestion = Edwige (gestionnaire) : mêmes signalements, sans ce qui est réservé à l'admin ; boutiques qu'elle peut voir
+    if (gestion && !isGlobal()) filtreBq = myBoutiqueCode() || filtreBq;
     const t = today(), hier = addDays(t, -1), hh = new Date().getHours(), mn = hh * 60 + new Date().getMinutes();
     const lundi = mondayOf(t), semPrec = addDays(lundi, -7), jourMois = Number(t.slice(8, 10));
     const noms = (l) => l.length ? l.map((c) => ccName(c.code)).join(", ") : "";
@@ -1490,15 +1496,15 @@
     const section = (titre, l) => l.length ? '<div class="sv-sec"><h4>' + titre + "</h4>" + l.map(ligne).join("") + "</div>" : "";
     // À valider par l'admin (global)
     const moi = [];
-    const aValider = db.products.filter((p) => !p.valide);
+    const aValider = gestion ? [] : db.products.filter((p) => !p.valide);
     if (aValider.length) moi.push({ niv: "warn", txt: aValider.length + " produit(s) créé(s) par un CC à valider", go: "frigo-valider|" + aValider[0].code });
-    const remAV = db.remontees.filter((r) => r.statut !== "Reçue");
+    const remAV = gestion ? [] : db.remontees.filter((r) => r.statut !== "Reçue");
     if (remAV.length) moi.push({ niv: "warn", txt: remAV.length + " remontée(s) de fonds à vérifier et valider (" + money0(sumMontant(remAV)) + ")", go: "fonds|ALL" });
     const verAV = db.crVers.filter((v) => v.statut !== "Reçue");
     if (verAV.length) moi.push({ niv: "warn", txt: verAV.length + " versement(s) de commission à confirmer (" + money0(sumBy(verAV, (v) => v.montant)) + ")", go: "dashcom" });
     let lastBk = ""; try { lastBk = localStorage.getItem("lastBackup") || ""; } catch (e) {}
     const jBk = lastBk ? Math.round((parse(t) - parse(lastBk)) / 86400000) : null;
-    if (jBk === null || jBk >= 7) moi.push({ niv: "info", txt: "Sauvegarde des données à faire" + (jBk ? " (dernière il y a " + jBk + " jours)" : ""), go: "parametres" });
+    if (!gestion && (jBk === null || jBk >= 7)) moi.push({ niv: "info", txt: "Sauvegarde des données à faire" + (jBk ? " (dernière il y a " + jBk + " jours)" : ""), go: "parametres" });
     const html = (moi.length ? '<div class="sv-moi">' + section("🧑‍💼 À faire par vous", moi) + "</div>" : "") +
       (blocs.length ? '<div class="sv-grid">' + blocs.map((x) => '<div class="sv-card' + (x.crit ? " crit" : "") + '"><div class="sv-tete"><b>' + esc(x.b.nom) + "</b>" +
         (x.crit ? '<span class="badge danger">' + x.crit + " urgent" + (x.crit > 1 ? "s" : "") + "</span>" : "") + (x.n - x.crit > 0 ? '<span class="badge warn">' + (x.n - x.crit) + " à suivre</span>" : "") + "</div>" +
