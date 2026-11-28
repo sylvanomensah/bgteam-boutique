@@ -1534,6 +1534,7 @@
       topJ.map((t, k) => "<tr><td>" + (k + 1) + "</td><td>" + esc(t.nom) + '</td><td class="num"><b>' + num(t.qte) + "</b></td>" + td(t.ca) + "</tr>").join("") + "</tbody>"
       : '<tbody><tr><td class="empty">Aucune vente sur cette période.</td></tr></tbody>';
     $("#ch-charges").closest(".chart-box").classList.toggle("hidden", !topJ.length);
+    if (!topJ.length) $("#tb-charges-table").closest("details").open = true; // « aucune vente » reste visible
 
     // 8. Ventes par CC (période + boutique)
     const ccRows = db.settings.ccList.map((c) => { const ls = m.ls.filter((s) => s.cc === c.code); return { c, ls, ca: ls.reduce((a, s) => a + lineTotal(s), 0), marge: ls.reduce((a, s) => a + lineTotal(s) - costOf(s) * Number(s.qte), 0) }; })
