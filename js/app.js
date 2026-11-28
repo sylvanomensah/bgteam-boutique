@@ -322,7 +322,7 @@
     const titre = (doc.title || "document").trim();
     const nom = titre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90) + ".pdf";
     const boite = document.createElement("div");
-    boite.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#111";
+    boite.style.cssText = "position:absolute;left:-10000px;top:0;width:794px;background:#fff;color:#111;z-index:-1";
     boite.innerHTML = [...doc.querySelectorAll("style")].map((st) => "<style>" + st.textContent.replace(/body\s*\{/g, ".pdf-page{") + "</style>").join("") + '<div class="pdf-page">' + doc.body.innerHTML.replace(/<script[\s\S]*?<\/script>/gi, "") + "</div>";
     // Mise en page propre : on retire les classes de l'application (couleurs, défilement, cartes mobiles…) et on applique un style « papier »
     const page = boite.querySelector(".pdf-page");
@@ -348,7 +348,7 @@
     toast("📄 Préparation du PDF…");
     try {
       const lib = await chargerHtml2pdf();
-      await lib().set({ margin: [10, 10, 10, 10], filename: nom, image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: "#ffffff" },
+      await lib().set({ margin: [10, 10, 10, 10], filename: nom, image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0, windowWidth: paysage ? 1100 : 760, windowHeight: boite.scrollHeight + 100 },
         jsPDF: { unit: "mm", format: "a4", orientation: paysage ? "landscape" : "portrait" }, pagebreak: { mode: ["css", "legacy"] } }).from(boite.querySelector(".pdf-page")).save();
       toast("📄 PDF téléchargé : " + nom);
     } catch (e) { toast("PDF impossible : " + errMsg(e)); }
