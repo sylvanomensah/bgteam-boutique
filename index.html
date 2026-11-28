@@ -1186,6 +1186,7 @@
               <th class="c" title="Fixe la dotation de crédit du frigo des boutiques">🧊<br>Dotation frigo</th>
               <th class="c" title="Tableau de bord des commissions du crédit télécom : demande le versement et confirme la réception">💼<br>Dashboard</th>
               <th class="c" title="Menu 1er Bet : déclare le surplus de chaque jour et les contrôles">🎲<br>1er Bet</th>
+              <th class="c" title="Équipe de shift : A commence le matin du 1er au 15 et passe le soir du 16 à la fin du mois ; B fait l'inverse">🕘<br>Équipe</th>
               <th class="c" title="Voit l'onglet Fiche CC du menu RH : fiches, jours de repos et congés de tous les CC">🗂<br>Fiches RH</th>
               <th>🧻 Bobines</th><th></th></tr></thead>
             <tbody id="rh-perms"></tbody>
@@ -1481,6 +1482,16 @@
         <button class="btn" value="non">Annuler</button>
         <button class="btn danger" value="oui" id="pin-ok">Valider</button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- Première fois : un CC indique le shift (matin / soir) de chaque CC de sa boutique ; l'équipe A/B est déduite -->
+  <dialog id="shift-dialog">
+    <form method="dialog">
+      <h2>🕘 Shifts de la boutique</h2>
+      <p id="shift-texte"></p>
+      <div id="shift-liste" class="shift-liste"></div>
+      <div class="actions"><button class="btn" value="plus-tard">Plus tard</button><button class="btn success" value="ok" id="shift-ok">Enregistrer</button></div>
     </form>
   </dialog>
 

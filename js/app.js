@@ -171,7 +171,7 @@
         creditSeuil: st.credit_seuil == null ? 5000 : Number(st.credit_seuil),
         frigoSeuil: st.frigo_seuil == null ? 5000 : Number(st.frigo_seuil),
         ordreBlocs: st.ordre_blocs && typeof st.ordre_blocs === "object" ? st.ordre_blocs : {},
-        ccList: ccs.map((c) => ({ code: String(c.code), actif: c.actif, agents: Array.isArray(c.agents) ? c.agents : [], boutique: c.boutique || "", entrees: !!c.entrees, voirStock: !!c.voir_stock, bobines: ["gestion", "saisie"].includes(c.bobines) ? c.bobines : "boutique", recoitEspeces: !!c.recoit_especes, gereRh: !!c.gere_rh, credit: !!c.credit, frigoDotation: !!c.frigo_dotation, gereCom: !!c.gere_commissions, bet: !!c.bet, colGereCom: "gere_commissions" in c, repos: Array.isArray(c.repos) ? c.repos.map(Number) : [] }))
+        ccList: ccs.map((c) => ({ code: String(c.code), actif: c.actif, agents: Array.isArray(c.agents) ? c.agents : [], boutique: c.boutique || "", entrees: !!c.entrees, voirStock: !!c.voir_stock, bobines: ["gestion", "saisie"].includes(c.bobines) ? c.bobines : "boutique", recoitEspeces: !!c.recoit_especes, gereRh: !!c.gere_rh, credit: !!c.credit, frigoDotation: !!c.frigo_dotation, gereCom: !!c.gere_commissions, bet: !!c.bet, equipe: c.equipe === "A" || c.equipe === "B" ? c.equipe : "", colGereCom: "gere_commissions" in c, repos: Array.isArray(c.repos) ? c.repos.map(Number) : [] }))
           .sort((a, b) => Number(a.code) - Number(b.code) || a.code.localeCompare(b.code))
       },
       products: products.map((p) => ({
@@ -1207,7 +1207,7 @@
     const enCredit = (x) => x.boutique && boutiquesCredit().some((b) => b.code === x.boutique);
     const listes = {
       // contrôle du crédit restant (lu sur la puce) pas encore déclaré aujourd'hui
-      controle: contacts.filter((x) => enCredit(x) && !venteFaite(x.boutique, today())),
+      controle: contacts.filter((x) => enCredit(x) && shiftDe(x.cc, today()) !== "matin" && !venteFaite(x.boutique, today())),
       // commission des mois passés pas encore versée (relance du 1er et du 2 du mois)
       commission: contacts.filter((x) => enCredit(x) && commissionInfo(x.boutique).duAncien > 0),
     };
@@ -1440,6 +1440,72 @@
     cible.scrollIntoView({ behavior: "smooth", block: "start" });
     cible.classList.remove("bloc-flash"); void cible.offsetWidth; cible.classList.add("bloc-flash");
   });
+  // ---------- Suivi des boutiques (tableau de bord admin) ----------
+  function suiviBoutiques(filtreBq) {
+    const t = today(), hier = addDays(t, -1), hh = new Date().getHours(), mn = hh * 60 + new Date().getMinutes();
+    const lundi = mondayOf(t), semPrec = addDays(lundi, -7), jourMois = Number(t.slice(8, 10));
+    const noms = (l) => l.length ? l.map((c) => ccName(c.code)).join(", ") : "";
+    const blocs = [];
+    db.boutiques.filter((b) => b.actif && (filtreBq === "ALL" || b.code === filtreBq)).forEach((b) => {
+      const ccs = db.settings.ccList.filter((c) => c.actif && c.boutique === b.code);
+      if (!ccs.length) return;
+      const faire = [], irr = [], info = [];
+      const add = (liste, niv, txt, qui, go) => liste.push({ niv, txt, qui, go });
+      const credit = boutiquesCredit().some((x) => x.code === b.code), frigo = db.fgCourses.some((c) => c.boutique === b.code);
+      // --- Actions non faites par les CC ---
+      if (credit && hierManquant(b.code)) add(faire, "crit", "Contrôle du crédit d’hier non fait (recharges bloquées)", noms(ccs.filter((c) => c.credit && shiftDe(c.code, hier) !== "matin")), "credit|" + b.code);
+      if (credit && !venteFaite(b.code, t) && mn >= debutControle(b.code, t) + 30) add(faire, "warn", "Contrôle du crédit de ce soir pas encore fait", noms(ccs.filter((c) => c.credit && shiftDe(c.code, t) !== "matin")), "credit|" + b.code);
+      const resteSem = ventesDeclarees(b.code, semPrec, weekEnd(semPrec)) - sumMontant(remonteesOf(b.code, semPrec));
+      if (new Date().getDay() !== 1 && resteSem > 0.5) add(faire, "crit", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés : " + money0(resteSem), noms(ccs.filter((c) => c.entrees)), "fonds|" + b.code);
+      if (credit && jourMois > 2 && commissionInfo(b.code).duAncien > 0) add(faire, "crit", "Commission des mois passés non reversée : " + money0(commissionInfo(b.code).duAncien), noms(ccs.filter((c) => c.credit)), "dashcom");
+      const betCcs = ccs.filter((c) => c.bet);
+      if (betCcs.length && hh >= 12 && !(db.betRem || []).some((r) => r.boutique === b.code && r.date === hier)) add(faire, "warn", "Surplus 1er Bet d’hier non déclaré", noms(betCcs), "bet");
+      const dot = frigo && dotOuverte(b.code);
+      if (dot && Date.now() - new Date(dot.createdAt).getTime() > 24 * 3600 * 1000) add(faire, "warn", "Dotation du frigo (" + money0(dot.montant) + ") sans course depuis plus de 24 h", noms(ccs.filter((c) => c.entrees)), "frigo-ops|" + b.code);
+      if (frigo && hh >= 11 && !db.sales.some((x) => isCountedSale(x) && x.date === t && saleBoutique(x) === b.code)) add(faire, "warn", "Aucune vente en caisse aujourd’hui", "", "ventes|" + b.code);
+      // --- Irrégularités ---
+      const anom = credit ? anomaliesCredit([b.code], addDays(t, -30)) : [];
+      if (anom.length) add(irr, "crit", "Écart au contrôle du crédit : " + anom.slice(0, 3).map((a) => a.op + " le " + fmtDate(a.date) + " " + ecartTxt(a)).join(", "), "", "credit|" + b.code);
+      const ventesSem = db.sales.filter((x) => saleBoutique(x) === b.code && x.date >= lundi);
+      const annulees = ventesSem.filter((x) => x.valide === "NON");
+      if (annulees.length) add(irr, "warn", annulees.length + " vente(s) annulée(s) cette semaine (" + money0(sumBy(annulees, lineTotal)) + ")", noms([...new Set(annulees.map((x) => x.cc))].map((c) => ({ code: c }))), "ventes|" + b.code);
+      const antidatees = db.sales.filter((x) => saleBoutique(x) === b.code && x.createdAt && String(x.createdAt).slice(0, 10) >= lundi && addDays(x.date, 1) < String(x.createdAt).slice(0, 10));
+      if (antidatees.length) add(irr, "warn", antidatees.length + " vente(s) saisie(s) avec une date passée cette semaine", noms([...new Set(antidatees.map((x) => x.cc))].map((c) => ({ code: c }))), "ventes|" + b.code);
+      const remAlerte = db.remontees.filter((r) => r.boutique === b.code && r.alerte && r.statut !== "Reçue");
+      if (remAlerte.length) add(irr, "warn", remAlerte.length + " remontée(s) avec un reçu douteux : " + esc(remAlerte[0].alerte), "", "fonds|" + b.code);
+      const pertes = (db.fgAjust || []).filter((a) => a.boutique === b.code && a.qte < 0 && a.date >= lundi && !/^RAZ/.test(a.note || "") && a.code !== "_RAZ");
+      if (pertes.length) add(irr, "warn", "Pertes de stock frigo cette semaine : " + money0(Math.abs(sumBy(pertes, (a) => a.qte * (a.coutUnit || 0)))), "", "frigo-stock|" + b.code + "|tous");
+      const aPerte = ventesSem.filter((x) => isCountedSale(x) && Number(x.pu) < costOf(x));
+      if (aPerte.length) add(irr, "warn", aPerte.length + " vente(s) en dessous du prix d’achat cette semaine", "", "frigo-stock|" + b.code + "|tous");
+      const ctrlBet = (db.bet || []).filter((r) => r.boutique === b.code).sort((x, y) => y.date.localeCompare(x.date))[0];
+      if (ctrlBet && betEcart(ctrlBet) < -0.5) add(irr, "crit", "1er Bet : écart de " + money0(betEcart(ctrlBet)) + " au contrôle du " + fmtDate(ctrlBet.date), "", "bet");
+      // --- Stock (info) ---
+      const st = stockStats(b.code);
+      if (st.rupt.length || st.faible.length) add(info, "info", (st.rupt.length ? st.rupt.length + " en rupture" : "") + (st.rupt.length && st.faible.length ? " · " : "") + (st.faible.length ? st.faible.length + " sous le seuil" : ""), "", "frigo-stock|" + b.code + "|" + (st.rupt.length ? "rupture" : "seuil"));
+      const crit = faire.concat(irr).filter((x) => x.niv === "crit").length;
+      if (faire.length || irr.length || info.length) blocs.push({ b, faire, irr, info, crit, n: faire.length + irr.length });
+    });
+    blocs.sort((x, y) => y.crit - x.crit || y.n - x.n || x.b.nom.localeCompare(y.b.nom));
+    const ligne = (x) => '<div class="sv-item ' + x.niv + (x.go ? ' cliquable" data-alert-go="' + esc(x.go) + '"' : '"') + "><span>" + x.txt + (x.qui ? '<small>👤 ' + esc(x.qui) + "</small>" : "") + "</span>" + (x.go ? '<span class="alert-go">›</span>' : "") + "</div>";
+    const section = (titre, l) => l.length ? '<div class="sv-sec"><h4>' + titre + "</h4>" + l.map(ligne).join("") + "</div>" : "";
+    // À valider par l'admin (global)
+    const moi = [];
+    const aValider = db.products.filter((p) => !p.valide);
+    if (aValider.length) moi.push({ niv: "warn", txt: aValider.length + " produit(s) créé(s) par un CC à valider", go: "frigo-valider|" + aValider[0].code });
+    const remAV = db.remontees.filter((r) => r.statut !== "Reçue");
+    if (remAV.length) moi.push({ niv: "warn", txt: remAV.length + " remontée(s) de fonds à vérifier et valider (" + money0(sumMontant(remAV)) + ")", go: "fonds|ALL" });
+    const verAV = db.crVers.filter((v) => v.statut !== "Reçue");
+    if (verAV.length) moi.push({ niv: "warn", txt: verAV.length + " versement(s) de commission à confirmer (" + money0(sumBy(verAV, (v) => v.montant)) + ")", go: "dashcom" });
+    let lastBk = ""; try { lastBk = localStorage.getItem("lastBackup") || ""; } catch (e) {}
+    const jBk = lastBk ? Math.round((parse(t) - parse(lastBk)) / 86400000) : null;
+    if (jBk === null || jBk >= 7) moi.push({ niv: "info", txt: "Sauvegarde des données à faire" + (jBk ? " (dernière il y a " + jBk + " jours)" : ""), go: "parametres" });
+    const html = (moi.length ? '<div class="sv-moi">' + section("🧑‍💼 À faire par vous", moi) + "</div>" : "") +
+      (blocs.length ? '<div class="sv-grid">' + blocs.map((x) => '<div class="sv-card' + (x.crit ? " crit" : "") + '"><div class="sv-tete"><b>' + esc(x.b.nom) + "</b>" +
+        (x.crit ? '<span class="badge danger">' + x.crit + " urgent" + (x.crit > 1 ? "s" : "") + "</span>" : "") + (x.n - x.crit > 0 ? '<span class="badge warn">' + (x.n - x.crit) + " à suivre</span>" : "") + "</div>" +
+        section("⏰ Actions non faites par les CC", x.faire) + section("⚠ Irrégularités", x.irr) + section("📦 Stock", x.info) + "</div>").join("") + "</div>"
+        : '<div class="alert-item good"><span class="ico">✅</span><div><b>Tout est en ordre</b>Aucune action en retard ni irrégularité dans les boutiques.</div></div>');
+    return { html, total: blocs.reduce((a, x) => a + x.n, 0) + moi.length };
+  }
   function renderDashboard() {
     renderDashCom();
     if (dashFgPage) { renderDashFg(); return; }
@@ -1527,8 +1593,10 @@
     if (aConf.length) add("warning", "💰", aConf.length + " remontée(s) de fonds à valider", "Total " + money0(sumMontant(aConf)) + " (rubrique Fonds & dépenses).", "fonds|ALL");
     if (aValider.length) add("warning", "📝", aValider.length + " produit(s) à valider", aValider.map((p) => esc(p.nom)).join(", ") + " (Frigo → Stock frigo, bouton ✓ Valider).", "frigo-valider|" + aValider[0].code);
     alerts.sort((a, b) => (a.lvl === b.lvl ? 0 : a.lvl === "critical" ? -1 : 1));
-    $("#tb-alert-count").textContent = alerts.length ? "(" + alerts.length + ")" : "";
-    $("#tb-alerts").innerHTML = '<div class="alert-list">' + (alerts.length ? alerts.map((a) => a.html).join("") : '<div class="alert-item good"><span class="ico">✅</span><div><b>Rien à signaler</b>Pas de perte, de rupture ni de baisse marquée sur la période.</div></div>') + "</div>";
+    // Suivi par boutique : actions que les CC devaient faire et n'ont pas faites, irrégularités, puis ce que VOUS devez valider
+    let suivi; try { suivi = suiviBoutiques(bq); } catch (er) { console.error(er); suivi = { total: alerts.length, html: '<div class="alert-list">' + alerts.map((x) => x.html).join("") + "</div>" }; }
+    $("#tb-alert-count").textContent = suivi.total ? "(" + suivi.total + ")" : "";
+    $("#tb-alerts").innerHTML = suivi.html;
 
     // 4. Courbe : chiffre d'affaires et marge brute
     const buckets = trendBuckets(dash.periode, dash.ref);
@@ -3517,6 +3585,7 @@
     if (e.target.closest("[data-bio-non]")) { try { sessionStorage.setItem("bio-proposee", "1"); } catch (er) {} renderAppAlert(); }
   });
   function renderAppAlert() {
+    setTimeout(() => { try { demanderShift(); } catch (e) {} }, 1500);
     if (bioOk === null && me) { bioOk = false; bioDispo().then((v) => { bioOk = v; if (v) renderAppAlert(); }); }
     const el = $("#app-alert");
     const bq = !isAdmin() && canEntrees() ? myBoutiqueCode() : "";
@@ -3545,7 +3614,7 @@
         '</span> <button class="btn small success" data-view-link="compte">Voir et confirmer</button></div>';
     }
     // 🌙 Clôture du soir du crédit : rappel à tous les CC de la boutique (dès 17 h, ou si celle d'hier manque)
-    if (me && !isAdmin() && canCloture() && boutiquesCredit().some((b) => b.code === myBoutiqueCode())) {
+    if (me && !isAdmin() && canCloture() && shiftDe(me.cc, today()) !== "matin" && boutiquesCredit().some((b) => b.code === myBoutiqueCode())) { // contrôle du soir : shift du soir
       const bqc = myBoutiqueCode(), manqueHier = hierManquant(bqc), manqueSoir = !venteFaite(bqc, today()) && new Date().getHours() >= 15;
       // Notification dès 15 h ; bouton « Faire le contrôle » à partir de 20 h (ou tout de suite si le contrôle d'hier manque)
       const boutonCs = manqueHier || controleOuvert(bqc);
@@ -3570,7 +3639,7 @@
         basP.map((b) => '<button class="btn small success" data-prop-achat="' + esc(b.code) + '">📄 ' + esc(b.nom) + "</button>").join(" ") + "</div>";
     }
     // 🛒 Proposition d'achat : CC « Courses frigo » de la boutique, quand le stock du frigo atteint le seuil
-    if (me && !isAdmin() && !canGererCom() && canFrigoCourse() && myBoutiqueCode() && db.fgCourses.some((c) => c.boutique === myBoutiqueCode())) {
+    if (me && !isAdmin() && !canGererCom() && canFrigoCourse() && enServiceMaintenant(me.cc) && myBoutiqueCode() && db.fgCourses.some((c) => c.boutique === myBoutiqueCode())) {
       const bqp = myBoutiqueCode(), fi = frigoInfo(bqp, today().slice(0, 7));
       if (fi.restant <= db.settings.frigoSeuil) h += '<div class="alert-line">🛒 <span><b>Proposition d\u2019achat</b> — le frigo arrive à ' + money0(Math.max(0, fi.restant)) + " : voici la liste des produits à payer pour la prochaine course.</span>" +
         '<button class="btn small success" data-prop-achat="' + esc(bqp) + '">📄 Télécharger la liste (PDF)</button></div>';
@@ -3582,7 +3651,7 @@
         " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter.</span>" + '<button class="btn small" data-view-link="frigo">Doter</button></div>';
     }
     // 💰 Dotation du frigo en attente de course (CC de la boutique)
-    if (me && !isAdmin() && myBoutiqueCode() && canFrigoCourse()) {
+    if (me && !isAdmin() && myBoutiqueCode() && canFrigoCourse() && enServiceMaintenant(me.cc)) {
       const dfr = dotOuverte(myBoutiqueCode());
       if (dfr) h += '<div class="alert-line">💰 <span><b>Dotation du frigo : ' + money2(dfr.montant) + "</b> — faites la course du frigo pour exactement ce montant.</span>" +
         '<button class="btn small" data-view-link="frigo">Faire la course</button></div>';
@@ -5933,6 +6002,64 @@
   function congesOf(cc) { return db.conges.filter((g) => g.cc === cc).sort((a, b) => b.debut.localeCompare(a.debut)); }
   function congeOn(cc, date) { return db.conges.find((g) => g.cc === cc && g.debut <= date && g.fin >= date) || null; }
   function nbJours(g) { return Math.round((parse(g.fin) - parse(g.debut)) / 86400000) + 1; }
+  // ---------- Shifts (sauf ATILAMONOU) : matin 8h–15h / soir 15h–22h (lundi et jeudi : 9h–15h / 15h–21h) ----------
+  // Équipe A : matin du 1er au 15, soir du 16 à la fin du mois ; équipe B : l'inverse (alternance le 1er et le 16).
+  const BQ_SANS_SHIFT = ["B2"];
+  function shiftDe(ccCode, d) {
+    const c = ccByCode(ccCode); if (!c || !c.equipe || BQ_SANS_SHIFT.includes(c.boutique)) return null;
+    const premiereQuinzaine = Number(String(d || today()).slice(8, 10)) <= 15;
+    return (c.equipe === "A") === premiereQuinzaine ? "matin" : "soir";
+  }
+  function horairesShift(d) { const j = parse(d || today()).getDay(); return j === 1 || j === 4 ? { matin: "9h–15h", soir: "15h–21h" } : { matin: "8h–15h", soir: "15h–22h" }; }
+  // Le CC est-il en service maintenant ? (sans équipe : toujours oui)
+  function enServiceMaintenant(ccCode) { const sh = shiftDe(ccCode, today()); if (!sh) return true; const hh = new Date().getHours(); return sh === "matin" ? hh < 15 : hh >= 15; }
+  // Première fois : fenêtre à tout CC d'une boutique à shifts où des CC n'ont pas encore d'équipe.
+  // Il peut répondre pour lui ET pour ses collègues ; dès qu'un CC est renseigné, il disparaît de la fenêtre de tous.
+  let shiftDemande = false, shiftChoix = {};
+  function renderShiftListe(manquants) {
+    $("#shift-liste").innerHTML = manquants.map((c) => '<div class="shift-ligne"><span>' + avatarHtml(c.code, "xs") + "<b>" + esc(ccName(c.code)) + (String(c.code) === String(me.cc) ? " (vous)" : "") + "</b></span>" +
+      '<span class="shift-2"><button type="button" class="btn small' + (shiftChoix[c.code] === "matin" ? " actif-m" : "") + '" data-shift-cc="' + esc(c.code) + '" data-shift-v="matin">☀ Matin</button>' +
+      '<button type="button" class="btn small' + (shiftChoix[c.code] === "soir" ? " actif-s" : "") + '" data-shift-cc="' + esc(c.code) + '" data-shift-v="soir">🌙 Soir</button></span></div>').join("");
+    $("#shift-ok").disabled = !Object.keys(shiftChoix).length;
+  }
+  // Admin et Edwige : modifier le shift (matin / soir de la quinzaine en cours) de chaque CC d'une boutique
+  document.addEventListener("click", async (e) => {
+    const bt = e.target.closest("[data-shift-modif]"); if (!bt || !(isAdmin() || canGererCom())) return;
+    const bq = bt.dataset.shiftModif, ccs = db.settings.ccList.filter((c) => c.actif && c.boutique === bq).sort((x, y) => ccName(x.code).localeCompare(ccName(y.code)));
+    if (!ccs.length) return toast("Aucun CC actif dans cette boutique.");
+    shiftChoix = {}; ccs.forEach((c) => { const sh = shiftDe(c.code, today()); if (sh) shiftChoix[c.code] = sh; });
+    const avant = Object.assign({}, shiftChoix), hs = horairesShift(today()), q1 = Number(today().slice(8, 10)) <= 15;
+    $("#shift-texte").innerHTML = "<b>" + esc(boutiqueName(bq)) + "</b> — quinzaine en cours (" + (q1 ? "du 1er au 15" : "du 16 à la fin du mois") + ") : matin " + hs.matin + ", soir " + hs.soir + ". L\u2019alternance du 1er et du 16 reste automatique.";
+    const rendre = () => { renderShiftListe(ccs); $("#shift-ok").disabled = false; };
+    rendre();
+    $("#shift-liste").onclick = (ev) => { const b = ev.target.closest("[data-shift-cc]"); if (!b) return; shiftChoix[b.dataset.shiftCc] = b.dataset.shiftV; rendre(); };
+    const dlg = $("#shift-dialog"); dlg.returnValue = "";
+    const ok = await new Promise((resolve) => { dlg.onclose = () => resolve(dlg.returnValue === "ok"); dlg.showModal(); });
+    if (!ok) return;
+    const changes = Object.keys(shiftChoix).filter((k) => shiftChoix[k] !== avant[k]);
+    if (!changes.length) return toast("Aucun changement.");
+    const choix = {}; changes.forEach((k) => { choix[k] = shiftChoix[k]; });
+    act(async () => chk(await sb.rpc("modifier_equipes", { p_choix: choix })), "🕘 Shifts modifiés : " + changes.length + " CC.");
+  });
+  async function demanderShift() {
+    if (shiftDemande || !me || isAdmin() || !me.cc) return;
+    const moi = ccByCode(me.cc); if (!moi || !moi.actif || !moi.boutique || BQ_SANS_SHIFT.includes(moi.boutique)) return;
+    const manquants = db.settings.ccList.filter((c) => c.actif && c.boutique === moi.boutique && !c.equipe)
+      .sort((x, y) => (String(y.code) === String(me.cc)) - (String(x.code) === String(me.cc)) || ccName(x.code).localeCompare(ccName(y.code)));
+    if (!manquants.length) return;
+    shiftDemande = true; shiftChoix = {};
+    const hs = horairesShift(today()), q1 = Number(today().slice(8, 10)) <= 15;
+    $("#shift-texte").innerHTML = "Pour organiser <b>" + esc(boutiqueName(moi.boutique)) + "</b> : cette quinzaine (" + (q1 ? "du 1er au 15" : "du 16 à la fin du mois") + "), qui travaille le <b>matin (" + hs.matin + ")</b> et qui travaille le <b>soir (" + hs.soir + ")</b> ? Vous pouvez répondre pour vos collègues aussi.";
+    renderShiftListe(manquants);
+    const dlg = $("#shift-dialog"); dlg.returnValue = "";
+    $("#shift-liste").onclick = (e) => { const b = e.target.closest("[data-shift-cc]"); if (!b) return; shiftChoix[b.dataset.shiftCc] = b.dataset.shiftV; renderShiftListe(manquants); };
+    const ok = await new Promise((resolve) => { dlg.onclose = () => resolve(dlg.returnValue === "ok"); dlg.showModal(); });
+    if (!ok || !Object.keys(shiftChoix).length) return;
+    const r = await sb.rpc("definir_equipes_boutique", { p_choix: shiftChoix });
+    if (r.error) return toast("Shifts non enregistrés : " + errMsg(r.error));
+    toast("🕘 Merci ! " + Object.keys(shiftChoix).length + " CC enregistré(s).");
+    await reload(); if (currentView) render(currentView);
+  }
   function ccStatusOn(code, date) {
     const g = congeOn(code, date);
     if (g) return { k: "conge", label: "En congé jusqu'au " + fmtDate(g.fin), g };
@@ -6140,7 +6267,15 @@
     const ecart = Math.round((parse(auj) - parse(today())) / 86400000);
     const quand = ecart === 0 ? "Aujourd'hui" : ecart === -1 ? "Hier" : ecart === 1 ? "Demain" : "";
     list.forEach((c) => { const st = ccStatusOn(c.code, auj); groupes[st.k].push({ c, st }); });
-    const col = (k, titre) => '<div class="today-col ' + k + '"><h3>' + titre + ' <span class="badge ' + k + '">' + groupes[k].length + "</span></h3>" +
+    const hs = horairesShift(auj);
+    const chipCc = (x) => '<button class="chip" data-plan-cc="' + esc(x.c.code) + '" title="' + esc(x.st.label) + '">' + avatarHtml(x.c.code, "xs") + esc(ccName(x.c.code)) + "</button>";
+    const parShift = (liste) => {
+      const m = liste.filter((x) => shiftDe(x.c.code, auj) === "matin"), so = liste.filter((x) => shiftDe(x.c.code, auj) === "soir"), sans = liste.filter((x) => !shiftDe(x.c.code, auj));
+      if (!m.length && !so.length) return null;
+      const bloc = (t, l) => l.length ? '<div class="shift-bloc"><b>' + t + "</b>" + '<div class="chips">' + l.map(chipCc).join("") + "</div></div>" : "";
+      return bloc("☀ Matin · " + hs.matin, m) + bloc("🌙 Soir · " + hs.soir, so) + bloc("Sans équipe", sans);
+    };
+    const col = (k, titre) => k === "service" && parShift(groupes[k]) ? '<div class="today-col ' + k + '"><h3>' + titre + ' <span class="badge ' + k + '">' + groupes[k].length + "</span></h3>" + parShift(groupes[k]) + "</div>" : '<div class="today-col ' + k + '"><h3>' + titre + ' <span class="badge ' + k + '">' + groupes[k].length + "</span></h3>" +
       '<div class="chips">' + (groupes[k].length ? groupes[k].map((x) => '<button class="chip" data-plan-cc="' + esc(x.c.code) + '" title="' + esc(x.st.label) + '">' + avatarHtml(x.c.code, "xs") + esc(ccName(x.c.code)) +
         (b === "ALL" ? ' <small class="muted">· ' + esc(boutiqueName(x.c.boutique)) + "</small>" : "") + "</button>").join("") : '<span class="muted">Personne</span>') + "</div></div>";
     $("#rh-today").innerHTML = '<div class="card">' +
@@ -6149,8 +6284,27 @@
       "<h2>" + (quand ? quand + ", " : "") + esc(fmtLong(auj)) + " — " + esc(b === "ALL" ? "toutes les boutiques" : b === "NONE" ? "CC non affectés" : boutiqueName(b)) +
       (ccF && ccF !== "ALL" ? " — " + esc(ccName(ccF)) : "") + "</h2>" +
       '<div class="today-grid">' + col("service", "✓ Au travail") + col("repos", "🛌 De repos") + col("conge", "🏖 En congé") + "</div>" +
+      (BQ_SANS_SHIFT.includes(b) || b === "NONE" ? "" : '<div class="actions" style="justify-content:flex-start;margin-top:12px"><button class="btn small" data-planning-pdf="' + esc(b) + '">📄 Planning des shifts de la quinzaine (PDF)</button>' +
+        (isAdmin() || canGererCom() ? ' <button class="btn small primary" data-shift-modif="' + esc(b) + '">✏️ Modifier les shifts</button>' : "") + "</div>") +
       '<p class="hint" style="margin:12px 0 0">Cliquez sur un CC pour ouvrir sa fiche (repos, congés).</p></div>';
   }
+  // 📄 Planning des shifts de la quinzaine (1er–15 ou 16–fin du mois) d'une boutique
+  document.addEventListener("click", (e) => {
+    const bt = e.target.closest("[data-planning-pdf]"); if (!bt) return;
+    const bq = bt.dataset.planningPdf, ref = rhJour || today(), m = ref.slice(0, 7), j1 = Number(ref.slice(8, 10)) <= 15;
+    const debut = m + (j1 ? "-01" : "-16"), fin = j1 ? m + "-15" : lastDayOfMonth(m + "-01");
+    const ccs = db.settings.ccList.filter((c) => c.actif && c.boutique === bq);
+    const lignes = [];
+    for (let d = debut; d <= fin; d = addDays(d, 1)) {
+      const hs = horairesShift(d), st = ccs.map((c) => ({ c, st: ccStatusOn(c.code, d) }));
+      const noms = (sh) => st.filter((x) => x.st.k === "service" && shiftDe(x.c.code, d) === sh).map((x) => esc(ccName(x.c.code))).join("<br>") || "—";
+      const absents = st.filter((x) => x.st.k !== "service").map((x) => esc(ccName(x.c.code)) + " (" + (x.st.k === "conge" ? "congé" : "repos") + ")").join("<br>") || "—";
+      lignes.push("<tr><td>" + esc(jourLong(d)) + "</td><td>" + hs.matin + "<br>" + noms("matin") + "</td><td>" + hs.soir + "<br>" + noms("soir") + "</td><td>" + absents + "</td></tr>");
+    }
+    pdfDepuisHtml("<!doctype html><html><head><meta charset=\"utf-8\"><title>Planning shifts " + esc(boutiqueName(bq)) + " du " + fmtDate(debut) + " au " + fmtDate(fin) + "</title><style>body{font-family:Arial}</style></head><body>" +
+      "<h1>Planning des shifts — " + esc(boutiqueName(bq)) + "</h1><p>Du " + fmtDate(debut) + " au " + fmtDate(fin) + " · édité le " + fmtDate(today()) + "</p>" +
+      "<table><thead><tr><th>Jour</th><th>☀ Matin</th><th>🌙 Soir</th><th>Repos / congé</th></tr></thead><tbody>" + lignes.join("") + "</tbody></table></body></html>");
+  });
   $("#rh-cc-chips").addEventListener("click", (e) => {
     const c = e.target.closest("[data-fiche-cc]");
     if (!c) return;
@@ -6483,11 +6637,13 @@
     $("#rh-perms").innerHTML = list.length ? list.map((c) => {
       return "<tr" + (c.actif ? "" : ' class="pending"') + '><td class="pt-cc">' + avatarHtml(c.code) + "<div><b>" + esc(ccName(c.code)) + "</b><small>" + esc(c.boutique ? boutiqueName(c.boutique) : "Non affecté") + "</small></div></td>" +
         caseP(c, "cc-entrees", c.entrees) + caseP(c, "cc-voirstock", c.voirStock) + caseP(c, "cc-credit", c.credit) +
-        caseP(c, "cc-frigodot", c.frigoDotation) + caseP(c, "cc-gerecom", c.gereCom) + caseP(c, "cc-bet", c.bet) + caseP(c, "cc-rh", c.gereRh) +
+        caseP(c, "cc-frigodot", c.frigoDotation) + caseP(c, "cc-gerecom", c.gereCom) + caseP(c, "cc-bet", c.bet) +
+        '<td class="c">' + (BQ_SANS_SHIFT.includes(c.boutique) ? '<span class="muted" title="Pas de shift dans cette boutique">—</span>'
+          : '<select class="inline-select" data-cc-equipe="' + esc(c.code) + '"><option value="">—</option><option value="A"' + (c.equipe === "A" ? " selected" : "") + '>A</option><option value="B"' + (c.equipe === "B" ? " selected" : "") + ">B</option></select>") + "</td>" + caseP(c, "cc-rh", c.gereRh) +
         '<td><select class="inline-select" data-cc-bobines="' + esc(c.code) + '">' +
           [["boutique", "Consultation"], ["saisie", "Saisie utilisation"], ["gestion", "Toutes + appro."]].map(([v, l]) => '<option value="' + v + '"' + (c.bobines === v ? " selected" : "") + ">" + l + "</option>").join("") + "</select></td>" +
         '<td><button class="btn small" data-open-fiche="' + esc(c.code) + '">Fiche</button></td></tr>';
-    }).join("") : '<tr><td colspan="10" class="empty">Aucun CC ne correspond aux filtres.</td></tr>';
+    }).join("") : '<tr><td colspan="11" class="empty">Aucun CC ne correspond aux filtres.</td></tr>';
   }
   ["#rp-boutique", "#rp-cc", "#rp-filtre"].forEach((id) => $(id).addEventListener("change", renderPerms));
   // Choisir un titre : applique d'un coup ses autorisations
@@ -6607,6 +6763,12 @@
   }
   // Changement d'une autorisation (onglet Autorisations, fiche CC)
   function onPermChange(e) {
+    const eq = e.target.closest("[data-cc-equipe]");
+    if (eq) {
+      const code = eq.dataset.ccEquipe, v = eq.value || null;
+      return act(async () => chk(await sb.from("ccs").update({ equipe: v }).eq("code", code)),
+        ccName(code) + (v ? " : équipe " + v + " (" + (v === "A" ? "matin du 1er au 15, soir du 16 à la fin du mois" : "soir du 1er au 15, matin du 16 à la fin du mois") + ")." : " : sans équipe."));
+    }
     const bt = e.target.closest("[data-cc-bet]");
     if (bt) {
       const code = bt.dataset.ccBet, on = bt.checked;

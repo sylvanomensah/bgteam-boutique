@@ -1435,3 +1435,38 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
 }
 
 #frv-kpis .kpi-noms { font-size: .85rem; font-weight: 700; line-height: 1.25; display: inline-block; }
+
+/* Présences : au travail réparti par shift */
+.today-col .shift-bloc { margin: 6px 0 10px; }
+.today-col .shift-bloc > b { display: block; font-size: .82rem; margin-bottom: 4px; }
+
+/* Fenêtre « votre shift » */
+#shift-dialog { max-width: 380px; text-align: center; }
+#shift-dialog .shift-choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+#shift-dialog .shift-btn { padding: 16px 8px; font-size: 1rem; font-weight: 800; border-radius: 14px; }
+#shift-matin { background: linear-gradient(135deg, #ffe08a, #ffb347); border: 0; color: #3b2600; }
+#shift-soir { background: linear-gradient(135deg, #1d1b4f, #3b3a8f); border: 0; color: #fff; }
+
+#shift-dialog { max-width: 460px; text-align: left; }
+.shift-liste { display: grid; gap: 8px; margin: 10px 0; max-height: 50vh; overflow-y: auto; }
+.shift-ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border, #e3e6ef); border-radius: 12px; }
+.shift-ligne > span:first-child { display: flex; align-items: center; gap: 6px; }
+.shift-2 { display: flex; gap: 6px; flex: 0 0 auto; }
+.shift-2 .btn.actif-m { background: linear-gradient(135deg, #ffe08a, #ffb347); border: 0; color: #3b2600; font-weight: 800; }
+.shift-2 .btn.actif-s { background: linear-gradient(135deg, #1d1b4f, #3b3a8f); border: 0; color: #fff; font-weight: 800; }
+
+/* Tableau de bord : suivi des boutiques (actions non faites, irrégularités) */
+.sv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.sv-card { border: 1px solid var(--border, #e3e6ef); border-radius: 14px; padding: 10px 12px; background: #fff; }
+.sv-card.crit { border-color: #f3b4b4; box-shadow: 0 0 0 2px rgba(220, 38, 38, .08); }
+.sv-tete { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+.sv-tete b { font-size: 1rem; margin-right: auto; }
+.sv-sec h4 { margin: 8px 0 4px; font-size: .74rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted, #6b7280); }
+.sv-item { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 26px 7px 10px; border-radius: 10px; margin-bottom: 4px; font-size: .86rem; border-left: 4px solid #cbd5e1; background: #f8f9fc; }
+.sv-item.crit { border-left-color: #dc2626; background: #fdecec; }
+.sv-item.warn { border-left-color: #f59e0b; background: #fff7e6; }
+.sv-item.info { border-left-color: #94a3b8; }
+.sv-item small { display: block; color: var(--muted, #6b7280); font-size: .76rem; margin-top: 2px; }
+.sv-item.cliquable { cursor: pointer; } .sv-item.cliquable:hover { filter: brightness(.97); }
+.sv-item .alert-go { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-weight: 800; opacity: .45; }
+.sv-moi { margin-bottom: 12px; padding: 10px 12px; border-radius: 14px; background: #eef2ff; }

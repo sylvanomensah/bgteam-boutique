@@ -1896,6 +1896,43 @@ create policy recus_select on storage.objects for select to authenticated using 
   and (public.is_admin() or public.is_global() or public.can_entrees() or public.can_frigo_dotation()
        or (name like 'commissions/%' and (public.can_gerer_commissions() or public.can_credit()))));
 
+-- Shifts : équipe A (matin du 1er au 15, soir du 16 à la fin du mois) ou B (l'inverse) ; ATILAMONOU sans shift
+alter table public.ccs add column if not exists equipe text check (equipe in ('A', 'B'));
+-- Un CC indique le shift (matin / soir) des CC de SA boutique qui n'ont pas encore d'équipe ; l'équipe est déduite de la quinzaine
+create or replace function public.definir_equipes_boutique(p_choix jsonb) returns int
+language plpgsql security definer set search_path = public as $q$
+declare moi public.ccs%rowtype; q1 boolean; k text; v text; n int := 0;
+begin
+  select * into moi from public.my_cc();
+  if moi.code is null or moi.boutique is null then raise exception 'Aucune boutique associée à ce compte'; end if;
+  q1 := extract(day from (now() at time zone 'Africa/Lome')) <= 15;
+  for k, v in select key, value #>> '{}' from jsonb_each(p_choix) loop
+    if v not in ('matin', 'soir') then continue; end if;
+    update public.ccs set equipe = case when (v = 'matin') = q1 then 'A' else 'B' end
+      where code = k and boutique = moi.boutique and actif and equipe is null;
+    if found then n := n + 1; end if;
+  end loop;
+  return n;
+end $q$;
+revoke all on function public.definir_equipes_boutique(jsonb) from public, anon;
+grant execute on function public.definir_equipes_boutique(jsonb) to authenticated;
+-- Admin et gestionnaire (Edwige) : modifier l'équipe de n'importe quel CC (choix matin / soir pour la quinzaine en cours)
+create or replace function public.modifier_equipes(p_choix jsonb) returns int
+language plpgsql security definer set search_path = public as $q$
+declare q1 boolean; k text; v text; n int := 0;
+begin
+  if not (public.is_admin() or public.can_gerer_commissions()) then raise exception 'Réservé à l''administrateur et à la gestionnaire'; end if;
+  q1 := extract(day from (now() at time zone 'Africa/Lome')) <= 15;
+  for k, v in select key, value #>> '{}' from jsonb_each(p_choix) loop
+    if v not in ('matin', 'soir') then continue; end if;
+    update public.ccs set equipe = case when (v = 'matin') = q1 then 'A' else 'B' end where code = k;
+    if found then n := n + 1; end if;
+  end loop;
+  return n;
+end $q$;
+revoke all on function public.modifier_equipes(jsonb) from public, anon;
+grant execute on function public.modifier_equipes(jsonb) to authenticated;
+
 -- Temps réel : diffuse les nouvelles ventes, entrées et courses aux écrans ouverts
 -- (les règles de sécurité ci-dessus s'appliquent aussi à cette diffusion).
 do $$
