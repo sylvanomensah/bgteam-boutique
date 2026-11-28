@@ -1518,11 +1518,12 @@
       : '<tbody><tr><td class="empty">Aucune vente sur la période.</td></tr></tbody>';
 
     // 7. Produits les plus vendus aujourd'hui (quantités), boutique choisie dans le filtre — barres horizontales, une seule couleur
-    const jourV = db.sales.filter((s) => isCountedSale(s) && s.date === today() && (bq === "ALL" || saleBoutique(s) === bq));
+    // période choisie dans le tableau de bord (un jour, une semaine, un mois…)
+    const jourV = db.sales.filter((s) => isCountedSale(s) && s.date >= du && s.date <= au && (bq === "ALL" || saleBoutique(s) === bq));
     const parP = {};
     jourV.forEach((s) => { const r = parP[s.code] || (parP[s.code] = { nom: s.nom, qte: 0, ca: 0 }); r.qte += Number(s.qte); r.ca += lineTotal(s); });
     const topJ = Object.values(parP).sort((a, b) => b.qte - a.qte || b.ca - a.ca).slice(0, 10);
-    $("#tb-top-jour-titre").textContent = "🏆 Produits les plus vendus aujourd'hui" + (bq === "ALL" ? "" : " — " + boutiqueName(bq));
+    $("#tb-top-jour-titre").textContent = "🏆 Top 10 des produits les plus vendus " + (du === au ? (du === today() ? "aujourd’hui" : "le " + fmtDate(du)) : "du " + fmtDate(du) + " au " + fmtDate(au)) + (bq === "ALL" ? "" : " — " + boutiqueName(bq));
     drawChart("ch-charges", {
       type: "bar",
       data: { labels: topJ.map((t) => t.nom), datasets: [{ label: "Quantité vendue", data: topJ.map((t) => t.qte), backgroundColor: CH.blue, borderRadius: 4, borderSkipped: "start", maxBarThickness: 18 }] },
@@ -1531,7 +1532,7 @@
     });
     $("#tb-charges-table").innerHTML = topJ.length ? '<thead><tr><th>#</th><th>Produit</th><th class="num">Quantité</th><th class="num">Ventes</th></tr></thead><tbody>' +
       topJ.map((t, k) => "<tr><td>" + (k + 1) + "</td><td>" + esc(t.nom) + '</td><td class="num"><b>' + num(t.qte) + "</b></td>" + td(t.ca) + "</tr>").join("") + "</tbody>"
-      : '<tbody><tr><td class="empty">Aucune vente aujourd’hui pour l’instant.</td></tr></tbody>';
+      : '<tbody><tr><td class="empty">Aucune vente sur cette période.</td></tr></tbody>';
     $("#ch-charges").closest(".chart-box").classList.toggle("hidden", !topJ.length);
 
     // 8. Ventes par CC (période + boutique)
