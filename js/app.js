@@ -328,8 +328,8 @@
     const page = boite.querySelector(".pdf-page");
     page.querySelectorAll("*").forEach((el) => {
       const c = el.getAttribute("class") || "";
-      if (/num|n/.test(c)) el.style.textAlign = "right";
-      if (/total-row|total/.test(c) && el.tagName === "TR") el.setAttribute("data-total", "1");
+      if (/(^| )(num|n)( |$)/.test(c)) el.style.textAlign = "right";
+      if (/(^| )(total-row|total)( |$)/.test(c) && el.tagName === "TR") el.setAttribute("data-total", "1");
       el.removeAttribute("class"); el.removeAttribute("data-heure");
     });
     const larges = Math.max(0, ...[...page.querySelectorAll("table")].map((t) => (t.rows[0] ? t.rows[0].cells.length : 0)));
