@@ -4090,7 +4090,7 @@
     }).join("") : '<tr><td colspan="7" class="empty">Aucun mouvement de bobines.</td></tr>';
   }
   $("#bb-filtre").addEventListener("change", renderBobines);
-  let bobMoyPer = "", bobUtilPer = "mois";
+  let bobMoyPer = "jour", bobUtilPer = "mois"; // par défaut : utilisation moyenne par jour
   $("#bb-kpis").addEventListener("change", (e) => {
     if (e.target.id === "bb-moy-per") bobMoyPer = e.target.value;
     else if (e.target.id === "bb-util-per") bobUtilPer = e.target.value;
