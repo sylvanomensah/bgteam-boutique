@@ -1370,3 +1370,48 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
 .bloc-flash { animation: blocflash .8s ease-out; }
 .op-card, .solde-card, .perf-card, .hc-stat, .com-big, .perm-card, .dc-sansvente, .rep-mini { cursor: pointer; transition: transform .12s, box-shadow .12s; }
 .op-card:hover, .solde-card:hover, .perf-card:hover, .hc-stat:hover, .com-big:hover, .perm-card:hover, .rep-mini:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(11, 18, 48, .14); }
+
+/* =====================================================================
+   TÉLÉPHONE — tailles réduites (28/11/2026) : texte plus fin, seuls les chiffres clés restent en avant
+   ===================================================================== */
+@media (max-width: 640px) {
+  body { font-size: 13.5px; }
+  h1 { font-size: 1.15rem !important; margin-bottom: 10px; }
+  h2, .card h2 { font-size: .92rem !important; }
+  h3, .sub-title { font-size: .85rem; }
+  main { padding: 10px 10px 70px; }
+  .card { padding: 11px 11px; border-radius: 12px; margin-bottom: 10px; }
+  .kpis { gap: 8px; margin-bottom: 12px; }
+  .kpi { padding: 9px 10px; border-radius: 12px; }
+  .kpi .label { font-size: .62rem; letter-spacing: .02em; }
+  .kpi .value { font-size: 1.05rem !important; font-weight: 800; }
+  .kpi .value small, .kpi small { font-size: .66rem !important; font-weight: 500; }
+  .btn { padding: 7px 11px; font-size: .82rem; border-radius: 10px; }
+  .btn.small { padding: 5px 9px; font-size: .74rem; min-height: 32px; }
+  input, select, textarea { padding: 8px 10px; border-radius: 10px; }
+  label { font-size: .78rem; }
+  .hint, small { font-size: .74rem; }
+  .table th, .table td { padding: 7px 8px; font-size: .78rem; }
+  .tabs button { padding: 7px 10px; font-size: .8rem; }
+  .alert-item, .app-alert .alert-line { font-size: .78rem; padding: 8px 10px; }
+  .alert-item b, .app-alert .alert-line b { font-size: .8rem; }
+  .fg-card { padding: 11px 12px; }
+  .fg-card > b { font-size: 1.15rem !important; }
+  .fg-card small, .fg-card span { font-size: .7rem; }
+  /* Caisse */
+  #view-caisse .caisse-head { padding: 10px 12px; border-radius: 14px; }
+  #view-caisse .caisse-head h1 { font-size: 1.05rem !important; }
+  #view-caisse #c-search { font-size: .95rem !important; padding: 10px 12px; }
+  #view-caisse #c-add, #view-caisse #c-validate { padding: 11px; font-size: .92rem; }
+  #view-caisse .total-line { padding: 10px 12px; }
+  #view-caisse .total-line strong { font-size: 1.3rem; }
+  .qte-btn { flex-basis: 38px; font-size: 1.2rem; }
+  /* 1er Bet */
+  #view-bet .bet-head { padding: 10px 12px; }
+  #view-bet .bet-head h1 { font-size: 1.05rem !important; }
+  #view-bet #bet-kpis .kpi-saisie input { font-size: 1.05rem; padding: 6px 10px; }
+  #view-bet #bet-kpis #bet-ecart { font-size: 1.25rem; }
+  /* Menus et bandeaux */
+  .hello-cc .hc-txt b { font-size: .92rem; }
+  .hello-cc .hc-stat b { font-size: .85rem; }
+}
