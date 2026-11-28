@@ -5394,6 +5394,8 @@
   // 📄 Fiche de reversement en PDF (impression / « Enregistrer en PDF ») : calcul, tableau par boutique, fiche par collaborateur
   $("#fr-pdf").addEventListener("click", () => {
     const det = $("#fr-detail").cloneNode(true);
+    // une seule boutique : pas de tableau « par boutique » (il est vide)
+    const multi = det.querySelector("#fr-multi-wrap"); if (multi && (multi.classList.contains("hidden") || !multi.querySelector("tbody tr"))) multi.remove();
     det.querySelectorAll(".hidden").forEach((x) => x.classList.remove("hidden"));
     if (!isAdmin()) det.querySelectorAll(".admin-only").forEach((x) => x.remove()); // pas de bénéfice pour les CC
     det.querySelectorAll(".explication, button").forEach((x) => x.remove());
