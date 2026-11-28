@@ -894,6 +894,9 @@
           <p class="hint explication" style="margin-top:0">Recettes à reverser = <b>coût d'achat des produits vendus + bénéfice réalisé</b> = chiffre d'affaires encaissé. Le capital des marchandises vendues ET le bénéfice sont reversés intégralement chaque lundi.</p>
           <div class="form form-inline" style="margin-bottom:8px"><label>Semaine<select id="fr-semaine"></select></label></div>
           <div class="kpis" id="frv-kpis"></div>
+          <div class="actions" style="justify-content:flex-start;margin:0"><button class="btn" id="fr-pdf" type="button">📄 Télécharger la fiche de reversement (PDF)</button></div>
+          <!-- Détail (calcul, tableau par boutique, fiche par collaborateur) : seulement dans le PDF -->
+          <div class="hidden" id="fr-detail">
           <p class="hint" style="margin:0 0 10px" id="fr-calc"></p>
           <div class="table-wrap hidden" id="fr-multi-wrap"><table class="table">
             <thead><tr><th>Boutique</th><th class="num">Dotations de la semaine</th><th class="num">Crédit restant (fin de semaine)</th><th class="num">Coût d'achat vendu</th><th class="num admin-only">Bénéfice généré</th><th class="num">Total à reverser</th><th class="num">Reçu</th><th class="num">Solde de la semaine</th><th class="num">Reliquat semaines précédentes</th></tr></thead>
@@ -904,6 +907,7 @@
             <thead><tr><th>Boutique</th><th>Collaborateur</th><th class="num">Coût d'achat vendu</th><th class="num admin-only">Bénéfice réalisé</th><th class="num">Montant attendu</th><th class="num">Montant reçu</th><th class="num">Reliquat</th><th>État</th></tr></thead>
             <tbody id="fr-fiches"></tbody>
           </table></div>
+          </div>
           <p class="hint explication" style="margin:6px 0 0">Attendu = ventes encaissées par le collaborateur (caisse) ; reçu = reversements déclarés par lui dans Fonds &amp; dépenses. Le reliquat de la boutique est celui qui compte : un CC peut reverser pour ses collègues.</p>
         </div>
 

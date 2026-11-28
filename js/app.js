@@ -5391,6 +5391,21 @@
     return { dotations: r2(dotations), pertes, raz: -razV, restantDebut: r2(restantDebut), restantFin: r2(restantFin), cout, benef, total, ca: r2(sumBy(ls, (x) => x.montant)),
       recu: r2(rc.recu), attente: r2(rc.attente), solde: r2(total - rc.recu), reliquatAvant: r2(Math.max(0, avant - rcAvant.recu)) };
   }
+  // 📄 Fiche de reversement en PDF (impression / « Enregistrer en PDF ») : calcul, tableau par boutique, fiche par collaborateur
+  $("#fr-pdf").addEventListener("click", () => {
+    const det = $("#fr-detail").cloneNode(true);
+    det.querySelectorAll(".hidden").forEach((x) => x.classList.remove("hidden"));
+    if (!isAdmin()) det.querySelectorAll(".admin-only").forEach((x) => x.remove()); // pas de bénéfice pour les CC
+    det.querySelectorAll(".explication, button").forEach((x) => x.remove());
+    const w = window.open("", "_blank"); if (!w) return toast("Autorisez les fenêtres (pop-up) pour télécharger le PDF.");
+    w.document.write("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + esc($("#frv-titre").textContent + " — " + $("#fr-semaine").selectedOptions[0].textContent) + "</title>" +
+      "<style>body{font-family:Arial,sans-serif;margin:22px;color:#111;font-size:12px}h1{font-size:18px;margin:0 0 4px}h3{font-size:14px;margin:18px 0 6px}p{margin:0 0 10px;color:#444}" +
+      "table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{border:1px solid #ccc;padding:5px 7px;text-align:left}th{background:#f1f3f9;font-size:11px}td.num,th.num{text-align:right}" +
+      "tr.total-row td{font-weight:bold;background:#eef2ff}.badge{font-weight:bold}</style></head><body>" +
+      "<h1>" + esc($("#frv-titre").textContent) + "</h1><p>" + esc($("#fr-semaine").selectedOptions[0].textContent) + " · édité le " + fmtDate(today()) + " par " + esc(me.nom || me.email || "") + "</p>" +
+      det.innerHTML + "<script>window.onload=function(){window.print();}<\/script></body></html>");
+    w.document.close();
+  });
   function renderReversement(scope) {
     const avec = scope.filter((b) => db.fgCourses.some((c) => c.boutique === b.code));
     const voir = canVoirReversement() && avec.length > 0;
