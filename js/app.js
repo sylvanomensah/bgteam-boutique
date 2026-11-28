@@ -4199,8 +4199,9 @@
     }
     syncCvPhoto();
     const sbq = creditSaisieBq(), ouvert = versementOuvert();
-    const reste = resteAVerser(sbq);
-    if (document.activeElement !== $("#cv-montant")) $("#cv-montant").value = reste > 0 ? reste : "";
+    // Montant prérempli : la commission totale à reverser (le 1er et le 2, c'est celle du mois écoulé)
+    const reste = sbq ? Math.max(resteAVerser(sbq), commissionInfo(sbq).aDeclarer) : 0;
+    if (document.activeElement !== $("#cv-montant") && !(cvOcr && cvOcr.montant)) $("#cv-montant").value = reste > 0 ? reste : "";
     // Le formulaire reste visible tous les jours ; c'est au moment de verser qu'on rappelle « le 1er ou le 2 »
     $("#cv-save").disabled = !sbq || reste <= 0;
     $("#cv-form").classList.remove("hidden");
