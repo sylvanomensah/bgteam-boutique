@@ -344,12 +344,12 @@
       ".pdf-page th{background:#eef1f8!important;font-weight:bold!important}.pdf-page tr[data-total] td{font-weight:bold!important;background:#eef2ff!important}" +
       ".pdf-page div{overflow:visible!important;max-height:none!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;margin:0!important}" +
       ".pdf-page span,.pdf-page b,.pdf-page small{background:transparent!important}</style>");
-    document.body.appendChild(boite);
+    // html2pdf met lui-même le contenu en page (mode « chaîne ») : pas de décalage ni de coupure
     toast("📄 Préparation du PDF…");
     try {
       const lib = await chargerHtml2pdf();
-      await lib().set({ margin: [10, 10, 10, 10], filename: nom, image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0, windowWidth: paysage ? 1100 : 760, windowHeight: boite.scrollHeight + 100 },
-        jsPDF: { unit: "mm", format: "a4", orientation: paysage ? "landscape" : "portrait" }, pagebreak: { mode: ["css", "legacy"] } }).from(boite.querySelector(".pdf-page")).save();
+      await lib().set({ margin: [10, 10, 10, 10], filename: nom, image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: "#ffffff" },
+        jsPDF: { unit: "mm", format: "a4", orientation: paysage ? "landscape" : "portrait" }, pagebreak: { mode: ["css", "legacy"] } }).from('<div style="width:' + (paysage ? 1050 : 720) + 'px;background:#fff">' + boite.innerHTML + "</div>", "string").save();
       toast("📄 PDF téléchargé : " + nom);
     } catch (e) { toast("PDF impossible : " + errMsg(e)); }
     finally { boite.remove(); }
