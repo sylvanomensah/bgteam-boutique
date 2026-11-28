@@ -3541,8 +3541,14 @@
             '<button class="btn small" data-cs-vu="' + esc(bqc) + '">OK</button></div>';
       }
     }
+    // 🛒 Proposition d'achat pour l'admin et Edwige (Dashboard) : toutes les boutiques dont le frigo atteint le seuil
+    if (me && (isAdmin() || canGererCom())) {
+      const basP = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).restant <= db.settings.frigoSeuil);
+      if (basP.length) h += '<div class="alert-line">🛒 <span><b>Proposition d’achat</b> — frigo au seuil : ' + basP.map((b) => esc(b.nom) + " (" + money0(Math.max(0, frigoInfo(b.code, today().slice(0, 7)).restant)) + ")").join(", ") + "</span>" +
+        basP.map((b) => '<button class="btn small success" data-prop-achat="' + esc(b.code) + '">📄 ' + esc(b.nom) + "</button>").join(" ") + "</div>";
+    }
     // 🛒 Proposition d'achat : CC « Courses frigo » de la boutique, quand le stock du frigo atteint le seuil
-    if (me && !isAdmin() && canFrigoCourse() && myBoutiqueCode() && db.fgCourses.some((c) => c.boutique === myBoutiqueCode())) {
+    if (me && !isAdmin() && !canGererCom() && canFrigoCourse() && myBoutiqueCode() && db.fgCourses.some((c) => c.boutique === myBoutiqueCode())) {
       const bqp = myBoutiqueCode(), fi = frigoInfo(bqp, today().slice(0, 7));
       if (fi.restant <= db.settings.frigoSeuil) h += '<div class="alert-line">🛒 <span><b>Proposition d\u2019achat</b> — le frigo arrive à ' + money0(Math.max(0, fi.restant)) + " : voici la liste des produits à payer pour la prochaine course.</span>" +
         '<button class="btn small success" data-prop-achat="' + esc(bqp) + '">📄 Télécharger la liste (PDF)</button></div>';

@@ -1369,7 +1369,7 @@ create table if not exists public.frigo_courses (
 alter table public.frigo_courses enable row level security;
 drop policy if exists frigo_courses_select on public.frigo_courses;
 create policy frigo_courses_select on public.frigo_courses for select to authenticated
-  using (public.is_global() or public.can_frigo_dotation() or (public.is_member() and boutique = public.my_boutique()));
+  using (public.is_global() or public.can_frigo_dotation() or public.can_gerer_commissions() or (public.is_member() and boutique = public.my_boutique()));
 drop policy if exists frigo_courses_admin on public.frigo_courses;
 create policy frigo_courses_admin on public.frigo_courses for all to authenticated using (public.is_admin()) with check (public.is_admin());
 -- Détail (prix d'achat, frais) : administrateur uniquement
@@ -1407,7 +1407,7 @@ create unique index if not exists frigo_dotation_ouverte on public.frigo_dotatio
 alter table public.frigo_dotations enable row level security;
 drop policy if exists frigo_dotations_select on public.frigo_dotations;
 create policy frigo_dotations_select on public.frigo_dotations for select to authenticated
-  using (public.is_global() or public.can_frigo_dotation() or (public.is_member() and boutique = public.my_boutique()));
+  using (public.is_global() or public.can_frigo_dotation() or public.can_gerer_commissions() or (public.is_member() and boutique = public.my_boutique()));
 create or replace function public.frigo_doter(p_boutique text, p_montant numeric) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare v_id uuid; prof public.profiles%rowtype;
@@ -1551,7 +1551,7 @@ language sql stable security definer set search_path = public as $$
     where c.boutique = s.boutique and l ->> 'code' = s.code and c.created_at <= s.created_at
     order by c.created_at desc limit 1) x
   where public.is_member() and s.valide = 'OUI' and s.boutique is not null
-    and (public.is_global() or public.can_frigo_dotation() or s.boutique = public.my_boutique());
+    and (public.is_global() or public.can_frigo_dotation() or public.can_gerer_commissions() or s.boutique = public.my_boutique());
 $$;
 revoke all on function public.frigo_sorties() from public, anon;
 grant execute on function public.frigo_sorties() to authenticated;
@@ -1566,7 +1566,7 @@ language sql stable security definer set search_path = public as $$
   from public.frigo_courses c
   join public.frigo_courses_details d on d.course_id = c.id
   cross join lateral jsonb_array_elements(d.lignes) l
-  where public.is_member() and (public.is_global() or public.can_frigo_dotation() or c.boutique = public.my_boutique());
+  where public.is_member() and (public.is_global() or public.can_frigo_dotation() or public.can_gerer_commissions() or c.boutique = public.my_boutique());
 $$;
 revoke all on function public.frigo_stock_lignes() from public, anon;
 grant execute on function public.frigo_stock_lignes() to authenticated;
@@ -1744,7 +1744,7 @@ alter table public.frigo_ajustements add column if not exists cout_unit numeric;
 alter table public.frigo_ajustements enable row level security;
 drop policy if exists frigo_ajust_select on public.frigo_ajustements;
 create policy frigo_ajust_select on public.frigo_ajustements for select to authenticated
-  using (public.is_member() and (public.is_global() or public.can_frigo_dotation() or boutique = public.my_boutique()));
+  using (public.is_member() and (public.is_global() or public.can_frigo_dotation() or public.can_gerer_commissions() or boutique = public.my_boutique()));
 drop policy if exists frigo_ajust_admin on public.frigo_ajustements;
 create policy frigo_ajust_admin on public.frigo_ajustements for all to authenticated using (public.is_admin()) with check (public.is_admin());
 grant select, insert, update, delete on public.frigo_ajustements to authenticated;
