@@ -304,6 +304,36 @@
     if (data.session) enter();
     else authMsg("Compte créé. Vérifiez votre boîte e-mail pour confirmer l'adresse, puis connectez-vous.", true);
   });
+  // ---------- PDF téléchargés directement (sans passer par l'impression) ----------
+  let html2pdfLib = null;
+  function chargerHtml2pdf() {
+    if (window.html2pdf) return Promise.resolve(window.html2pdf);
+    if (!html2pdfLib) html2pdfLib = new Promise((resolve, reject) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+      sc.onload = () => resolve(window.html2pdf);
+      sc.onerror = () => { html2pdfLib = null; reject(new Error("Module PDF indisponible (connexion ?)")); };
+      document.head.appendChild(sc);
+    });
+    return html2pdfLib;
+  }
+  async function pdfDepuisHtml(html) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const titre = (doc.title || "document").trim();
+    const nom = titre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90) + ".pdf";
+    const boite = document.createElement("div");
+    boite.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#111";
+    boite.innerHTML = [...doc.querySelectorAll("style")].map((st) => "<style>" + st.textContent.replace(/body\s*\{/g, ".pdf-page{") + "</style>").join("") + '<div class="pdf-page">' + doc.body.innerHTML.replace(/<script[\s\S]*?<\/script>/gi, "") + "</div>";
+    document.body.appendChild(boite);
+    toast("📄 Préparation du PDF…");
+    try {
+      const lib = await chargerHtml2pdf();
+      await lib().set({ margin: [10, 10, 10, 10], filename: nom, image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: "#ffffff" },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }, pagebreak: { mode: ["css", "legacy"] } }).from(boite.querySelector(".pdf-page")).save();
+      toast("📄 PDF téléchargé : " + nom);
+    } catch (e) { toast("PDF impossible : " + errMsg(e)); }
+    finally { boite.remove(); }
+  }
   // ---------- Code PIN de l'admin (4 chiffres) avant toute suppression d'historique ----------
   // Vérifié par la base (fonction admin_pin_verifier) ; valable 2 minutes pour enchaîner plusieurs suppressions.
   let pinValideJusqua = 0;
@@ -4672,8 +4702,7 @@
   function pdfPropositionAchat(bq) {
     const { liste, budget } = propositionAchat(bq);
     if (!liste.length) return toast("Pas encore assez de ventes pour proposer une liste.");
-    const w = window.open("", "_blank"); if (!w) return toast("Autorisez les fenêtres (pop-up) pour télécharger le PDF.");
-    w.document.write("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Proposition d'achat — " + esc(boutiqueName(bq)) + " — " + fmtDate(today()) + "</title>" +
+    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Proposition d'achat — " + esc(boutiqueName(bq)) + " — " + fmtDate(today()) + "</title>" +
       "<style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:19px;margin:0 0 4px}p{margin:0 0 14px;color:#555}table{width:100%;border-collapse:collapse;font-size:14px}" +
       "th,td{border:1px solid #ccc;padding:8px 10px;text-align:left}th{background:#f1f3f9}td.n,th.n{text-align:right;width:120px}tfoot td{font-weight:bold;background:#eef2ff}</style></head><body>" +
       "<h1>🛒 Proposition d'achat — " + esc(boutiqueName(bq)) + "</h1><p>" + fmtDate(today()) + " · course de " + money0(budget) + "</p>" +
@@ -4681,7 +4710,6 @@
       liste.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nom) + "</td><td class=\"n\"><b>" + num(x.qte) + "</b></td><td class=\"n\">" + moneyU(x.prix) + "</td><td class=\"n\">" + money0(x.qte * x.prix) + "</td></tr>").join("") +
       "</tbody><tfoot><tr><td colspan=\"2\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + " articles</td><td></td><td class=\"n\">" + money0(sumBy(liste, (x) => x.qte * x.prix)) + "</td></tr></tfoot></table>" +
       "<script>window.onload=function(){window.print();}<\/script></body></html>");
-    w.document.close();
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-prop-achat]"); if (b) pdfPropositionAchat(b.dataset.propAchat); });
   function renderRachat(scope) {
@@ -4771,9 +4799,7 @@
     const liste = db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois).sort((a, b) => a.date.localeCompare(b.date) || boutiqueName(a.boutique).localeCompare(boutiqueName(b.boutique)));
     if (!liste.length) return toast("Aucun surplus à imprimer pour ce mois.");
     const total = sumBy(liste, (r) => r.montant), lib = bq === "ALL" ? "Toutes les boutiques" : boutiqueName(bq);
-    const w = window.open("", "_blank");
-    if (!w) return toast("Autorisez les fenêtres (pop-up) pour imprimer.");
-    w.document.write("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Surplus 1er Bet — " + esc(lib) + " — " + esc(fmtMonth(mois + "-01")) + "</title>" +
+    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Surplus 1er Bet — " + esc(lib) + " — " + esc(fmtMonth(mois + "-01")) + "</title>" +
       "<style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#555}table{width:100%;border-collapse:collapse;font-size:13px}" +
       "th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}th{background:#f1f3f9}td.n,th.n{text-align:right}tfoot td{font-weight:bold;background:#eef2ff}</style></head><body>" +
       "<h1>" + esc(db.settings.nom || "BGTeam") + " — Surplus 1er Bet</h1><p>" + esc(lib) + " · " + esc(fmtMonth(mois + "-01")) + " · imprimé le " + fmtDate(today()) + " par " + esc(me.nom || me.email || "") + "</p>" +
@@ -4781,7 +4807,6 @@
       liste.map((r) => "<tr><td>" + esc(jourLong(r.date)) + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.montant) + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
       "</tbody><tfoot><tr><td colspan=\"2\">TOTAL (" + liste.length + " jour" + (liste.length > 1 ? "s" : "") + ")</td><td class=\"n\">" + money0(total) + "</td><td></td></tr></tfoot></table>" +
       "<script>window.onload=function(){window.print();}</script></body></html>");
-    w.document.close();
   });
   // 📊 Export Excel des surplus du mois : admin et CC 01 (Nic) seulement
   const peutExcelBet = () => isAdmin() || (!!me && /^0*1$/.test(String(me.cc || "")));
@@ -5443,14 +5468,12 @@
     det.querySelectorAll(".hidden").forEach((x) => x.classList.remove("hidden"));
     if (!isAdmin()) det.querySelectorAll(".admin-only").forEach((x) => x.remove()); // pas de bénéfice pour les CC
     det.querySelectorAll(".explication, button").forEach((x) => x.remove());
-    const w = window.open("", "_blank"); if (!w) return toast("Autorisez les fenêtres (pop-up) pour télécharger le PDF.");
-    w.document.write("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + esc($("#frv-titre").textContent + " — " + $("#fr-semaine").selectedOptions[0].textContent) + "</title>" +
+    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + esc($("#frv-titre").textContent + " — " + $("#fr-semaine").selectedOptions[0].textContent) + "</title>" +
       "<style>body{font-family:Arial,sans-serif;margin:22px;color:#111;font-size:12px}h1{font-size:18px;margin:0 0 4px}h3{font-size:14px;margin:18px 0 6px}p{margin:0 0 10px;color:#444}" +
       "table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{border:1px solid #ccc;padding:5px 7px;text-align:left}th{background:#f1f3f9;font-size:11px}td.num,th.num{text-align:right}" +
       "tr.total-row td{font-weight:bold;background:#eef2ff}.badge{font-weight:bold}</style></head><body>" +
       "<h1>" + esc($("#frv-titre").textContent) + "</h1><p>" + esc($("#fr-semaine").selectedOptions[0].textContent) + " · édité le " + fmtDate(today()) + " par " + esc(me.nom || me.email || "") + "</p>" +
       det.innerHTML + "<script>window.onload=function(){window.print();}<\/script></body></html>");
-    w.document.close();
   });
   function renderReversement(scope) {
     const avec = scope.filter((b) => db.fgCourses.some((c) => c.boutique === b.code));
