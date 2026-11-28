@@ -4806,36 +4806,28 @@
   // 🛒 Proposition d'achat (quand le frigo atteint le seuil) : produits déjà achetés d'habitude dans la boutique,
   // classés par RENTABILITÉ = vitesse de vente × marge unitaire ; quantités pour tenir 2 semaines, dans le budget de la course.
   function propositionAchat(bq) {
+    // TOP 10 des produits les plus vendus dans la boutique (30 derniers jours), quantité conseillée pour tenir 2 semaines
     const depuis = addDays(today(), -29), jours = 30;
-    const habituels = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))];
-    const ventes = db.fgSorties.filter((x) => x.boutique === bq && x.date >= depuis);
-    const lignes = habituels.map((code) => {
-      const p = productByCode(code); if (!p) return null;
-      const vs = ventes.filter((x) => x.code === code), qte = sumBy(vs, (x) => x.qte);
-      const cout = qte > 0 ? sumBy(vs, (x) => x.consomme) / qte : (dernierAchatFrigo(code, bq) || 0);
-      const pv = Number(p.pv) || 0, marge = pv - cout, vitesse = qte / jours;
-      return { code, nom: p.nom, cout, vitesse, score: vitesse * Math.max(0, marge), stock: Math.max(0, stockFrigoOf(code, bq)) };
-    }).filter((x) => x && x.vitesse > 0 && x.cout > 0).sort((a, b) => b.score - a.score);
-    const dot = dotOuverte(bq), budget = dot ? dot.montant : DOTATION_STANDARD;
-    let reste = budget; const liste = [];
-    lignes.forEach((x) => {
-      const besoin = Math.max(0, Math.ceil(x.vitesse * 14 - x.stock));
-      const q = Math.min(besoin, Math.floor(reste / x.cout));
-      if (q > 0) { liste.push({ nom: x.nom, qte: q, prix: x.cout }); reste -= q * x.cout; }
+    const parP = {};
+    db.fgSorties.filter((x) => x.boutique === bq && x.date >= depuis).forEach((x) => {
+      const r = parP[x.code] || (parP[x.code] = { code: x.code, nom: (productByCode(x.code) || {}).nom || x.nom || x.code, vendus: 0, cout: 0 });
+      r.vendus += x.qte; r.cout += x.consomme;
     });
-    return { liste, budget };
+    const liste = Object.values(parP).sort((x, y) => y.vendus - x.vendus).slice(0, 10).map((r) => {
+      const stock = Math.max(0, r2_(stockFrigoOf(r.code, bq))), prix = r.vendus > 0 ? r.cout / r.vendus : 0;
+      return { nom: r.nom, vendus: r.vendus, stock, qte: Math.max(0, Math.ceil(r.vendus / jours * 14 - stock)), prix };
+    });
+    return { liste };
   }
   function pdfPropositionAchat(bq) {
-    const { liste, budget } = propositionAchat(bq);
+    const { liste } = propositionAchat(bq);
     if (!liste.length) return toast("Pas encore assez de ventes pour proposer une liste.");
-    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Proposition d'achat — " + esc(boutiqueName(bq)) + " — " + fmtDate(today()) + "</title>" +
-      "<style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:19px;margin:0 0 4px}p{margin:0 0 14px;color:#555}table{width:100%;border-collapse:collapse;font-size:14px}" +
-      "th,td{border:1px solid #ccc;padding:8px 10px;text-align:left}th{background:#f1f3f9}td.n,th.n{text-align:right;width:120px}tfoot td{font-weight:bold;background:#eef2ff}</style></head><body>" +
-      "<h1>🛒 Proposition d'achat — " + esc(boutiqueName(bq)) + "</h1><p>" + fmtDate(today()) + " · course de " + money0(budget) + "</p>" +
-      "<table><thead><tr><th>#</th><th>Produit</th><th class=\"n\">Quantité</th><th class=\"n\">Dernier prix d'achat</th><th class=\"n\">Montant</th></tr></thead><tbody>" +
-      liste.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nom) + "</td><td class=\"n\"><b>" + num(x.qte) + "</b></td><td class=\"n\">" + moneyU(x.prix) + "</td><td class=\"n\">" + money0(x.qte * x.prix) + "</td></tr>").join("") +
-      "</tbody><tfoot><tr><td colspan=\"2\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + " articles</td><td></td><td class=\"n\">" + money0(sumBy(liste, (x) => x.qte * x.prix)) + "</td></tr></tfoot></table>" +
-      "<script>window.onload=function(){window.print();}<\/script></body></html>");
+    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Proposition d'achat — " + esc(boutiqueName(bq)) + " — " + fmtDate(today()) + "</title><style>body{font-family:Arial}</style></head><body>" +
+      "<h1>🛒 Proposition d'achat — " + esc(boutiqueName(bq)) + "</h1><p>" + fmtDate(today()) + " · Top 10 des produits les plus vendus (30 derniers jours)</p>" +
+      "<table><thead><tr><th>#</th><th>Produit</th><th class=\"n\">Vendus (30 j)</th><th class=\"n\">En stock</th><th class=\"n\">À acheter</th><th class=\"n\">Dernier prix d'achat</th><th class=\"n\">Montant</th></tr></thead><tbody>" +
+      liste.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nom) + "</td><td class=\"n\">" + num(x.vendus) + "</td><td class=\"n\">" + num(x.stock) + "</td><td class=\"n\"><b>" + (x.qte > 0 ? num(x.qte) : "—") + "</b></td><td class=\"n\">" + moneyU(x.prix) + "</td><td class=\"n\">" + (x.qte > 0 ? money0(x.qte * x.prix) : "—") + "</td></tr>").join("") +
+      "</tbody><tfoot><tr><td colspan=\"4\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + "</td><td></td><td class=\"n\">" + money0(sumBy(liste, (x) => x.qte * x.prix)) + "</td></tr></tfoot></table>" +
+      "<p>À acheter = de quoi tenir 2 semaines au rythme des ventes, moins le stock actuel.</p></body></html>");
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-prop-achat]"); if (b) pdfPropositionAchat(b.dataset.propAchat); });
   function renderRachat(scope) {
