@@ -1433,3 +1433,5 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
   .fs-table td:nth-child(9) { font-weight: 800; font-size: .85rem; }
   .fs-table .inline-input { width: 54px; padding: 4px 5px; font-size: .78rem; }
 }
+
+#frv-kpis .kpi-noms { font-size: .85rem; font-weight: 700; line-height: 1.25; display: inline-block; }

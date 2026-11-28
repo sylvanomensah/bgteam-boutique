@@ -5410,16 +5410,21 @@
     const infos = avec.map((b) => ({ b, i: reversementSemaine(b.code, w) }));
     const s = (k) => infos.reduce((a, x) => a + x.i[k], 0);
     const solde = s("solde"), attente = s("attente");
-    $("#frv-kpis").innerHTML = kpiHtml([
-      ["Crédit restant (stock au coût d'achat)", money2(Math.max(0, s("restantFin"))), s("restantFin") <= db.settings.frigoSeuil ? "warn" : "", 'title="À la fin de la semaine' + (fin > today() ? " (aujourd'hui)" : "") + '"'],
-      ["Chiffre d'affaires de la semaine", money2(s("ca"))],
-      ["Coût d'achat vendu", money2(s("cout")), "", 'title="Crédit restant au début (' + money2(s("restantDebut")) + ") + dotations de la semaine (" + money2(s("dotations")) + ") − crédit restant à la fin (" + money2(s("restantFin")) + ')"'],
-      ...(isAdmin() ? [["Bénéfice généré", money2(s("benef")), "hero-good"]] : []),
-      ["Total à reverser", money2(s("total")), "", isAdmin() ? 'title="Coût d\'achat vendu + bénéfice généré"' : ""],
-      ["Montant reçu", money2(s("recu")) + (attente > 0 ? ' <small class="muted">⏳ ' + money2(attente) + "</small>" : ""), "", 'title="Reversements validés pour cette semaine' + (attente > 0 ? " — " + money2(attente) + " déclarés en attente de validation" : "") + '"'],
-      ["Solde de la semaine", money2(Math.max(0, solde)), solde > 0.5 ? "danger" : "hero-good"],
-      ["Reliquat semaines précédentes", money2(s("reliquatAvant")), s("reliquatAvant") > 0.5 ? "danger" : ""]
-    ]);
+    // Cases : on n'affiche que celles dont le montant n'est pas zéro (+ qui a fait le reversement de la semaine)
+    const remsSem = avec.flatMap((b) => remonteesOf(b.code, w));
+    const parQui = [...new Set(remsSem.map((r) => (r.cc ? ccName(r.cc) : "Administrateur") + (r.statut === "Reçue" ? "" : " ⏳")))];
+    const cases = [
+      [Math.max(0, s("restantFin")), ["Crédit restant (stock au coût d'achat)", money2(Math.max(0, s("restantFin"))), s("restantFin") <= db.settings.frigoSeuil ? "warn" : "", 'title="À la fin de la semaine' + (fin > today() ? " (aujourd'hui)" : "") + '"']],
+      [s("ca"), ["Chiffre d'affaires de la semaine", money2(s("ca"))]],
+      [s("cout"), ["Coût d'achat vendu", money2(s("cout")), "", 'title="Crédit restant au début (' + money2(s("restantDebut")) + ") + dotations de la semaine (" + money2(s("dotations")) + ") − crédit restant à la fin (" + money2(s("restantFin")) + ')"']],
+      ...(isAdmin() ? [[s("benef"), ["Bénéfice généré", money2(s("benef")), "hero-good"]]] : []),
+      [s("total"), ["Total à reverser", money2(s("total")), "", isAdmin() ? 'title="Coût d\'achat vendu + bénéfice généré"' : ""]],
+      [s("recu") + attente, ["Montant reçu", money2(s("recu")) + (attente > 0 ? ' <small class="muted">⏳ ' + money2(attente) + "</small>" : ""), "hero-good"]],
+      [parQui.length, ["Reversé par", '<span class="kpi-noms">' + parQui.map(esc).join("<br>") + "</span>", "", 'title="CC qui ont fait le reversement de cette semaine"']],
+      [Math.max(0, solde), ["Solde de la semaine", money2(Math.max(0, solde)), solde > 0.5 ? "danger" : "hero-good"]],
+      [s("reliquatAvant"), ["Reliquat semaines précédentes", money2(s("reliquatAvant")), s("reliquatAvant") > 0.5 ? "danger" : ""]]
+    ];
+    $("#frv-kpis").innerHTML = kpiHtml(cases.filter(([v]) => Math.abs(Number(v) || 0) > 0.5).map(([, c]) => c));
     $("#fr-calc").innerHTML = "Semaine du <b>" + fmtDate(w) + "</b> au <b>" + fmtDate(fin) + "</b> : coût d'achat vendu = crédit restant au début <b>" + money2(s("restantDebut")) + "</b> + dotations de la semaine <b>" + money2(s("dotations")) +
       "</b> − crédit restant à la fin <b>" + money2(s("restantFin")) + "</b> = <b>" + money2(s("cout")) + "</b>" + (isAdmin() ? " · total à reverser = " + money2(s("cout")) + " + bénéfice " + money2(s("benef")) + " = <b>" + money2(s("total")) + "</b>." : " · total à reverser = <b>" + money2(s("total")) + "</b>.");
     $("#fr-multi-wrap").classList.toggle("hidden", une);
