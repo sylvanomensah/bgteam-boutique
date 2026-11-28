@@ -324,12 +324,32 @@
     const boite = document.createElement("div");
     boite.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#111";
     boite.innerHTML = [...doc.querySelectorAll("style")].map((st) => "<style>" + st.textContent.replace(/body\s*\{/g, ".pdf-page{") + "</style>").join("") + '<div class="pdf-page">' + doc.body.innerHTML.replace(/<script[\s\S]*?<\/script>/gi, "") + "</div>";
+    // Mise en page propre : on retire les classes de l'application (couleurs, défilement, cartes mobiles…) et on applique un style « papier »
+    const page = boite.querySelector(".pdf-page");
+    page.querySelectorAll("*").forEach((el) => {
+      const c = el.getAttribute("class") || "";
+      if (/num|n/.test(c)) el.style.textAlign = "right";
+      if (/total-row|total/.test(c) && el.tagName === "TR") el.setAttribute("data-total", "1");
+      el.removeAttribute("class"); el.removeAttribute("data-heure");
+    });
+    const larges = Math.max(0, ...[...page.querySelectorAll("table")].map((t) => (t.rows[0] ? t.rows[0].cells.length : 0)));
+    const paysage = larges > 6;
+    boite.style.width = (paysage ? 1100 : 760) + "px";
+    boite.insertAdjacentHTML("afterbegin", "<style>.pdf-page{font-family:Arial,Helvetica,sans-serif!important;font-size:11px!important;color:#111!important;background:#fff!important;padding:4px}" +
+      ".pdf-page h1{font-size:17px!important;margin:0 0 4px!important;color:#0b1230!important}.pdf-page h1::after,.pdf-page h2::before,.pdf-page h3::before{display:none!important}" +
+      ".pdf-page h3,.pdf-page h2{font-size:13px!important;margin:14px 0 6px!important;color:#0b1230!important}.pdf-page p{margin:0 0 8px!important;color:#444!important;font-size:11px!important}" +
+      ".pdf-page table{width:100%!important;border-collapse:collapse!important;table-layout:auto!important;margin:0 0 10px!important;border:0!important;box-shadow:none!important;border-radius:0!important;display:table!important}" +
+      ".pdf-page thead{display:table-header-group!important}.pdf-page tr{display:table-row!important;page-break-inside:avoid}" +
+      ".pdf-page th,.pdf-page td{display:table-cell!important;border:1px solid #c9ccd6!important;padding:4px 6px!important;font-size:10.5px!important;background:#fff!important;color:#111!important;text-transform:none!important;letter-spacing:0!important;white-space:normal!important;position:static!important}" +
+      ".pdf-page th{background:#eef1f8!important;font-weight:bold!important}.pdf-page tr[data-total] td{font-weight:bold!important;background:#eef2ff!important}" +
+      ".pdf-page div{overflow:visible!important;max-height:none!important;border:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;margin:0!important}" +
+      ".pdf-page span,.pdf-page b,.pdf-page small{background:transparent!important}</style>");
     document.body.appendChild(boite);
     toast("📄 Préparation du PDF…");
     try {
       const lib = await chargerHtml2pdf();
       await lib().set({ margin: [10, 10, 10, 10], filename: nom, image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: "#ffffff" },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }, pagebreak: { mode: ["css", "legacy"] } }).from(boite.querySelector(".pdf-page")).save();
+        jsPDF: { unit: "mm", format: "a4", orientation: paysage ? "landscape" : "portrait" }, pagebreak: { mode: ["css", "legacy"] } }).from(boite.querySelector(".pdf-page")).save();
       toast("📄 PDF téléchargé : " + nom);
     } catch (e) { toast("PDF impossible : " + errMsg(e)); }
     finally { boite.remove(); }
