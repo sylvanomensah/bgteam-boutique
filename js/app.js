@@ -171,7 +171,7 @@
         creditSeuil: st.credit_seuil == null ? 5000 : Number(st.credit_seuil),
         frigoSeuil: st.frigo_seuil == null ? 5000 : Number(st.frigo_seuil),
         ordreBlocs: st.ordre_blocs && typeof st.ordre_blocs === "object" ? st.ordre_blocs : {},
-        ccList: ccs.map((c) => ({ code: String(c.code), actif: c.actif, agents: Array.isArray(c.agents) ? c.agents : [], boutique: c.boutique || "", entrees: !!c.entrees, voirStock: !!c.voir_stock, bobines: ["gestion", "saisie"].includes(c.bobines) ? c.bobines : "boutique", recoitEspeces: !!c.recoit_especes, gereRh: !!c.gere_rh, credit: !!c.credit, frigoDotation: !!c.frigo_dotation, gereCom: !!c.gere_commissions, bet: !!c.bet, equipe: c.equipe === "A" || c.equipe === "B" ? c.equipe : "", colGereCom: "gere_commissions" in c, repos: Array.isArray(c.repos) ? c.repos.map(Number) : [] }))
+        ccList: ccs.map((c) => ({ code: String(c.code), actif: c.actif, agents: Array.isArray(c.agents) ? c.agents : [], boutique: c.boutique || "", entrees: !!c.entrees, voirStock: !!c.voir_stock, bobines: ["gestion", "saisie"].includes(c.bobines) ? c.bobines : "boutique", recoitEspeces: !!c.recoit_especes, gereRh: !!c.gere_rh, credit: !!c.credit, frigoDotation: !!c.frigo_dotation, gereCom: !!c.gere_commissions, bet: !!c.bet, equipe: c.equipe === "A" || c.equipe === "B" ? c.equipe : "", colEquipe: "equipe" in c, colGereCom: "gere_commissions" in c, repos: Array.isArray(c.repos) ? c.repos.map(Number) : [] }))
           .sort((a, b) => Number(a.code) - Number(b.code) || a.code.localeCompare(b.code))
       },
       products: products.map((p) => ({
@@ -6043,7 +6043,7 @@
   });
   async function demanderShift() {
     if (shiftDemande || !me || isAdmin() || !me.cc) return;
-    const moi = ccByCode(me.cc); if (!moi || !moi.actif || !moi.boutique || BQ_SANS_SHIFT.includes(moi.boutique)) return;
+    const moi = ccByCode(me.cc); if (!moi || !moi.colEquipe || !moi.actif || !moi.boutique || BQ_SANS_SHIFT.includes(moi.boutique)) return; // champ « équipe » pas encore créé dans la base
     const manquants = db.settings.ccList.filter((c) => c.actif && c.boutique === moi.boutique && !c.equipe)
       .sort((x, y) => (String(y.code) === String(me.cc)) - (String(x.code) === String(me.cc)) || ccName(x.code).localeCompare(ccName(y.code)));
     if (!manquants.length) return;
