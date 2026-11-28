@@ -1517,22 +1517,22 @@
       top.map((t) => "<tr><td>" + esc(t.nom) + '</td><td class="num">' + num(t.qte) + "</td>" + td(t.ca) + td(t.marge, t.marge < 0 ? "neg" : "") + '<td class="num">' + pct(t.marge, t.ca) + " %</td></tr>").join("") + "</tbody>"
       : '<tbody><tr><td class="empty">Aucune vente sur la période.</td></tr></tbody>';
 
-    // 7. Charges de la période
-    const chg = chargesIn(du, au, bq).sort((a, b) => b.date.localeCompare(a.date));
-    const byCat = {};
-    chg.forEach((c) => { byCat[c.categorie] = (byCat[c.categorie] || 0) + c.montant; });
-    const cats = Object.keys(byCat).sort((a, b) => byCat[b] - byCat[a]);
+    // 7. Produits les plus vendus aujourd'hui (quantités), boutique choisie dans le filtre — barres horizontales, une seule couleur
+    const jourV = db.sales.filter((s) => isCountedSale(s) && s.date === today() && (bq === "ALL" || saleBoutique(s) === bq));
+    const parP = {};
+    jourV.forEach((s) => { const r = parP[s.code] || (parP[s.code] = { nom: s.nom, qte: 0, ca: 0 }); r.qte += Number(s.qte); r.ca += lineTotal(s); });
+    const topJ = Object.values(parP).sort((a, b) => b.qte - a.qte || b.ca - a.ca).slice(0, 10);
+    $("#tb-top-jour-titre").textContent = "🏆 Produits les plus vendus aujourd'hui" + (bq === "ALL" ? "" : " — " + boutiqueName(bq));
     drawChart("ch-charges", {
       type: "bar",
-      data: { labels: cats, datasets: [{ label: "Charges", data: cats.map((k) => byCat[k]), backgroundColor: CH.blue, borderRadius: 4, borderSkipped: "start", maxBarThickness: 18 }] },
-      options: baseOptions({ indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => "Charges : " + money(c.parsed.x) } } },
-        scales: { x: { grid: { color: CH.grid, drawTicks: false }, border: { display: false }, ticks: { color: CH.muted, callback: fmtAxis } }, y: { grid: { display: false }, border: { color: CH.axis }, ticks: { color: "#52514e" } } } })
+      data: { labels: topJ.map((t) => t.nom), datasets: [{ label: "Quantité vendue", data: topJ.map((t) => t.qte), backgroundColor: CH.blue, borderRadius: 4, borderSkipped: "start", maxBarThickness: 18 }] },
+      options: baseOptions({ indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => "Quantité : " + num(c.parsed.x) + " · " + money(Math.round(topJ[c.dataIndex].ca)) } } },
+        scales: { x: { beginAtZero: true, grid: { color: CH.grid, drawTicks: false }, border: { display: false }, ticks: { color: CH.muted, precision: 0 } }, y: { grid: { display: false }, border: { color: CH.axis }, ticks: { color: "#52514e" } } } })
     });
-    $("#tb-charges-table").innerHTML = chg.length ? '<thead><tr><th>Date</th><th>Boutique</th><th>Catégorie</th><th>Libellé</th><th class="num">Montant</th><th></th></tr></thead><tbody>' +
-      chg.map((c) => "<tr><td>" + fmtDate(c.date) + "</td><td>" + (c.boutique ? esc(boutiqueName(c.boutique)) : "<i>Générale</i>") + "</td><td>" + esc(c.categorie) + "</td><td>" + esc(c.libelle) + "</td>" + td(c.montant) +
-        '<td><button class="btn small danger" data-chg-del="' + c.id + '">✕</button></td></tr>').join("") +
-      '<tr class="total"><td colspan="4">Total des charges</td>' + td(chg.reduce((a, c) => a + c.montant, 0)) + "<td></td></tr></tbody>"
-      : '<tbody><tr><td class="empty">Aucune charge enregistrée sur la période. Ajoutez loyer, salaires, électricité… pour obtenir le bénéfice net réel.</td></tr></tbody>';
+    $("#tb-charges-table").innerHTML = topJ.length ? '<thead><tr><th>#</th><th>Produit</th><th class="num">Quantité</th><th class="num">Ventes</th></tr></thead><tbody>' +
+      topJ.map((t, k) => "<tr><td>" + (k + 1) + "</td><td>" + esc(t.nom) + '</td><td class="num"><b>' + num(t.qte) + "</b></td>" + td(t.ca) + "</tr>").join("") + "</tbody>"
+      : '<tbody><tr><td class="empty">Aucune vente aujourd’hui pour l’instant.</td></tr></tbody>';
+    $("#ch-charges").closest(".chart-box").classList.toggle("hidden", !topJ.length);
 
     // 8. Ventes par CC (période + boutique)
     const ccRows = db.settings.ccList.map((c) => { const ls = m.ls.filter((s) => s.cc === c.code); return { c, ls, ca: ls.reduce((a, s) => a + lineTotal(s), 0), marge: ls.reduce((a, s) => a + lineTotal(s) - costOf(s) * Number(s.qte), 0) }; })
