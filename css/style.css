@@ -1415,3 +1415,21 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
   .hello-cc .hc-txt b { font-size: .92rem; }
   .hello-cc .hc-stat b { font-size: .85rem; }
 }
+
+/* Stock frigo sur téléphone : tableau classique et compact (colonnes essentielles) */
+@media (max-width: 640px) {
+  .fs-table th:nth-child(1), .fs-table td:nth-child(1),
+  .fs-table th:nth-child(3), .fs-table td:nth-child(3),
+  .fs-table th:nth-child(4), .fs-table td:nth-child(4),
+  .fs-table th:nth-child(6), .fs-table td:nth-child(6),
+  .fs-table th:nth-child(10), .fs-table td:nth-child(10),
+  .fs-table th:nth-child(11), .fs-table td:nth-child(11),
+  .fs-table th:nth-child(13), .fs-table td:nth-child(13) { display: none; }
+  .fs-table { font-size: .74rem; }
+  .fs-table th { font-size: .6rem; padding: 6px 5px !important; white-space: normal; line-height: 1.15; }
+  .fs-table td { padding: 6px 5px !important; }
+  .fs-table td:nth-child(2) { font-weight: 700; max-width: 110px; }
+  .fs-table td:nth-child(2) .btn-bic, .fs-table td:nth-child(2) .btn { display: none; }
+  .fs-table td:nth-child(9) { font-weight: 800; font-size: .85rem; }
+  .fs-table .inline-input { width: 54px; padding: 4px 5px; font-size: .78rem; }
+}

@@ -4594,7 +4594,7 @@
   // L'admin fait une course : sa valeur de vente devient le « crédit vente » du frigo de la boutique.
   // Les CC déclarent chaque soir la vente du frigo (l'oubli d'hier d'abord), déduite du crédit vente restant.
   // Quand le restant atteint le seuil (5 000 par défaut), une nouvelle course est possible.
-  let fsVue = "tous", fgTab = (() => { try { return localStorage.getItem("onglet-frigo") || "ops"; } catch (e) { return "ops"; } })(), fcLignes = [{ code: "", qte: "", total: "" }];
+  let fsVue = (window.innerWidth <= 640 ? "stock" : "tous"), fgTab = (() => { try { return localStorage.getItem("onglet-frigo") || "ops"; } catch (e) { return "ops"; } })(), fcLignes = [{ code: "", qte: "", total: "" }];
   const FRIGO_DEBUT = "2026-11-10";
   // Montants du frigo au centime près (prix unitaires = total ÷ quantité)
   // Montants affichés sans décimales (arrondis au franc) ; les calculs gardent les centimes
@@ -5603,7 +5603,7 @@
       '</td><td class="num admin-only">' + money2(r.valAchat) + '</td><td class="num admin-only">' + (r.achat != null ? beneStockHtml(r.valVente - r.valAchat) : '<span class="muted">—</span>') +
       '</td><td class="num">' + money2(r.valVente) + "</td><td>" + statutBadge(r.statut) + "</td></tr>").join("")
       : '<tr><td colspan="13" class="empty">' + (q ? "Aucun produit ne correspond à la recherche." : "Aucun produit dans cette vue (" + vueLib[fsVue] + ").") + "</td></tr>";
-    $("#fs-foot").innerHTML = list.length ? '<tr class="total-row"><td colspan="3"><b>TOTAL' + (q ? " (recherche)" : "") + '</b></td><td class="admin-only"></td><td></td><td class="admin-only"></td><td class="num"><b>' + num(tot(list, (r) => r.entrees)) +
+    $("#fs-foot").innerHTML = list.length ? '<tr class="total-row"><td></td><td><b>TOTAL' + (q ? " (recherche)" : "") + '</b></td><td></td><td class="admin-only"></td><td></td><td class="admin-only"></td><td class="num"><b>' + num(tot(list, (r) => r.entrees)) +
       '</b></td><td class="num"><b>' + num(tot(list, (r) => r.sorties)) + '</b></td><td class="num"><b>' + num(tot(list, (r) => r.stock)) + '</b></td><td class="num admin-only"><b>' + money2(tot(list, (r) => r.valAchat)) +
       '</b></td><td class="num admin-only">' + beneStockHtml(tot(list, (r) => r.valVente - r.valAchat), true) + '</td><td class="num"><b>' + money2(tot(list, (r) => r.valVente)) + "</b></td><td></td></tr>" : "";
   }
