@@ -3511,6 +3511,12 @@
             '<button class="btn small" data-cs-vu="' + esc(bqc) + '">OK</button></div>';
       }
     }
+    // 🛒 Proposition d'achat : CC « Courses frigo » de la boutique, quand le stock du frigo atteint le seuil
+    if (me && !isAdmin() && canFrigoCourse() && myBoutiqueCode() && db.fgCourses.some((c) => c.boutique === myBoutiqueCode())) {
+      const bqp = myBoutiqueCode(), fi = frigoInfo(bqp, today().slice(0, 7));
+      if (fi.restant <= db.settings.frigoSeuil) h += '<div class="alert-line">🛒 <span><b>Proposition d\u2019achat</b> — le frigo arrive à ' + money0(Math.max(0, fi.restant)) + " : voici la liste des produits à payer pour la prochaine course.</span>" +
+        '<button class="btn small success" data-prop-achat="' + esc(bqp) + '">📄 Télécharger la liste (PDF)</button></div>';
+    }
     // 🧊 Seuil de réapprovisionnement atteint : alerte au gestionnaire du frigo (l'admin l'a dans le tableau de bord)
     if (me && !isAdmin() && canFrigoDotation()) {
       const bas = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).seuilAtteint && !dotOuverte(b.code));
@@ -4641,8 +4647,46 @@
   function boutiquesFrigo() { const s = new Set(db.fgCourses.map((c) => c.boutique)); return db.boutiques.filter((b) => s.has(b.code)); }
 
   // 🛒 Proposition de rachat (CC « Courses frigo » de la boutique et admin) : meilleures ventes du frigo de la boutique
+  // 🛒 Proposition d'achat (quand le frigo atteint le seuil) : produits déjà achetés d'habitude dans la boutique,
+  // classés par RENTABILITÉ = vitesse de vente × marge unitaire ; quantités pour tenir 2 semaines, dans le budget de la course.
+  function propositionAchat(bq) {
+    const depuis = addDays(today(), -29), jours = 30;
+    const habituels = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))];
+    const ventes = db.fgSorties.filter((x) => x.boutique === bq && x.date >= depuis);
+    const lignes = habituels.map((code) => {
+      const p = productByCode(code); if (!p) return null;
+      const vs = ventes.filter((x) => x.code === code), qte = sumBy(vs, (x) => x.qte);
+      const cout = qte > 0 ? sumBy(vs, (x) => x.consomme) / qte : (dernierAchatFrigo(code, bq) || 0);
+      const pv = Number(p.pv) || 0, marge = pv - cout, vitesse = qte / jours;
+      return { code, nom: p.nom, cout, vitesse, score: vitesse * Math.max(0, marge), stock: Math.max(0, stockFrigoOf(code, bq)) };
+    }).filter((x) => x && x.vitesse > 0 && x.cout > 0).sort((a, b) => b.score - a.score);
+    const dot = dotOuverte(bq), budget = dot ? dot.montant : DOTATION_STANDARD;
+    let reste = budget; const liste = [];
+    lignes.forEach((x) => {
+      const besoin = Math.max(0, Math.ceil(x.vitesse * 14 - x.stock));
+      const q = Math.min(besoin, Math.floor(reste / x.cout));
+      if (q > 0) { liste.push({ nom: x.nom, qte: q }); reste -= q * x.cout; }
+    });
+    return { liste, budget };
+  }
+  function pdfPropositionAchat(bq) {
+    const { liste, budget } = propositionAchat(bq);
+    if (!liste.length) return toast("Pas encore assez de ventes pour proposer une liste.");
+    const w = window.open("", "_blank"); if (!w) return toast("Autorisez les fenêtres (pop-up) pour télécharger le PDF.");
+    w.document.write("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Proposition d'achat — " + esc(boutiqueName(bq)) + " — " + fmtDate(today()) + "</title>" +
+      "<style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:19px;margin:0 0 4px}p{margin:0 0 14px;color:#555}table{width:100%;border-collapse:collapse;font-size:14px}" +
+      "th,td{border:1px solid #ccc;padding:8px 10px;text-align:left}th{background:#f1f3f9}td.n,th.n{text-align:right;width:120px}tfoot td{font-weight:bold;background:#eef2ff}</style></head><body>" +
+      "<h1>🛒 Proposition d'achat — " + esc(boutiqueName(bq)) + "</h1><p>" + fmtDate(today()) + " · course de " + money0(budget) + "</p>" +
+      "<table><thead><tr><th>#</th><th>Produit</th><th class=\"n\">Quantité</th></tr></thead><tbody>" +
+      liste.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nom) + "</td><td class=\"n\"><b>" + num(x.qte) + "</b></td></tr>").join("") +
+      "</tbody><tfoot><tr><td colspan=\"2\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + " articles</td></tr></tfoot></table>" +
+      "<script>window.onload=function(){window.print();}<\/script></body></html>");
+    w.document.close();
+  }
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-prop-achat]"); if (b) pdfPropositionAchat(b.dataset.propAchat); });
   function renderRachat(scope) {
-    const card = $("#fg-rachat"), voir = scope.length === 1 && canFrigoCourse();
+    const card = $("#fg-rachat"), voir = false; // retiré de la page : remplacé par la notification « Proposition d'achat » (PDF)
+    void scope;
     card.classList.toggle("hidden", !voir);
     if (!voir) return;
     const bq = scope[0].code, jours = Number($("#fg-rachat-jours").value) || 30, depuis = addDays(today(), -(jours - 1));
