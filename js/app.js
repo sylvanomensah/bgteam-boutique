@@ -3318,15 +3318,26 @@
     renderFonds();
   });
   // ---------- 🏦 Trésor : fonds remontés (frigo + commission crédit) − dotations du frigo − dépenses ± ajustements ----------
+  const baseTresor = () => (db.tresor || []).filter((m) => m.categorie === "BASE").sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0] || null;
   function mouvementsTresor() {
-    const out = [];
-    db.remontees.filter((r) => r.statut === "Reçue").forEach((r) => out.push({ date: String(r.recuLe || r.createdAt).slice(0, 10), type: "entree", lib: "Remontée de fonds (frigo) — semaine du " + fmtDate(r.semaine) + (r.cc ? " · " + ccName(r.cc) : ""), bq: r.boutique, montant: Number(r.montant) }));
-    db.crVers.filter((v) => v.statut === "Reçue").forEach((v) => out.push({ date: String(v.createdAt).slice(0, 10), type: "entree", lib: "Commission du crédit télécom" + (v.cc ? " · " + ccName(v.cc) : ""), bq: v.boutique, montant: Number(v.montant) }));
-    db.fgDotations.filter((d) => d.statut !== "Annulée").forEach((d) => out.push({ date: String(d.createdAt).slice(0, 10), type: "dotation", lib: "Dotation du frigo" + (d.saisiPar ? " · par " + d.saisiPar : ""), bq: d.boutique, montant: -Number(d.montant) }));
-    (db.tresor || []).forEach((m) => out.push({ id: m.id, date: m.date, type: m.type, lib: (m.type === "depense" ? (m.categorie ? m.categorie + " — " : "") : "Ajustement — ") + (m.libelle || "") + (m.saisiPar ? " · " + m.saisiPar : ""), bq: "", montant: m.montant, createdBy: m.createdBy, createdAt: m.createdAt }));
+    const out = [], base = baseTresor(), depuis = base ? String(base.createdAt) : "";
+    const garder = (ts) => !depuis || String(ts || "") >= depuis; // seulement ce qui s'est passé APRÈS la base
+    db.remontees.filter((r) => r.statut === "Reçue" && garder(r.recuLe || r.createdAt)).forEach((r) => out.push({ date: String(r.recuLe || r.createdAt).slice(0, 10), type: "entree", lib: "Remontée de fonds (frigo) — semaine du " + fmtDate(r.semaine) + (r.cc ? " · " + ccName(r.cc) : ""), bq: r.boutique, montant: Number(r.montant) }));
+    db.crVers.filter((v) => v.statut === "Reçue" && garder(v.recuLe || v.createdAt)).forEach((v) => out.push({ date: String(v.createdAt).slice(0, 10), type: "entree", lib: "Commission du crédit télécom" + (v.cc ? " · " + ccName(v.cc) : ""), bq: v.boutique, montant: Number(v.montant) }));
+    db.fgDotations.filter((d) => d.statut !== "Annulée" && garder(d.createdAt)).forEach((d) => out.push({ date: String(d.createdAt).slice(0, 10), type: "dotation", lib: "Dotation du frigo" + (d.saisiPar ? " · par " + d.saisiPar : ""), bq: d.boutique, montant: -Number(d.montant) }));
+    if (base) out.push({ id: base.id, date: String(base.createdAt).slice(0, 10), type: "base", lib: "Base de la trésorerie" + (base.saisiPar ? " · " + base.saisiPar : ""), bq: "", montant: base.montant, createdBy: base.createdBy, createdAt: base.createdAt });
+    (db.tresor || []).filter((m) => m.categorie !== "BASE" && garder(m.createdAt)).forEach((m) => out.push({ id: m.id, date: m.date, type: m.type, lib: (m.type === "depense" ? (m.categorie ? m.categorie + " — " : "") : "Ajustement — ") + (m.libelle || "") + (m.saisiPar ? " · " + m.saisiPar : ""), bq: "", montant: m.montant, createdBy: m.createdBy, createdAt: m.createdAt }));
     return out.sort((a, b) => b.date.localeCompare(a.date));
   }
   function renderTresor() {
+    const base = baseTresor();
+    $("#tr-base").innerHTML = base
+      ? "<p style=\"margin:0\">🏦 <b>Base de la trésorerie : " + money0(base.montant) + "</b> — définie le " + new Date(base.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) +
+        (base.saisiPar ? " par " + esc(base.saisiPar) : "") + ". Le solde = cette base + les entrées − les sorties enregistrées depuis.</p>" +
+        (isAdmin() ? '<div class="form form-inline" style="margin-top:8px"><label>Nouvelle base (FCFA)<input type="number" id="tr-base-montant" min="1" inputmode="numeric"></label><button class="btn small" id="tr-base-save" style="align-self:flex-end">Redéfinir la base maintenant</button></div>' : "")
+      : (isAdmin() ? '<p style="margin:0 0 8px">🏦 <b>Définissez la base de la trésorerie</b> : l’argent disponible aujourd’hui. Ensuite, le solde se calcule à partir des entrées et sorties des boutiques.</p>' +
+          '<div class="form form-inline"><label>Base de la trésorerie (FCFA)<input type="number" id="tr-base-montant" min="1" inputmode="numeric"></label><button class="btn primary" id="tr-base-save" style="align-self:flex-end">Définir la base aujourd’hui</button></div>'
+        : '<p style="margin:0">🏦 La base de la trésorerie n’est pas encore définie par l’administrateur.</p>');
     if (!$("#tr-dep-date").value) $("#tr-dep-date").value = today();
     if (!$("#tr-aj-date").value) $("#tr-aj-date").value = today();
     const tout = mouvementsTresor(), per = $("#tr-periode").value, typ = $("#tr-type").value;
@@ -3342,7 +3353,7 @@
       ["Sorties " + libPer, money0(sor), "", 'title="Dotations du frigo + dépenses + ajustements négatifs"'],
       ["Dépenses " + libPer, money0(dep), dep > 0 ? "warn" : ""]
     ]);
-    const nomType = { entree: "⬆ Fonds remonté", dotation: "🧊 Dotation", depense: "➖ Dépense", ajustement: "⚖ Ajustement" };
+    const nomType = { base: "🏦 Base", entree: "⬆ Fonds remonté", dotation: "🧊 Dotation", depense: "➖ Dépense", ajustement: "⚖ Ajustement" };
     $("#tr-rows").innerHTML = liste.length ? liste.map((m) => "<tr><td>" + fmtDate(m.date) + "</td><td>" + (nomType[m.type] || m.type) + "</td><td>" + (m.bq ? esc(boutiqueName(m.bq)) : "—") + "</td><td>" + esc(m.lib) +
       '</td><td class="num"><b class="' + (m.montant < 0 ? "neg" : "pos") + '">' + (m.montant > 0 ? "+" : "−") + money0(Math.abs(m.montant)) + "</b></td><td>" +
       (m.id && (isAdmin() || (m.createdBy === me.id && Date.now() - new Date(m.createdAt).getTime() < EDIT_WINDOW_MS)) ? '<button class="btn small danger" data-tr-del="' + m.id + '">✕</button>' : "") + "</td></tr>").join("")
@@ -3350,6 +3361,13 @@
     $("#tr-foot").innerHTML = liste.length ? '<tr class="total-row"><td colspan="4"><b>TOTAL (' + liste.length + ' mouvements)</b></td><td class="num"><b>' + money0(sumBy(liste, (m) => m.montant)) + "</b></td><td></td></tr>" : "";
   }
   ["#tr-periode", "#tr-type"].forEach((id) => $(id).addEventListener("change", renderTresor));
+  $("#tr-base").addEventListener("click", (e) => {
+    if (!e.target.closest("#tr-base-save") || !isAdmin()) return;
+    const v = Number($("#tr-base-montant").value);
+    if (!(v > 0)) return toast("Indiquez le montant de la base (argent disponible aujourd'hui).");
+    if (!confirm("Définir la base de la trésorerie à " + money0(v) + " maintenant ?\n\nLe solde sera recalculé à partir de ce montant, avec seulement les entrées et sorties enregistrées à partir de maintenant.")) return;
+    act(async () => chk(await sb.from("tresor_mouvements").insert({ type: "ajustement", categorie: "BASE", date: today(), montant: v, libelle: "Base de la trésorerie", saisi_par: me.nom || me.email || "" })), "🏦 Base de la trésorerie définie : " + money0(v) + ".", e.target);
+  });
   $("#tr-dep-save").addEventListener("click", (e) => {
     const montant = Number($("#tr-dep-montant").value), lib = $("#tr-dep-lib").value.trim();
     if (!(montant > 0)) return toast("Indiquez le montant de la dépense.");

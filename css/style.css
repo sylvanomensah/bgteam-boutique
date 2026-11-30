@@ -1483,3 +1483,5 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
 /* Fonds & dépenses : mode Trésor */
 #view-fonds.mode-tresor > :not(h1):not(.filterbar):not(#fd-tresor-zone) { display: none !important; }
 #view-fonds.mode-tresor #fd-mini, #view-fonds.mode-tresor .filterbar label { display: none !important; }
+
+.tr-base { background: #eef2ff; border: 1px solid #c7d2fe; }
