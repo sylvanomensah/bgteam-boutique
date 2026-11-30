@@ -4837,9 +4837,9 @@
     if (!liste.length) return toast("Aucune course enregistrée pour cette boutique.");
     pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Proposition d'achat — " + esc(boutiqueName(bq)) + " — " + fmtDate(today()) + "</title><style>body{font-family:Arial}</style></head><body>" +
       "<h1>🛒 Proposition d'achat — " + esc(boutiqueName(bq)) + "</h1><p>" + fmtDate(today()) + " · Top 10 des produits les plus achetés dans la boutique</p>" +
-      "<table><thead><tr><th>#</th><th>Produit</th><th class=\"n\">Dernière quantité achetée</th><th class=\"n\">Prix global d'achat</th><th class=\"n\">Prix unitaire</th><th class=\"n\">En stock</th><th>Dernier achat</th></tr></thead><tbody>" +
-      liste.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nom) + "</td><td class=\"n\"><b>" + num(x.qte) + "</b></td><td class=\"n\"><b>" + money0(x.global) + "</b></td><td class=\"n\">" + moneyU(x.pu) + "</td><td class=\"n\">" + num(x.stock) + "</td><td>" + fmtDate(x.date) + "</td></tr>").join("") +
-      "</tbody><tfoot><tr><td colspan=\"2\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + " articles</td><td class=\"n\">" + money0(sumBy(liste, (x) => x.global)) + "</td><td></td><td></td><td></td></tr></tfoot></table></body></html>");
+      "<table><thead><tr><th>#</th><th>Produit</th><th class=\"n\">Dernière quantité achetée</th><th class=\"n\">Prix global d'achat</th><th class=\"n\">En stock</th><th>Dernier achat</th></tr></thead><tbody>" +
+      liste.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nom) + "</td><td class=\"n\"><b>" + num(x.qte) + "</b></td><td class=\"n\"><b>" + money0(x.global) + "</b></td><td class=\"n\">" + num(x.stock) + "</td><td>" + fmtDate(x.date) + "</td></tr>").join("") +
+      "</tbody><tfoot><tr><td colspan=\"2\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + " articles</td><td class=\"n\">" + money0(sumBy(liste, (x) => x.global)) + "</td><td></td><td></td></tr></tfoot></table></body></html>");
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-prop-achat]"); if (b) pdfPropositionAchat(b.dataset.propAchat); });
   function renderRachat(scope) {
