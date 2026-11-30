@@ -3423,6 +3423,15 @@
     const aValiderIci = rems.filter((r) => r.statut !== "Reçue" && canValiderRem(r.boutique));
     $("#fd-rem-card").classList.toggle("hidden", !aValiderIci.length);
     listeSemaines("#fd-rem", "#fd-rem-sem");
+    // Total des fonds remontés par semaine (la semaine choisie dans la recherche, sinon chaque semaine du mois)
+    const qRem = ($("#fd-rem-q").value || "").trim();
+    const sems = [...new Set(rems.map((r) => r.semaine))].sort().reverse().filter((w) => !qRem || (fmtDate(w) + " → " + fmtDate(weekEnd(w))).includes(qRem) || rems.some((r) => r.semaine === w && (boutiqueName(r.boutique) + " " + (r.cc ? ccName(r.cc) : "Admin")).toLowerCase().includes(qRem.toLowerCase())));
+    $("#fd-rem-foot").innerHTML = sems.map((w) => {
+      const l = rems.filter((r) => r.semaine === w && (!qRem || (fmtDate(w) + " → " + fmtDate(weekEnd(w))).includes(qRem) || (boutiqueName(r.boutique) + " " + (r.cc ? ccName(r.cc) : "Admin")).toLowerCase().includes(qRem.toLowerCase())));
+      const ok = sumMontant(l.filter((r) => r.statut === "Reçue")), att = sumMontant(l.filter((r) => r.statut !== "Reçue"));
+      return '<tr class="total-row"><td colspan="3"><b>TOTAL semaine du ' + fmtDate(w) + " au " + fmtDate(weekEnd(w)) + "</b> (" + l.length + " remontée" + (l.length > 1 ? "s" : "") + ')</td><td class="num"><b>' + money0(ok + att) + "</b></td><td colspan=\"4\">" +
+        '<span class="badge ok">✓ Validé ' + money0(ok) + "</span>" + (att > 0.5 ? ' <span class="badge warn">⏳ En attente ' + money0(att) + "</span>" : "") + "</td></tr>";
+    }).join("");
     limiter3("#fd-rem", $("#fd-rem-q").value);
 
     // KPI
