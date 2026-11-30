@@ -31,7 +31,7 @@
   let dashComPage = false; // admin : page « Commissions du crédit télécom » du tableau de bord
 
   function emptyDb() {
-    return { settings: { nom: "BGTeam", devise: "FCFA", ccList: [] }, products: [], entries: [], sales: [], users: [], courses: [], boutiques: [], conges: [], fiches: [], charges: [], remontees: [], bobines: [], stocksInit: [], retraits: [], anniv: [], crAchats: [], crVers: [], crSoldes: [], crVentes: [], crAjust: [], crDemandes: [], crContacts: [], fgCourses: [], fgVentes: [], fgRetraits: [], fgSorties: [], fgDotations: [], fgLignes: [], fgAjust: [], bet: [], betRem: [] };
+    return { settings: { nom: "BGTeam", devise: "FCFA", ccList: [] }, products: [], entries: [], sales: [], users: [], courses: [], boutiques: [], conges: [], fiches: [], charges: [], remontees: [], bobines: [], stocksInit: [], retraits: [], anniv: [], crAchats: [], crVers: [], crSoldes: [], crVentes: [], crAjust: [], crDemandes: [], crContacts: [], fgCourses: [], fgVentes: [], fgRetraits: [], fgSorties: [], fgDotations: [], fgLignes: [], fgAjust: [], bet: [], betRem: [], tresor: [] };
   }
   const isAdmin = () => !!me && me.role === "admin";
 
@@ -149,6 +149,8 @@
     try { fgSorties = chk(await sb.rpc("frigo_sorties")) || []; } catch (e) { fgSorties = []; }
     // Stock frigo : lignes des courses (quantités ; prix d'achat pour l'admin)
     // 1er Bet : saisies (GG Rapide, GG Zone, total des fonds remontés)
+    let tresorMvts = [];
+    try { tresorMvts = await fetchAll("tresor_mouvements", "date"); } catch (e) { tresorMvts = []; } // la base ne renvoie rien aux autres CC
     let betSaisies = [], betRems = [];
     try { betRems = await fetchAll("bet_remontees", "date"); } catch (e) { betRems = []; }
     try { betSaisies = await fetchAll("bet_saisies", "date"); } catch (e) { betSaisies = []; }
@@ -224,6 +226,7 @@
       fgLignes: fgLignes.map((x) => ({ courseId: x.course_id, boutique: x.boutique, date: x.date, createdAt: x.created_at, code: x.code || "", nom: x.nom || x.code || "",
         qte: Number(x.qte) || 0, achat: x.achat == null ? null : Number(x.achat), transfert: !!x.transfert })),
       fgVentes: fgVentes.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant), cc: x.cc ? String(x.cc) : "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
+      tresor: (tresorMvts || []).map((x) => ({ id: x.id, type: x.type, date: x.date, montant: Number(x.montant) || 0, categorie: x.categorie || "", libelle: x.libelle || "", saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
       betRem: (betRems || []).map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant) || 0, saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
       bet: (betSaisies || []).map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, rapide: Number(x.gg_rapide) || 0, zone: Number(x.gg_zone) || 0, fonds: Number(x.fonds) || 0, saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
       fgAjust: (fgAjust || []).map((x) => ({ id: x.id, boutique: x.boutique, code: x.code, qte: Number(x.qte) || 0, coutUnit: x.cout_unit == null ? null : Number(x.cout_unit), date: x.date, note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
@@ -584,6 +587,7 @@
       .on("postgres_changes", { event: "*", schema: "public", table: "frigo_ajustements" }, onChange)
       .on("postgres_changes", { event: "*", schema: "public", table: "bet_saisies" }, onChange)
       .on("postgres_changes", { event: "*", schema: "public", table: "bet_remontees" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "tresor_mouvements" }, onChange)
       .subscribe((status) => { rtLive = status === "SUBSCRIBED"; if (currentView === "ventes") renderSalesHistory(); });
   }
   function stopRealtime() {
@@ -3313,9 +3317,67 @@
     fdActivite = b.dataset.act; try { localStorage.setItem("fd-activite", fdActivite); } catch (er) {}
     renderFonds();
   });
+  // ---------- 🏦 Trésor : fonds remontés (frigo + commission crédit) − dotations du frigo − dépenses ± ajustements ----------
+  function mouvementsTresor() {
+    const out = [];
+    db.remontees.filter((r) => r.statut === "Reçue").forEach((r) => out.push({ date: String(r.recuLe || r.createdAt).slice(0, 10), type: "entree", lib: "Remontée de fonds (frigo) — semaine du " + fmtDate(r.semaine) + (r.cc ? " · " + ccName(r.cc) : ""), bq: r.boutique, montant: Number(r.montant) }));
+    db.crVers.filter((v) => v.statut === "Reçue").forEach((v) => out.push({ date: String(v.createdAt).slice(0, 10), type: "entree", lib: "Commission du crédit télécom" + (v.cc ? " · " + ccName(v.cc) : ""), bq: v.boutique, montant: Number(v.montant) }));
+    db.fgDotations.filter((d) => d.statut !== "Annulée").forEach((d) => out.push({ date: String(d.createdAt).slice(0, 10), type: "dotation", lib: "Dotation du frigo" + (d.saisiPar ? " · par " + d.saisiPar : ""), bq: d.boutique, montant: -Number(d.montant) }));
+    (db.tresor || []).forEach((m) => out.push({ id: m.id, date: m.date, type: m.type, lib: (m.type === "depense" ? (m.categorie ? m.categorie + " — " : "") : "Ajustement — ") + (m.libelle || "") + (m.saisiPar ? " · " + m.saisiPar : ""), bq: "", montant: m.montant, createdBy: m.createdBy, createdAt: m.createdAt }));
+    return out.sort((a, b) => b.date.localeCompare(a.date));
+  }
+  function renderTresor() {
+    if (!$("#tr-dep-date").value) $("#tr-dep-date").value = today();
+    if (!$("#tr-aj-date").value) $("#tr-aj-date").value = today();
+    const tout = mouvementsTresor(), per = $("#tr-periode").value, typ = $("#tr-type").value;
+    const debut = per === "semaine" ? mondayOf(today()) : per === "mois" ? today().slice(0, 7) + "-01" : "0000";
+    const liste = tout.filter((m) => m.date >= debut && (!typ || m.type === typ));
+    const solde = sumBy(tout, (m) => m.montant), dansPer = tout.filter((m) => m.date >= debut);
+    const ent = sumBy(dansPer.filter((m) => m.montant > 0), (m) => m.montant), sor = -sumBy(dansPer.filter((m) => m.montant < 0), (m) => m.montant);
+    const dep = -sumBy(dansPer.filter((m) => m.type === "depense"), (m) => m.montant);
+    const libPer = per === "semaine" ? "cette semaine" : per === "mois" ? "ce mois" : "depuis le début";
+    $("#tr-kpis").innerHTML = kpiHtml([
+      ["🏦 Solde de la trésorerie", money0(solde), solde < 0 ? "danger" : "hero-good"],
+      ["Entrées " + libPer, money0(ent), "", 'title="Fonds remontés (frigo et commission du crédit) validés + ajustements positifs"'],
+      ["Sorties " + libPer, money0(sor), "", 'title="Dotations du frigo + dépenses + ajustements négatifs"'],
+      ["Dépenses " + libPer, money0(dep), dep > 0 ? "warn" : ""]
+    ]);
+    const nomType = { entree: "⬆ Fonds remonté", dotation: "🧊 Dotation", depense: "➖ Dépense", ajustement: "⚖ Ajustement" };
+    $("#tr-rows").innerHTML = liste.length ? liste.map((m) => "<tr><td>" + fmtDate(m.date) + "</td><td>" + (nomType[m.type] || m.type) + "</td><td>" + (m.bq ? esc(boutiqueName(m.bq)) : "—") + "</td><td>" + esc(m.lib) +
+      '</td><td class="num"><b class="' + (m.montant < 0 ? "neg" : "pos") + '">' + (m.montant > 0 ? "+" : "−") + money0(Math.abs(m.montant)) + "</b></td><td>" +
+      (m.id && (isAdmin() || (m.createdBy === me.id && Date.now() - new Date(m.createdAt).getTime() < EDIT_WINDOW_MS)) ? '<button class="btn small danger" data-tr-del="' + m.id + '">✕</button>' : "") + "</td></tr>").join("")
+      : '<tr><td colspan="6" class="empty">Aucun mouvement sur la période.</td></tr>';
+    $("#tr-foot").innerHTML = liste.length ? '<tr class="total-row"><td colspan="4"><b>TOTAL (' + liste.length + ' mouvements)</b></td><td class="num"><b>' + money0(sumBy(liste, (m) => m.montant)) + "</b></td><td></td></tr>" : "";
+  }
+  ["#tr-periode", "#tr-type"].forEach((id) => $(id).addEventListener("change", renderTresor));
+  $("#tr-dep-save").addEventListener("click", (e) => {
+    const montant = Number($("#tr-dep-montant").value), lib = $("#tr-dep-lib").value.trim();
+    if (!(montant > 0)) return toast("Indiquez le montant de la dépense.");
+    if (!lib) return toast("Indiquez le libellé de la dépense.");
+    act(async () => { chk(await sb.from("tresor_mouvements").insert({ type: "depense", date: $("#tr-dep-date").value || today(), montant: -montant, categorie: $("#tr-dep-cat").value, libelle: lib, saisi_par: me.nom || me.email || "" }));
+      $("#tr-dep-montant").value = ""; $("#tr-dep-lib").value = ""; }, "Dépense enregistrée : " + money0(montant) + ".", e.target);
+  });
+  $("#tr-aj-save").addEventListener("click", (e) => {
+    if (!isAdmin()) return;
+    const montant = Number($("#tr-aj-montant").value), sens = Number($("#tr-aj-sens").value), lib = $("#tr-aj-lib").value.trim();
+    if (!(montant > 0)) return toast("Indiquez le montant de l'ajustement.");
+    if (!lib) return toast("Indiquez le motif de l'ajustement.");
+    act(async () => { chk(await sb.from("tresor_mouvements").insert({ type: "ajustement", date: $("#tr-aj-date").value || today(), montant: sens * montant, libelle: lib, saisi_par: me.nom || me.email || "" }));
+      $("#tr-aj-montant").value = ""; $("#tr-aj-lib").value = ""; }, "Ajustement enregistré : " + (sens > 0 ? "+" : "−") + money0(montant) + ".", e.target);
+  });
+  $("#tr-rows").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tr-del]"); if (!b) return;
+    if (confirm("Supprimer ce mouvement de la trésorerie ?")) act(async () => chk(await sb.from("tresor_mouvements").delete().eq("id", b.dataset.trDel)), "Mouvement supprimé.", b);
+  });
   function renderFonds() {
     document.querySelectorAll("#fd-activite [data-act]").forEach((b) => b.classList.toggle("active", b.dataset.act === fdActivite));
     $("#view-fonds").classList.toggle("mode-credit", fdActivite === "credit");
+    const peutTresor = isAdmin() || canGererCom();
+    $("#fd-activite .tresor-btn").classList.toggle("hidden", !peutTresor);
+    if (fdActivite === "tresor" && !peutTresor) fdActivite = "frigo";
+    $("#view-fonds").classList.toggle("mode-tresor", fdActivite === "tresor");
+    $("#fd-tresor-zone").classList.toggle("hidden", fdActivite !== "tresor");
+    if (fdActivite === "tresor") { remettreCvCard(); try { renderTresor(); } catch (er) { console.error(er); } }
     $("#fd-credit-zone").classList.toggle("hidden", fdActivite !== "credit");
     if (fdActivite === "credit") {
       // même boutique que le filtre de Fonds, puis on affiche le cadre « Commission à reverser » ici

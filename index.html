@@ -510,13 +510,45 @@
     <section id="view-fonds" class="view">
       <h1>Fonds &amp; dépenses</h1>
       <div class="card filterbar">
-        <div class="seg fd-activite" id="fd-activite"><button type="button" data-act="frigo" class="active">🧊 Frigo</button><button type="button" data-act="credit">📱 Crédit</button></div>
+        <div class="seg fd-activite" id="fd-activite"><button type="button" data-act="frigo" class="active">🧊 Frigo</button><button type="button" data-act="credit">📱 Crédit</button><button type="button" data-act="tresor" class="tresor-btn hidden">🏦 Trésor</button></div>
         <label>Boutique<select id="fd-boutique"></select></label>
         <label>Mois<input type="month" id="fd-mois"></label>
         <div class="fd-mini admin-only" id="fd-mini"></div>
         <p class="hint explication" style="margin:0">Chaque lundi, le CC chargé des entrées remonte les fonds de vente de la semaine écoulée (lundi → dimanche). Ils sont comparés aux ventes déclarées dans l'application.</p>
       </div>
       <div id="fd-credit-zone" class="hidden"></div>
+      <!-- 🏦 TRÉSOR (admin et Edwige) : fonds remontés (frigo + crédit) − dotations − dépenses ± ajustements -->
+      <div id="fd-tresor-zone" class="hidden">
+        <div class="kpis" id="tr-kpis"></div>
+        <div class="card">
+          <div class="toolbar"><h2 style="margin-right:auto">Mouvements de la trésorerie</h2>
+            <label class="cc-filter">Période<select id="tr-periode"><option value="semaine">Cette semaine</option><option value="mois" selected>Ce mois</option><option value="tout">Tout</option></select></label>
+            <label class="cc-filter">Voir<select id="tr-type"><option value="">Tous les mouvements</option><option value="entree">Entrées (fonds remontés)</option><option value="dotation">Dotations</option><option value="depense">Dépenses</option><option value="ajustement">Ajustements</option></select></label></div>
+          <div class="table-wrap"><table class="table no-cards"><thead><tr><th>Date</th><th>Type</th><th>Boutique</th><th>Détail</th><th class="num">Montant</th><th></th></tr></thead><tbody id="tr-rows"></tbody><tfoot id="tr-foot"></tfoot></table></div>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <h2>➖ Enregistrer une dépense</h2>
+            <div class="form">
+              <label>Date<input type="date" id="tr-dep-date"></label>
+              <label>Catégorie<select id="tr-dep-cat"><option>Transport</option><option>Salaires</option><option>Loyer</option><option>Électricité / eau</option><option>Achat matériel</option><option>Communication</option><option>Autre</option></select></label>
+              <label class="full">Libellé<input id="tr-dep-lib" placeholder="Ex. : taxi pour la course du frigo"></label>
+              <label>Montant<input type="number" min="1" id="tr-dep-montant" inputmode="numeric"></label>
+            </div>
+            <div class="actions"><button class="btn primary" id="tr-dep-save">Enregistrer la dépense</button></div>
+          </div>
+          <div class="card admin-only">
+            <h2>⚖ Ajuster la trésorerie</h2>
+            <div class="form">
+              <label>Date<input type="date" id="tr-aj-date"></label>
+              <label>Sens<select id="tr-aj-sens"><option value="1">➕ Ajouter</option><option value="-1">➖ Retirer</option></select></label>
+              <label>Montant<input type="number" min="1" id="tr-aj-montant" inputmode="numeric"></label>
+              <label class="full">Motif<input id="tr-aj-lib" placeholder="Ex. : correction d'une remontée de fonds"></label>
+            </div>
+            <div class="actions"><button class="btn" id="tr-aj-save">Enregistrer l'ajustement</button></div>
+          </div>
+        </div>
+      </div>
       <div class="kpis" id="fd-kpis"></div>
 
 

@@ -1933,12 +1933,35 @@ end $q$;
 revoke all on function public.modifier_equipes(jsonb) from public, anon;
 grant execute on function public.modifier_equipes(jsonb) to authenticated;
 
+-- 🏦 Trésor : dépenses et ajustements (les entrées et les dotations viennent des remontées, commissions et dotations du frigo)
+create table if not exists public.tresor_mouvements (
+  id uuid primary key default gen_random_uuid(),
+  type text not null check (type in ('depense', 'ajustement')),
+  date date not null default current_date,
+  montant numeric not null check (montant <> 0),
+  categorie text not null default '',
+  libelle text not null default '',
+  saisi_par text not null default '',
+  created_by uuid default auth.uid() references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table public.tresor_mouvements enable row level security;
+drop policy if exists tresor_select on public.tresor_mouvements;
+create policy tresor_select on public.tresor_mouvements for select to authenticated using (public.is_admin() or public.can_gerer_commissions());
+drop policy if exists tresor_insert on public.tresor_mouvements;
+create policy tresor_insert on public.tresor_mouvements for insert to authenticated
+  with check (public.is_admin() or (public.can_gerer_commissions() and type = 'depense' and montant < 0));
+drop policy if exists tresor_delete on public.tresor_mouvements;
+create policy tresor_delete on public.tresor_mouvements for delete to authenticated
+  using (public.is_admin() or (created_by = auth.uid() and created_at > now() - interval '2 hours'));
+grant select, insert, delete on public.tresor_mouvements to authenticated;
+
 -- Temps réel : diffuse les nouvelles ventes, entrées et courses aux écrans ouverts
 -- (les règles de sécurité ci-dessus s'appliquent aussi à cette diffusion).
 do $$
 declare t text;
 begin
-  foreach t in array array['sales', 'entries', 'courses', 'ccs', 'boutiques', 'conges', 'charges', 'remontees', 'bobines_mvts', 'stocks_initiaux', 'retraits', 'credit_achats', 'credit_versements', 'credit_soldes', 'credit_ventes', 'credit_ajustements', 'credit_demandes', 'frigo_courses', 'frigo_ventes', 'frigo_retraits', 'frigo_dotations', 'frigo_ajustements', 'bet_saisies', 'bet_remontees'] loop
+  foreach t in array array['sales', 'entries', 'courses', 'ccs', 'boutiques', 'conges', 'charges', 'remontees', 'bobines_mvts', 'stocks_initiaux', 'retraits', 'credit_achats', 'credit_versements', 'credit_soldes', 'credit_ventes', 'credit_ajustements', 'credit_demandes', 'frigo_courses', 'frigo_ventes', 'frigo_retraits', 'frigo_dotations', 'frigo_ajustements', 'bet_saisies', 'bet_remontees', 'tresor_mouvements'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;
