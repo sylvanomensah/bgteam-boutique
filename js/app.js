@@ -4815,28 +4815,31 @@
   // 🛒 Proposition d'achat (quand le frigo atteint le seuil) : produits déjà achetés d'habitude dans la boutique,
   // classés par RENTABILITÉ = vitesse de vente × marge unitaire ; quantités pour tenir 2 semaines, dans le budget de la course.
   function propositionAchat(bq) {
-    // TOP 10 des produits les plus vendus dans la boutique (30 derniers jours), quantité conseillée pour tenir 2 semaines
-    const depuis = addDays(today(), -29), jours = 30;
+    // TOP 10 des produits les plus achetés dans les courses du frigo de la boutique,
+    // avec la DERNIÈRE quantité achetée et le prix global payé pour cet article lors de ce dernier achat
+    const lignes = (db.fgLignes || []).filter((l) => l.boutique === bq && l.code && l.qte > 0);
     const parP = {};
-    db.fgSorties.filter((x) => x.boutique === bq && x.date >= depuis).forEach((x) => {
-      const r = parP[x.code] || (parP[x.code] = { code: x.code, nom: (productByCode(x.code) || {}).nom || x.nom || x.code, vendus: 0, cout: 0 });
-      r.vendus += x.qte; r.cout += x.consomme;
+    lignes.forEach((l) => {
+      const r = parP[l.code] || (parP[l.code] = { code: l.code, nom: (productByCode(l.code) || {}).nom || l.nom || l.code, total: 0, nb: 0, dernier: null });
+      r.total += l.qte; r.nb += 1;
+      if (!r.dernier || String(l.createdAt) > String(r.dernier.createdAt)) r.dernier = l;
     });
-    const liste = Object.values(parP).sort((x, y) => y.vendus - x.vendus).slice(0, 10).map((r) => {
-      const stock = Math.max(0, r2_(stockFrigoOf(r.code, bq))), prix = r.vendus > 0 ? r.cout / r.vendus : 0;
-      return { nom: r.nom, vendus: r.vendus, stock, qte: Math.max(0, Math.ceil(r.vendus / jours * 14 - stock)), prix };
+    // prix d'achat unitaire : celui de la ligne (admin) ; sinon celui déduit des ventes (coût d'achat ÷ quantité)
+    const coutVentes = (code) => { const v = db.fgSorties.filter((x) => x.boutique === bq && x.code === code && x.qte > 0); const q = sumBy(v, (x) => x.qte); return q ? sumBy(v, (x) => x.consomme) / q : 0; };
+    const liste = Object.values(parP).sort((x, y) => y.total - x.total || y.nb - x.nb).slice(0, 10).map((r) => {
+      const pu = r.dernier.achat != null ? r.dernier.achat : coutVentes(r.code);
+      return { nom: r.nom, qte: r.dernier.qte, date: r.dernier.date, pu, global: r.dernier.qte * pu, total: r.total, stock: Math.max(0, r2_(stockFrigoOf(r.code, bq))) };
     });
     return { liste };
   }
   function pdfPropositionAchat(bq) {
     const { liste } = propositionAchat(bq);
-    if (!liste.length) return toast("Pas encore assez de ventes pour proposer une liste.");
+    if (!liste.length) return toast("Aucune course enregistrée pour cette boutique.");
     pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Proposition d'achat — " + esc(boutiqueName(bq)) + " — " + fmtDate(today()) + "</title><style>body{font-family:Arial}</style></head><body>" +
-      "<h1>🛒 Proposition d'achat — " + esc(boutiqueName(bq)) + "</h1><p>" + fmtDate(today()) + " · Top 10 des produits les plus vendus (30 derniers jours)</p>" +
-      "<table><thead><tr><th>#</th><th>Produit</th><th class=\"n\">Vendus (30 j)</th><th class=\"n\">En stock</th><th class=\"n\">À acheter</th><th class=\"n\">Dernier prix d'achat</th><th class=\"n\">Montant</th></tr></thead><tbody>" +
-      liste.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nom) + "</td><td class=\"n\">" + num(x.vendus) + "</td><td class=\"n\">" + num(x.stock) + "</td><td class=\"n\"><b>" + (x.qte > 0 ? num(x.qte) : "—") + "</b></td><td class=\"n\">" + moneyU(x.prix) + "</td><td class=\"n\">" + (x.qte > 0 ? money0(x.qte * x.prix) : "—") + "</td></tr>").join("") +
-      "</tbody><tfoot><tr><td colspan=\"4\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + "</td><td></td><td class=\"n\">" + money0(sumBy(liste, (x) => x.qte * x.prix)) + "</td></tr></tfoot></table>" +
-      "<p>À acheter = de quoi tenir 2 semaines au rythme des ventes, moins le stock actuel.</p></body></html>");
+      "<h1>🛒 Proposition d'achat — " + esc(boutiqueName(bq)) + "</h1><p>" + fmtDate(today()) + " · Top 10 des produits les plus achetés dans la boutique</p>" +
+      "<table><thead><tr><th>#</th><th>Produit</th><th class=\"n\">Dernière quantité achetée</th><th class=\"n\">Prix global d'achat</th><th class=\"n\">Prix unitaire</th><th class=\"n\">En stock</th><th>Dernier achat</th></tr></thead><tbody>" +
+      liste.map((x, i) => "<tr><td>" + (i + 1) + "</td><td>" + esc(x.nom) + "</td><td class=\"n\"><b>" + num(x.qte) + "</b></td><td class=\"n\"><b>" + money0(x.global) + "</b></td><td class=\"n\">" + moneyU(x.pu) + "</td><td class=\"n\">" + num(x.stock) + "</td><td>" + fmtDate(x.date) + "</td></tr>").join("") +
+      "</tbody><tfoot><tr><td colspan=\"2\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + " articles</td><td class=\"n\">" + money0(sumBy(liste, (x) => x.global)) + "</td><td></td><td></td><td></td></tr></tfoot></table></body></html>");
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-prop-achat]"); if (b) pdfPropositionAchat(b.dataset.propAchat); });
   function renderRachat(scope) {
