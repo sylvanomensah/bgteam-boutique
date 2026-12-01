@@ -1487,3 +1487,7 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
 .tr-base { background: #eef2ff; border: 1px solid #c7d2fe; }
 
 .com-big small { display: block; font-size: .75rem; opacity: .75; margin-top: 2px; }
+
+/* Commission à reverser : affichée seulement dans Fonds & dépenses → Crédit pour ceux qui y ont accès ;
+   les CC sans accès à Fonds la gardent dans Crédit télécom pour déclarer leur versement */
+body:not(.no-fonds) #view-credit #cv-card { display: none !important; }
