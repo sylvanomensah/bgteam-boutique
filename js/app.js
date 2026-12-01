@@ -3368,12 +3368,27 @@
     if (!confirm("Définir la base de la trésorerie à " + money0(v) + " maintenant ?\n\nLe solde sera recalculé à partir de ce montant, avec seulement les entrées et sorties enregistrées à partir de maintenant.")) return;
     act(async () => chk(await sb.from("tresor_mouvements").insert({ type: "ajustement", categorie: "BASE", date: today(), montant: v, libelle: "Base de la trésorerie", saisi_par: me.nom || me.email || "" })), "🏦 Base de la trésorerie définie : " + money0(v) + ".", e.target);
   });
+  // Réabonnements TV : quantité × prix unitaire = prix global (montant calculé automatiquement)
+  const estReab = () => /^Réabonnement/.test($("#tr-dep-cat").value);
+  function majReab() {
+    const r = estReab();
+    document.querySelectorAll(".tr-reab").forEach((el) => el.classList.toggle("hidden", !r));
+    $("#tr-dep-montant").readOnly = r;
+    $("#tr-dep-montant").closest("label").firstChild.textContent = r ? "Prix global" : "Montant";
+    if (r) { const q = Number($("#tr-dep-qte").value), p = Number($("#tr-dep-pu").value); $("#tr-dep-montant").value = q > 0 && p > 0 ? q * p : ""; }
+  }
+  $("#tr-dep-cat").addEventListener("change", majReab);
+  ["#tr-dep-qte", "#tr-dep-pu"].forEach((id) => $(id).addEventListener("input", majReab));
   $("#tr-dep-save").addEventListener("click", (e) => {
-    const montant = Number($("#tr-dep-montant").value), lib = $("#tr-dep-lib").value.trim();
+    const reab = estReab(), q = Number($("#tr-dep-qte").value), pu = Number($("#tr-dep-pu").value);
+    if (reab && !(q > 0 && pu > 0)) return toast("Indiquez la quantité et le prix unitaire du réabonnement.");
+    const montant = reab ? q * pu : Number($("#tr-dep-montant").value);
+    let lib = $("#tr-dep-lib").value.trim();
+    if (reab) lib = $("#tr-dep-cat").value + " — " + num(q) + " × " + money0(pu) + (lib ? " · " + lib : "");
     if (!(montant > 0)) return toast("Indiquez le montant de la dépense.");
     if (!lib) return toast("Indiquez le libellé de la dépense.");
     act(async () => { chk(await sb.from("tresor_mouvements").insert({ type: "depense", date: $("#tr-dep-date").value || today(), montant: -montant, categorie: $("#tr-dep-cat").value, libelle: lib, saisi_par: me.nom || me.email || "" }));
-      $("#tr-dep-montant").value = ""; $("#tr-dep-lib").value = ""; }, "Dépense enregistrée : " + money0(montant) + ".", e.target);
+      $("#tr-dep-montant").value = ""; $("#tr-dep-lib").value = ""; $("#tr-dep-qte").value = ""; $("#tr-dep-pu").value = ""; }, "Dépense enregistrée : " + money0(montant) + ".", e.target);
   });
   $("#tr-aj-save").addEventListener("click", (e) => {
     if (!isAdmin()) return;

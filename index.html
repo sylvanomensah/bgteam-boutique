@@ -532,8 +532,10 @@
             <h2>➖ Enregistrer une dépense</h2>
             <div class="form">
               <label>Date<input type="date" id="tr-dep-date"></label>
-              <label>Catégorie<select id="tr-dep-cat"><option>Transport</option><option>Salaires</option><option>Loyer</option><option>Électricité / eau</option><option>Achat matériel</option><option>Communication</option><option>Autre</option></select></label>
+              <label>Catégorie<select id="tr-dep-cat"><option>Transport</option><option>Réabonnement TV CANAL+</option><option>Réabonnement New World TV</option><option>Salaires</option><option>Loyer</option><option>Électricité / eau</option><option>Achat matériel</option><option>Communication</option><option>Autre</option></select></label>
               <label class="full">Libellé<input id="tr-dep-lib" placeholder="Ex. : taxi pour la course du frigo"></label>
+              <label class="tr-reab hidden">Quantité (abonnements)<input type="number" min="1" step="1" id="tr-dep-qte" inputmode="numeric"></label>
+              <label class="tr-reab hidden">Prix unitaire (FCFA)<input type="number" min="1" id="tr-dep-pu" inputmode="numeric"></label>
               <label>Montant<input type="number" min="1" id="tr-dep-montant" inputmode="numeric"></label>
             </div>
             <div class="actions"><button class="btn primary" id="tr-dep-save">Enregistrer la dépense</button></div>
