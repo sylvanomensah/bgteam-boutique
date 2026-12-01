@@ -1998,3 +1998,6 @@ grant execute on function public.mon_sexe() to authenticated;
 -- Ordre des cadres déplaçables (pages Crédit télécom et Frigo, cartes boutiques du crédit) choisi par l'admin :
 -- il s'applique à tous les CC. Format : { "cr-main": [...], "fg-main": [...], "credit-cartes": [...] }
 alter table public.settings add column if not exists ordre_blocs jsonb not null default '{}'::jsonb;
+-- L'admin peut corriger une recharge (historique) ; la commission est recalculée par le trigger credit_achats_before
+drop policy if exists credit_achats_update on public.credit_achats;
+create policy credit_achats_update on public.credit_achats for update to authenticated using (public.is_admin()) with check (public.is_admin());

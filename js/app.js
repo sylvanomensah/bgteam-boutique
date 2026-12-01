@@ -4510,18 +4510,19 @@
       : "⏰ <b>À faire chaque soir</b> : lisez le crédit restant sur chaque puce YAS et MOOV et notez-le ici.";
     }
 
-    // Historique du mois
-    const achats = db.crAchats.filter((x) => codes.includes(x.boutique) && x.date.slice(0, 7) === mois).sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt)));
+    // Historique : mois choisi (le mois en cours par défaut ; l'admin peut corriger les mois passés)
+    const moisH = remplirHistMois(mois);
+    const achats = db.crAchats.filter((x) => codes.includes(x.boutique) && x.date.slice(0, 7) === moisH).sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt)));
     $("#cr-rows").innerHTML = achats.length ? achats.map((x) => "<tr><td>" + fmtDate(x.date) + "</td><td>" + heureDe(x.createdAt) + "</td><td>" + esc(boutiqueName(x.boutique)) + "</td><td>" + logoOp(x.op, true) +
       '</td><td class="num">' + money0(x.montant) + '</td><td class="num pos">+' + money0(x.commission) + "</td><td>" + esc(x.saisiPar || "—") +
-      "</td><td>" + (admin ? '<button class="btn small danger" data-cr-del="' + x.id + '">✕</button>' : "") + "</td></tr>").join("")
+      "</td><td>" + (admin ? '<button class="btn small" data-cr-edit="' + x.id + '" title="Modifier">✏</button> <button class="btn small danger" data-cr-del="' + x.id + '">✕</button>' : "") + "</td></tr>").join("")
       : '<tr><td colspan="8" class="empty">Aucune recharge ce mois-ci.</td></tr>';
-    $("#cvt-rows").innerHTML = controlesRows(codes, mois, admin);
-    $("#cvc-rows").innerHTML = ventesRows(codes, mois);
-    const ajs = db.crAjust.filter((x) => codes.includes(x.boutique) && x.date.slice(0, 7) === mois).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    $("#cvt-rows").innerHTML = controlesRows(codes, moisH, admin);
+    $("#cvc-rows").innerHTML = ventesRows(codes, moisH);
+    const ajs = db.crAjust.filter((x) => codes.includes(x.boutique) && x.date.slice(0, 7) === moisH).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     $("#aj-rows").innerHTML = ajs.length ? ajs.map((x) => "<tr><td>" + fmtDate(x.date) + "</td><td>" + heureDe(x.createdAt) + "</td><td>" + esc(boutiqueName(x.boutique)) + "</td><td>" + logoOp(x.op, true) + '</td><td class="num"><b class="' + (x.montant >= 0 ? "pos" : "neg") + '">' +
       (x.montant > 0 ? "+" : "−") + money0(Math.abs(x.montant)) + "</b></td><td>" + esc(x.note || "—") + "</td><td>" + esc(x.saisiPar || "—") + "</td><td>" +
-      (admin ? '<button class="btn small danger" data-aj-del="' + x.id + '">✕</button>' : "") + "</td></tr>").join("") : '<tr><td colspan="8" class="empty">Aucun ajustement ce mois-ci.</td></tr>';
+      (admin ? '<button class="btn small" data-aj-edit="' + x.id + '" title="Modifier">✏</button> <button class="btn small danger" data-aj-del="' + x.id + '">✕</button>' : "") + "</td></tr>").join("") : '<tr><td colspan="8" class="empty">Aucun ajustement ce mois-ci.</td></tr>';
     if (admin) {
       $("#aj-save").disabled = !sbq;
       $("#aj-info").innerHTML = sbq ? "Crédit restant actuel de <b>" + esc(boutiqueName(sbq)) + "</b> : " + OPS.map((op) => logoOp(op, true) + " <b>" + money0(creditRestant(sbq, op).total) + "</b>").join(" &nbsp; ") +
@@ -4530,7 +4531,7 @@
     const versTous = db.crVers.filter((v) => codes.includes(v.boutique));
     const totRecu = versTous.filter((v) => v.statut === "Reçue").reduce((a, v) => a + v.montant, 0), totAtt = versTous.filter((v) => v.statut !== "Reçue").reduce((a, v) => a + v.montant, 0);
     $("#cv-total").innerHTML = '<span>✅ Total déjà reversé (validé par l\'admin) : <b class="pos">' + money0(totRecu) + "</b></span>" + (totAtt ? '<span>⏳ En attente de validation : <b>' + money0(totAtt) + "</b></span>" : "");
-    const vers = versTous.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 30);
+    const vers = versTous.filter((v) => String(v.createdAt).slice(0, 7) === moisH).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     $("#cv-rows").innerHTML = vers.length ? vers.map((v) => {
       const canDel = admin || (v.createdBy === me.id && v.statut === "Déclarée" && Date.now() - new Date(v.createdAt).getTime() < EDIT_WINDOW_MS);
       return "<tr><td>" + new Date(v.createdAt).toLocaleDateString("fr-FR") + "</td><td>" + heureDe(v.createdAt) + "</td><td>" + esc(boutiqueName(v.boutique)) + "</td><td>" + (v.cc ? esc(ccName(v.cc)) : "Admin") +
@@ -4538,7 +4539,7 @@
         (v.statut === "Reçue" ? '<span class="badge ok">✓ Reçu par l\'admin</span>' : '<span class="badge warn">⏳ En attente</span>') + "</td><td>" +
         (admin ? '<button class="btn small' + (v.statut === "Reçue" ? "" : " success") + '" data-cv-recu="' + v.id + '" data-v="' + (v.statut === "Reçue" ? "0" : "1") + '">' + (v.statut === "Reçue" ? "Annuler" : "✓ Argent reçu") + "</button> " : "") +
         (canDel ? '<button class="btn small danger" data-cv-del="' + v.id + '">✕</button>' : "") + "</td></tr>";
-    }).join("") : '<tr><td colspan="8" class="empty">Aucun versement.</td></tr>';
+    }).join("") : '<tr><td colspan="8" class="empty">Aucun versement ce mois-ci.</td></tr>';
 
     // Réglages (admin)
     if (admin) {
@@ -4560,7 +4561,7 @@
     const l = Object.values(g).sort((a, b) => b.date.localeCompare(a.date) || boutiqueName(a.bq).localeCompare(boutiqueName(b.bq)));
     return l.length ? l.map((j) => "<tr><td>" + esc(jourLong(j.date)) + "</td><td>" + heureDe(j.at) + "</td><td>" + esc(boutiqueName(j.bq)) + '</td><td class="num">' + (j.YAS != null ? money0(j.YAS) : "—") +
       '</td><td class="num">' + (j.MOOV != null ? money0(j.MOOV) : "—") + "</td><td>" + esc(j.par || "—") + "</td><td>" +
-      (admin ? '<button class="btn small danger" data-cvt-del="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '">✕</button>' : "") + "</td></tr>").join("")
+      (admin ? '<button class="btn small" data-cvt-edit="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '" title="Modifier">✏</button> <button class="btn small danger" data-cvt-del="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '">✕</button>' : "") + "</td></tr>").join("")
       : '<tr><td colspan="7" class="empty">Aucun contrôle ce mois-ci.</td></tr>';
   }
   // Heure de saisie (hh:mm) d'un horodatage ; « — » si inconnue
@@ -4799,6 +4800,69 @@
       }, "Contrôle " + (oubli ? "du " + fmtDate(d) : "de ce soir") + " enregistré." + (oubli && !admin ? " Vous pouvez maintenant faire celui d'aujourd'hui." : ""), btn);
     };
     dlg.showModal();
+  });
+  // Historique : choix du mois (12 derniers mois + mois où il y a des opérations)
+  function remplirHistMois(moisCourant) {
+    const sel = $("#hist-mois"), cur = sel.value || moisCourant, set = new Set([moisCourant]);
+    let d = moisCourant + "-01";
+    for (let i = 0; i < 12; i++) { set.add(d.slice(0, 7)); d = addDays(d, -1).slice(0, 7) + "-01"; }
+    db.crAchats.concat(db.crSoldes, db.crAjust).forEach((x) => x.date && set.add(x.date.slice(0, 7)));
+    const l = [...set].filter((m) => m <= moisCourant).sort().reverse();
+    sel.innerHTML = l.map((m) => '<option value="' + m + '">' + esc(fmtMonth(m + "-01")) + (m === moisCourant ? " (en cours)" : "") + "</option>").join("");
+    sel.value = l.includes(cur) ? cur : moisCourant;
+    $("#hist-titre").textContent = sel.value === moisCourant ? "Historique du mois en cours" : "Historique de " + fmtMonth(sel.value + "-01");
+    return sel.value;
+  }
+  $("#hist-mois").addEventListener("change", () => renderCredit());
+  // Fenêtre « Modifier » générique (admin) : champs [{k, label, type, value, options}] → valeurs saisies, ou null si annulé
+  function editerDialog(titre, texte, champs) {
+    $("#edit-titre").textContent = titre;
+    $("#edit-texte").innerHTML = texte || "";
+    $("#edit-champs").innerHTML = champs.map((c) => "<label>" + esc(c.label) + (c.options
+      ? '<select data-ed="' + c.k + '">' + c.options.map((o) => "<option" + (o === c.value ? " selected" : "") + ">" + esc(o) + "</option>").join("") + "</select>"
+      : '<input data-ed="' + c.k + '" type="' + (c.type || "text") + '"' + (c.type === "number" ? ' step="any" inputmode="numeric"' : "") + ' value="' + esc(c.value == null ? "" : c.value) + '">') + "</label>").join("");
+    const dlg = $("#edit-dialog"); dlg.returnValue = "";
+    return new Promise((resolve) => {
+      dlg.onclose = () => {
+        if (dlg.returnValue !== "oui") return resolve(null);
+        const v = {}; dlg.querySelectorAll("[data-ed]").forEach((el) => { v[el.dataset.ed] = el.value; }); resolve(v);
+      };
+      dlg.showModal();
+    });
+  }
+  // Modifier une recharge (admin) : date, réseau, montant (la commission est recalculée par la base)
+  $("#cr-rows").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-cr-edit]"); if (!b || !isAdmin()) return;
+    const x = db.crAchats.find((a) => String(a.id) === b.dataset.crEdit); if (!x) return;
+    const v = await editerDialog("✏ Modifier la recharge", "Recharge de <b>" + esc(boutiqueName(x.boutique)) + "</b> saisie par " + esc(x.saisiPar || "—") + ". La commission sera recalculée.",
+      [{ k: "date", label: "Date", type: "date", value: x.date }, { k: "op", label: "Réseau", value: x.op, options: OPS }, { k: "montant", label: "Montant (FCFA)", type: "number", value: x.montant }]);
+    if (!v) return;
+    const m = Number(v.montant); if (!(m > 0) || !v.date) return toast("Date ou montant invalide.");
+    act(async () => {
+      const r = await sb.from("credit_achats").update({ date: v.date, operateur: v.op, montant: m }).eq("id", x.id).select("id");
+      chk(r); if (!r.data || !r.data.length) throw new Error("Modification refusée par la base (autorisation manquante).");
+    }, "Recharge modifiée : " + v.op + " " + money0(m) + " le " + fmtDate(v.date) + ".", b);
+  });
+  // Modifier un ajustement (admin)
+  $("#aj-rows").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-aj-edit]"); if (!b || !isAdmin()) return;
+    const x = db.crAjust.find((a) => String(a.id) === b.dataset.ajEdit); if (!x) return;
+    const v = await editerDialog("✏ Modifier l'ajustement", "Ajustement de <b>" + esc(boutiqueName(x.boutique)) + "</b>. Montant positif = ajout de crédit, négatif = retrait.",
+      [{ k: "date", label: "Date", type: "date", value: x.date }, { k: "op", label: "Réseau", value: x.op, options: OPS }, { k: "montant", label: "Montant (FCFA, signe − pour retirer)", type: "number", value: x.montant }, { k: "note", label: "Motif", value: x.note }]);
+    if (!v) return;
+    const m = Number(v.montant); if (!m || !v.date) return toast("Date ou montant invalide.");
+    act(async () => chk(await sb.from("credit_ajustements").update({ date: v.date, operateur: v.op, montant: m, note: v.note.trim() }).eq("id", x.id)), "Ajustement modifié.", b);
+  });
+  // Modifier un contrôle (admin) : crédit restant lu sur chaque puce ce jour-là
+  $("#cvt-rows").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-cvt-edit]"); if (!b || !isAdmin()) return;
+    const bq = b.dataset.bq, d = b.dataset.d, val = (op) => { const r = db.crSoldes.find((x) => x.boutique === bq && x.date === d && x.op === op); return r ? r.solde : ""; };
+    const v = await editerDialog("✏ Modifier le contrôle", "Contrôle de <b>" + esc(boutiqueName(bq)) + "</b> du <b>" + esc(jourLong(d)) + "</b> : crédit restant lu sur les puces.",
+      OPS.map((op) => ({ k: op, label: "Crédit restant " + op + " (FCFA)", type: "number", value: val(op) })));
+    if (!v) return;
+    const rows = OPS.filter((op) => v[op] !== "").map((op) => ({ boutique: bq, date: d, operateur: op, solde: Number(v[op]), saisi_par: me.nom || me.email || "", updated_at: new Date().toISOString() }));
+    if (!rows.length || rows.some((r) => !(r.solde >= 0))) return toast("Montant invalide.");
+    act(async () => chk(await sb.from("credit_soldes").upsert(rows, { onConflict: "boutique,date,operateur" })), "Contrôle du " + fmtDate(d) + " modifié.", b);
   });
   // Historique : liste déroulante pour choisir la rubrique affichée (mémorisée sur l'appareil)
   function majHistFiltre() {

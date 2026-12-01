@@ -770,8 +770,9 @@
 
       <!-- Historique (replié) -->
       <details class="card cr-details">
-        <summary><b>Historique du mois en cours</b> — ventes, ajustements, recharges, contrôles et versements</summary>
+        <summary><b id="hist-titre">Historique du mois en cours</b> — ventes, ajustements, recharges, contrôles et versements</summary>
         <div class="form form-inline" style="margin:12px 0 4px">
+          <label>Mois<select id="hist-mois"></select></label>
           <label>Afficher<select id="hist-filtre">
             <option value="ventes">📈 Ventes de crédit</option>
             <option value="ajust">⚖ Ajustement du crédit</option>
@@ -1520,6 +1521,16 @@
         <button class="btn" value="non">Annuler</button>
         <button class="btn danger" value="oui" id="pin-ok">Valider</button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- Modifier une opération (admin) : champs construits à la demande -->
+  <dialog id="edit-dialog">
+    <form method="dialog">
+      <h2 id="edit-titre">✏ Modifier</h2>
+      <p class="hint" id="edit-texte"></p>
+      <div id="edit-champs" class="form"></div>
+      <div class="actions"><button class="btn" value="non">Annuler</button><button class="btn primary" value="oui">Enregistrer</button></div>
     </form>
   </dialog>
 
