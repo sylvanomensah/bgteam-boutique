@@ -1275,7 +1275,7 @@
     $("#dc-vers-bloc").classList.toggle("hidden", !db.crVers.some((v) => codes.includes(v.boutique) && v.statut !== "Reçue"));
     const vers = db.crVers.filter((v) => codes.includes(v.boutique) && v.statut !== "Reçue").sort((a, b) => (a.statut === "Reçue") - (b.statut === "Reçue") || String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 60);
     $("#dc-vers").innerHTML = vers.length ? vers.map((v) => "<tr><td>" + (v.createdAt ? new Date(v.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—") + "</td><td>" + esc(boutiqueName(v.boutique)) +
-      "</td><td>" + esc(v.cc ? ccName(v.cc) : "Admin") + '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(v.mode || "") + (v.recuPath ? ' <button class="btn small" data-cv-photo="' + esc(v.recuPath) + '">📷 Voir</button>' : "") + "</td><td>" +
+      "</td><td>" + esc(v.cc ? ccName(v.cc) : "Admin") + '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(modeTxt(v.mode)) + (v.recuPath ? ' <button class="btn small" data-cv-photo="' + esc(v.recuPath) + '">📷 Voir</button>' : "") + "</td><td>" +
       (v.statut === "Reçue" ? '<span class="badge ok">✓ Reçue</span> <small class="muted">' + esc(v.recuPar || "") + "</small>"
         : '<button class="btn small success" data-dc-recu="' + v.id + '">✓ J\'ai reçu ' + money0(v.montant) + "</button>") + "</td></tr>").join("")
       : '<tr><td colspan="6" class="empty">Aucun versement déclaré.</td></tr>';
@@ -4273,6 +4273,8 @@
   let crOp = "YAS", crTab = (() => { try { return localStorage.getItem("onglet-credit") || "ops"; } catch (e) { return "ops"; } })(), crFiltreInit = false;
   const OPS = ["YAS", "MOOV"];
   const logoOp = (op, sm) => '<img class="logo-op ' + op.toLowerCase() + (sm ? " sm" : "") + '" src="icons/' + op.toLowerCase() + '.png" alt="' + op + '">';
+  // Mode enregistré « Mobile money » (valeur autorisée par la base), affiché « Paiement mobile »
+  function modeTxt(m) { return m === "Mobile money" ? "Paiement mobile" : m || ""; }
   function premierDuMois(d) { return d.slice(0, 7) + "-01"; }
   function tauxOp(op) { return op === "YAS" ? db.settings.tauxYas : db.settings.tauxMoov; }
   function montantDefaut(op, bq) { const b = boutiqueByCode(bq); return op === "YAS" ? (b ? b.dotYas : 20000) : (b ? b.dotMoov : 10000); }
@@ -4489,7 +4491,7 @@
     if (!isAdmin() && me && me.cc) {
       const mes = db.crVers.filter((v) => v.cc === String(me.cc)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 8);
       if (mes.length) $("#cv-solde").innerHTML += '<h3 class="sub-title" style="margin:12px 0 4px">Mes versements</h3>' + mes.map((v) =>
-        '<div class="info-row"><span>' + (v.createdAt ? new Date(v.createdAt).toLocaleDateString("fr-FR") : "—") + " · <b>" + money0(v.montant) + "</b> (" + esc(v.mode || "") + ")</span><span>" +
+        '<div class="info-row"><span>' + (v.createdAt ? new Date(v.createdAt).toLocaleDateString("fr-FR") : "—") + " · <b>" + money0(v.montant) + "</b> (" + esc(modeTxt(v.mode)) + ")</span><span>" +
         (v.statut === "Reçue" ? '<span class="badge ok">✓ Validé' + (v.recuPar ? " par " + esc(v.recuPar) : "") + "</span>" : '<span class="badge warn">⏳ En attente de validation</span>') + "</span></div>").join("");
     }
     syncCvPhoto();
@@ -4563,7 +4565,7 @@
     $("#cv-rows").innerHTML = vers.length ? vers.map((v) => {
       const canDel = admin || (v.createdBy === me.id && v.statut === "Déclarée" && Date.now() - new Date(v.createdAt).getTime() < EDIT_WINDOW_MS);
       return "<tr><td>" + new Date(v.createdAt).toLocaleDateString("fr-FR") + "</td><td>" + heureDe(v.createdAt) + "</td><td>" + esc(boutiqueName(v.boutique)) + "</td><td>" + (v.cc ? esc(ccName(v.cc)) : "Admin") +
-        '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(v.mode) + (v.recuPath ? ' <button class="btn small" data-cv-photo="' + esc(v.recuPath) + '">📷 Voir</button>' : "") + "</td><td>" +
+        '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(modeTxt(v.mode)) + (v.recuPath ? ' <button class="btn small" data-cv-photo="' + esc(v.recuPath) + '">📷 Voir</button>' : "") + "</td><td>" +
         (v.statut === "Reçue" ? '<span class="badge ok">✓ Reçu par l\'admin</span>' : '<span class="badge warn">⏳ En attente</span>') + "</td><td>" +
         (admin ? '<button class="btn small' + (v.statut === "Reçue" ? "" : " success") + '" data-cv-recu="' + v.id + '" data-v="' + (v.statut === "Reçue" ? "0" : "1") + '">' + (v.statut === "Reçue" ? "Annuler" : "✓ Argent reçu") + "</button> " : "") +
         (canDel ? '<button class="btn small danger" data-cv-del="' + v.id + '">✕</button>' : "") + "</td></tr>";
@@ -4649,7 +4651,7 @@
     ["#rc-clot", "#rc-ventes"].forEach((id) => { listeSemaines(id, id + "-dates"); limiter3(id, $(id + "-q").value); });
     $("#rc-vers").innerHTML = vers.length ? vers.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map((v) =>
       "<tr><td>" + new Date(v.createdAt).toLocaleDateString("fr-FR") + "</td><td>" + heureDe(v.createdAt) + "</td><td>" + esc(boutiqueName(v.boutique)) + "</td><td>" + (v.cc ? esc(ccName(v.cc)) : "Admin") +
-      '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(v.mode) + (v.recuPath ? ' <button class="btn small" data-cv-photo="' + esc(v.recuPath) + '">📷 Voir</button>' : "") + "</td><td>" +
+      '</td><td class="num"><b>' + money0(v.montant) + "</b></td><td>" + esc(modeTxt(v.mode)) + (v.recuPath ? ' <button class="btn small" data-cv-photo="' + esc(v.recuPath) + '">📷 Voir</button>' : "") + "</td><td>" +
       (v.statut === "Reçue" ? '<span class="badge ok">✓ Reçu</span>' : '<span class="badge warn">⏳ En attente</span>') + "</td></tr>").join("")
       : '<tr><td colspan="7" class="empty">Aucun versement en ' + esc(nomMois) + ".</td></tr>";
     listeSemaines("#rc-vers", "#rc-vers-dates"); limiter3("#rc-vers", $("#rc-vers-q").value);
