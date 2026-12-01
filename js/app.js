@@ -2064,6 +2064,12 @@
   // Valeur au coût d'achat des corrections de stock du frigo jusqu'au jour d (perte = négatif, surplus = positif)
   function ajustValeurAu(bq, d) { return sumBy((db.fgAjust || []).filter((a) => a.boutique === bq && a.date <= d), (a) => a.qte * (a.coutUnit || 0)); }
   // Dernier prix d'achat unitaire d'un produit dans les courses du frigo d'une boutique (admin)
+  // Valeur d'achat du stock frigo RÉELLEMENT disponible = Σ (quantité en stock × dernier prix d'achat unitaire).
+  // (Le crédit de course restant contient aussi les frais de course — déplacement, sachet — qui ne sont pas de la marchandise.)
+  function valeurAchatStock(bq) {
+    const codes = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))];
+    return codes.reduce((a, c) => { const q = stockFrigoOf(c, bq); return a + (q > 0 ? q * (Number(dernierAchatFrigo(c, bq)) || 0) : 0); }, 0);
+  }
   function dernierAchatFrigo(code, bq) {
     const l = (db.fgLignes || []).filter((x) => x.boutique === bq && x.code === code && x.achat != null).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
     if (l) return l.achat;
@@ -3582,7 +3588,7 @@
       // Deux cases à côté de Boutique / Mois : solde de roulement (bleu) et solde bénéfice (vert)
       const lib = $("#fd-boutique").value === "ALL" ? "toutes les boutiques" : boutiqueName($("#fd-boutique").value);
       $("#fd-mini").innerHTML =
-        '<div class="mini roul"><span>Valeur d’achat du stock</span><b>' + money2(T("roulement")) + "</b><small>" + "stock restant au prix d'achat · " + esc(lib) + "</small></div>" +
+        '<div class="mini roul"><span>Valeur d’achat du stock</span><b>' + money2(T("roulement")) + "</b><small>" + "stock restant au prix d'achat · " + esc(lib) + (T("fraisCourse") >= 1 ? " · + " + money2(T("fraisCourse")) + " de frais de course (déplacement, sachet)" : "") + "</small></div>" +
         '<div class="mini bene' + (T("benefAttendu") < 0 ? " neg" : "") + '"><span>Bénéfice attendu</span><b>' + money2(T("benefAttendu")) + "</b><small>valeur de vente du stock " + money2(T("vente")) + " − valeur d'achat " + money2(T("roulement")) + "</small></div>";
       // Formulaire de retrait
       const rcur = $("#rt-boutique").value;
@@ -3674,7 +3680,8 @@
     // Boutique avec frigo : roulement = crédit de course restant, bénéfice = bénéfice des ventes retirable (menu Frigo)
     if (db.fgCourses.some((c) => c.boutique === bq)) {
       const f = frigoInfo(bq, today().slice(0, 7)), r2 = (n) => Math.round(n * 100) / 100;
-      return { frigo: true, vente: r2(valeurVenteStock(bq)), benefAttendu: r2(valeurVenteStock(bq) - Math.max(0, f.restant)), roulement: r2(Math.max(0, f.restant)), articles: 0, marge: r2(f.benefVentes), depenses: 0, retraits: r2(f.retire), benefice: r2(f.aRetirer),
+      const va = valeurAchatStock(bq);
+      return { frigo: true, vente: r2(valeurVenteStock(bq)), benefAttendu: r2(valeurVenteStock(bq) - va), roulement: r2(va), fraisCourse: r2(Math.max(0, f.restant - va)), articles: 0, marge: r2(f.benefVentes), depenses: 0, retraits: r2(f.retire), benefice: r2(f.aRetirer),
         aValider: sumMontant(db.remontees.filter((r) => r.boutique === bq && r.statut !== "Reçue")) };
     }
     let roulement = 0, articles = 0;
@@ -5372,11 +5379,11 @@
       const codesFg = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))];
       const estimStock = codesFg.reduce((a, c) => { const p = db.products.find((y) => y.code === c), q = stockFrigoOf(c, bq); return a + (p && q > 0 ? q * Number(p.pv || 0) : 0); }, 0);
       // Bénéfice attendu du stock disponible = estimation des ventes − stock restant au coût d'achat
-      const benefAttendu = Math.round((estimStock - Math.max(0, f.restant)) * 100) / 100;
+      const vaStock = valeurAchatStock(bq), benefAttendu = Math.round((estimStock - vaStock) * 100) / 100;
       if (!admin) h += '<div class="fg-card vert"><span>Estimation des ventes du stock disponible</span><b>' + money2(estimStock) + "</b><small>valeur de vente de tous les articles actuellement disponibles</small></div>";
       else h += '<div class="fg-card vert"><div class="fg-duo"><div><span>Estimation des ventes du stock disponible</span><b>' + money2(estimStock) + "</b></div>" +
         '<div><span>Bénéfice attendu du stock disponible</span><b class="' + (benefAttendu < 0 ? "rouge-txt" : "vert-txt") + '">' + money2(benefAttendu) + "</b></div></div>" +
-        "<small>Valeur potentielle de vente de tous les articles actuellement disponibles · bénéfice attendu = estimation − stock restant au coût d'achat (" + money2(Math.max(0, f.restant)) + ")</small></div>";
+        "<small>Valeur potentielle de vente de tous les articles actuellement disponibles · bénéfice attendu = estimation − stock restant au coût d'achat (" + money2(vaStock) + ")</small></div>";
       // 2e ligne : coût d'achat vendu | bénéfice réalisé (semaine en cours)
       h += '<div class="fg-card"><span>Coût d\'achat vendu de la semaine</span><b>' + money2(sw.cout) + "</b><small>stock au début " + money2(Math.max(0, sw.restantDebut)) + " + achats de la semaine " + money2(sw.dotations) +
         " − stock restant " + money2(Math.max(0, sw.restantFin)) + (sw.raz > 0.005 ? " · dont remise à zéro du frigo " + money2(sw.raz) + " (non comptée comme vendue)" : "") + (Math.abs(sw.pertes) > 0.005 ? " · dont " + (sw.pertes > 0 ? "pertes de stock " : "surplus de stock −") + money2(Math.abs(sw.pertes)) + " (corrections de l'admin)" : "") + "</small></div>";
