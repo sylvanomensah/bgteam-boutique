@@ -2048,6 +2048,14 @@
     const lock = lockedCc();
     if (lock) $("#c-cc").value = lock;
     $("#c-cc").disabled = !!lock;
+    // Filtre Boutique (admin / CC sans CC verrouillé) : ne propose que les CC de la boutique choisie
+    $("#c-bq-l").classList.toggle("hidden", !!lock);
+    if (!lock) {
+      const bsel = $("#c-bq"), bcur = bsel.value || (() => { try { return localStorage.getItem("caisse-bq") || ""; } catch (e) { return ""; } })();
+      bsel.innerHTML = '<option value="">Toutes les boutiques</option>' + db.boutiques.filter((b) => b.actif !== false).map((b) => '<option value="' + esc(b.code) + '">' + esc(b.nom) + "</option>").join("");
+      bsel.value = [...bsel.options].some((o) => o.value === bcur) ? bcur : "";
+      filtrerCcCaisse();
+    }
     $("#c-pu").readOnly = !isAdmin();
     const prodSel = $("#c-product").value;
     $("#c-product").innerHTML = productOptions(prodSel);
@@ -2109,6 +2117,16 @@
   })();
   function caisseBoutique() { return ccBoutique(lockedCc() || $("#c-cc").value) || ""; }
   $("#c-cc").addEventListener("change", () => updateProductInfo(false));
+  function filtrerCcCaisse() {
+    const bq = $("#c-bq").value, sel = $("#c-cc");
+    [...sel.options].forEach((o) => { const ok = !bq || !o.value || ccBoutique(o.value) === bq; o.hidden = !ok; o.disabled = !ok; });
+    if (bq && (!sel.value || ccBoutique(sel.value) !== bq)) { const o = [...sel.options].find((x) => x.value && !x.disabled); sel.value = o ? o.value : ""; }
+  }
+  $("#c-bq").addEventListener("change", () => {
+    try { localStorage.setItem("caisse-bq", $("#c-bq").value); } catch (e) {}
+    filtrerCcCaisse(); updateProductInfo(false);
+    if ($("#c-bq").value && !$("#c-cc").value) toast("Aucun CC actif dans cette boutique.");
+  });
   function renderCart() {
     $("#c-ticket-num").textContent = cart.length ? "(" + cart.length + " article" + (cart.length > 1 ? "s" : "") + ")" : "";
     const total = cart.reduce((a, l) => a + l.qte * l.pu, 0);
