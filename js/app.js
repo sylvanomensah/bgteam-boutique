@@ -3568,23 +3568,16 @@
     limiter3("#fd-rem", $("#fd-rem-q").value);
 
     // KPI
-    // Mêmes semaines pour les ventes et les fonds du mois : une semaine (lundi → dimanche) appartient au mois de son LUNDI
-    // (ex. semaine du 30/11 au 06/12 = novembre). Ainsi « ventes du mois » et « fonds remontés du mois » se comparent.
-    let l1 = mondayOf(du); if (l1 < du) l1 = addDays(l1, 7);
-    const lN = mondayOf(au), vDu = l1, vAu = weekEnd(lN);
-    const per = '<span class="sub">semaines du ' + fmtDate(vDu) + " au " + fmtDate(vAu) + "</span>";
-    const vMois = vDu <= vAu ? scope.reduce((a, b) => a + ventesDeclarees(b.code, vDu, vAu), 0) : 0;
+    const vMois = scope.reduce((a, b) => a + ventesDeclarees(b.code, du, au), 0);
     const rMois = sumMontant(rems);
-    const k = [["Ventes déclarées (mois)", money0(vMois) + per], ["Fonds remontés (mois)", money0(rMois) + per]];
-    // Reste à remonter (toutes les ventes − tous les fonds remontés) pour les boutiques affichées, toutes semaines confondues
+    const k = [["Ventes déclarées (mois)", money0(vMois)], ["Fonds remontés (mois)", money0(rMois)]];
+    // Reste à remonter (toutes les ventes − tous les fonds remontés) pour les boutiques affichées
     const reste = scope.reduce((a, b) => a + resteARemonter(b.code).total, 0);
-    const lc = mondayOf(today()), resteEnCours = Math.max(0, Math.min(reste, scope.reduce((a, b) => a + Math.max(0, resteRemSemaine(b.code, lc)), 0)));
-    k.push(["Reste à remonter", money0(reste) + '<span class="sub">toutes semaines' + (resteEnCours >= 1 ? " · dont semaine en cours " + money0(resteEnCours) + " (le lundi " + fmtDate(addDays(lc, 7)) + ")" : "") +
-      (reste - resteEnCours >= 1 ? " · semaines terminées " + money0(reste - resteEnCours) : "") + "</span>", reste - resteEnCours >= 1 ? "danger" : reste > 0 ? "warn" : "hero-good"]);
+    k.push(["Reste à remonter", money0(reste), reste > 0 ? "danger" : "hero-good"]);
     // Fonds déclarés par le CC mais pas encore vérifiés sur le compte par l'admin
     const attente = db.remontees.filter((r) => codes.includes(r.boutique) && r.statut !== "Reçue");
     k.push(["En attente de vérification", money0(sumMontant(attente)) + (attente.length ? '<span class="sub">' + attente.length + " remontée(s) à vérifier</span>" : ""), attente.length ? "warn" : ""]);
-    k.push(["Fonds vérifiés (mois)", money0(sumMontant(rems.filter((r) => r.statut === "Reçue"))) + per]);
+    k.push(["Fonds vérifiés (mois)", money0(sumMontant(rems.filter((r) => r.statut === "Reçue")))]);
     const nonRem = rows.filter((x) => weekEnd(x.w) < t && !x.r).length;
     if (nonRem) k.push(["Semaines non remontées", nonRem, "danger"]);
 
@@ -3604,7 +3597,7 @@
       // Bénéfice réalisé de la semaine (lundi → aujourd'hui) : marges des ventes du frigo, à la place des dépenses
       const lundiS = mondayOf(today());
       const benefSem = db.fgSorties.filter((x) => codes.includes(x.boutique) && x.date >= lundiS && x.date <= today()).reduce((acc, x) => acc + x.montant - x.consomme, 0);
-      if (admin) k.push(["Bénéfice réalisé de la semaine", money0(benefSem) + '<span class="sub">frigo · du ' + fmtDate(lundiS) + " au " + fmtDate(today()) + "</span>", benefSem < 0 ? "danger" : "hero-good", 'title="Marges des ventes du frigo du ' + fmtDate(lundiS) + " au " + fmtDate(today()) + '"']);
+      if (admin) k.push(["Bénéfice réalisé de la semaine", money0(benefSem), benefSem < 0 ? "danger" : "hero-good", 'title="Marges des ventes du frigo du ' + fmtDate(lundiS) + " au " + fmtDate(today()) + '"']);
     }
     // Soldes, retraits et journal : administrateur
     if (admin) {
