@@ -4458,10 +4458,17 @@
     const mAll = codes.reduce((a, c) => { const x = creditMois(c, moisCom); a.y += x.comYas; a.m += x.comMoov; return a; }, { y: 0, m: 0 });
     // Plusieurs boutiques : détail du solde de chacune (le versement se déclare boutique par boutique)
     const parBq = codes.length > 1 ? codes.map((c) => ({ c, du: commissionInfo(c).du || 0, att: commissionInfo(c).attente || 0 })).filter((x) => x.du > 0 || x.att > 0).sort((a, b) => b.du - a.du) : [];
-    $("#cv-solde").innerHTML = '<div class="com-big ' + (ci.du > 0 ? "due" : "ok") + '"><span>Solde à reverser' + (codes.length > 1 ? " — toutes les boutiques" : "") + "</span><b>" + money0(ci.du || 0) + "</b></div>" +
+    $("#cv-solde").innerHTML = '<div class="com-big ' + (ci.du > 0 ? "due" : "ok") + '"><span>Solde à reverser à ce jour' + (codes.length > 1 ? " — toutes les boutiques" : "") + "</span><b>" + money0(ci.du || 0) + "</b>" +
+      "<small>toutes les commissions pas encore reversées, quel que soit le mois</small></div>" +
       (ci.attente ? '<div class="info-row"><span>dont versé, en attente de validation</span><span>' + money0(ci.attente) + "</span></div>" : "") +
       '<div class="info-row"><span>' + logoOp("YAS", true) + " commission de " + esc(fmtMonth(moisCom + "-01")) + "</span><b>" + money0(mAll.y) + "</b></div>" +
       '<div class="info-row"><span>' + logoOp("MOOV", true) + " commission de " + esc(fmtMonth(moisCom + "-01")) + "</span><b>" + money0(mAll.m) + "</b></div>" +
+      (() => { // ce qui reste dû des mois AVANT le mois affiché (ex. : novembre, à reverser le 1er ou le 2 décembre)
+        const avant = codes.reduce((a, c) => a + sumBy(db.crAchats.filter((x) => x.boutique === c && x.date.slice(0, 7) < moisCom), (x) => x.commission), 0);
+        const verse = codes.reduce((a, c) => a + sumBy(db.crVers.filter((v) => v.boutique === c), (v) => v.montant), 0);
+        const reste = Math.max(0, Math.min(ci.du || 0, avant - verse));
+        return reste > 0 ? '<div class="info-row"><span>⏰ reste dû des mois précédents (avant ' + esc(fmtMonth(moisCom + "-01")) + ")</span><b>" + money0(reste) + "</b></div>" : "";
+      })() +
       (parBq.length ? '<h3 class="sub-title" style="margin:12px 0 4px">Par boutique (à reverser)</h3>' + parBq.map((x) => '<div class="info-row"><span>' + esc(boutiqueName(x.c)) +
         (x.att ? ' <span class="badge warn">⏳ ' + money0(x.att) + " en attente</span>" : "") + "</span><b>" + money0(x.du) + "</b></div>").join("") +
         '<p class="hint" style="margin:6px 0 0">Choisissez une boutique dans le filtre pour déclarer son versement.</p>' : "");

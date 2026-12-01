@@ -1485,3 +1485,5 @@ tr.fr-course-detail > td { background: #fafbff; padding: 8px 12px 14px; }
 #view-fonds.mode-tresor #fd-mini, #view-fonds.mode-tresor .filterbar label { display: none !important; }
 
 .tr-base { background: #eef2ff; border: 1px solid #c7d2fe; }
+
+.com-big small { display: block; font-size: .75rem; opacity: .75; margin-top: 2px; }
