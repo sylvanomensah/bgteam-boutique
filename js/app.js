@@ -4754,15 +4754,9 @@
   $("#cv-photo").addEventListener("change", async (e) => {
     const file = e.target.files[0]; e.target.value = ""; if (!file) return;
     try { cvPhotoBlob = await compressImage(file); } catch (er) { cvPhotoBlob = null; return toast("Photo illisible, réessayez."); }
-    cvOcr = null; cvOcrEnCours = true; syncCvPhoto();
-    try {
-      const T = await loadTesseract();
-      const res = await Promise.race([T.recognize(cvPhotoBlob, "eng"), new Promise((_, rej) => setTimeout(() => rej(new Error("délai dépassé")), 60000))]);
-      const texte = res && res.data ? res.data.text : "", code = String(db.settings.paiement_code || "").replace(/\D/g, "");
-      cvOcr = Object.assign(lireRecu(texte), { marchand: !!code && texte.replace(/\D/g, "").includes(code) });
-      if (cvOcr.montant && document.activeElement !== $("#cv-montant")) $("#cv-montant").value = cvOcr.montant;
-    } catch (er) { cvOcr = { lu: false, erreur: errMsg(er) }; }
-    cvOcrEnCours = false; syncCvPhoto();
+    // La photo sert seulement de justificatif : aucune lecture automatique ni contrôle du contenu
+    // (Edwige ou l'admin regardent la photo avant de valider)
+    cvOcr = null; cvOcrEnCours = false; syncCvPhoto();
   });
   $("#cv-photo-preview").addEventListener("click", (e) => { if (e.target.closest("#cv-photo-rm")) { cvPhotoBlob = null; cvOcr = null; syncCvPhoto(); } });
   // N° de transaction déjà utilisé (versements de commission et remontées de fonds)
