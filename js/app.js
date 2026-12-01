@@ -4315,12 +4315,39 @@
     }));
     return Object.values(out).sort((a, b) => b.date.localeCompare(a.date) || boutiqueName(a.bq).localeCompare(boutiqueName(b.bq)));
   }
+  // Historique long : regroupé par SEMAINE (une ligne de total par semaine, cliquer pour voir les jours).
+  // Semaine la plus récente ouverte par défaut ; ce que l'utilisateur ouvre / ferme est mémorisé.
+  const wkEtat = {};
+  function lignesParSemaine(id, l, ligneJour, totaux, nbCols) {
+    if (!l.length) return "";
+    const g = {};
+    l.forEach((x) => { const k = mondayOf(x.date); (g[k] = g[k] || []).push(x); });
+    const sem = Object.keys(g).sort().reverse();
+    return sem.map((k, i) => {
+      const ouvert = (id + "|" + k) in wkEtat ? wkEtat[id + "|" + k] : i === 0;
+      const jours = new Set(g[k].map((x) => x.date)).size;
+      return '<tr class="wk-row cliquable" data-wk="' + id + "|" + k + '"><td colspan="' + (nbCols - totaux(g[k]).length) + '"><b>' + (ouvert ? "▾" : "▸") + " Semaine du " + fmtDate(k) + " au " + fmtDate(weekEnd(k)) +
+        '</b> <small class="muted">· ' + jours + " jour" + (jours > 1 ? "s" : "") + "</small></td>" + totaux(g[k]).map((t) => '<td class="num"><b>' + t + "</b></td>").join("") + "</tr>" +
+        g[k].map((x) => ligneJour(x).replace("<tr", '<tr class="wk-det' + (ouvert ? "" : " hidden") + '" data-wk-of="' + id + "|" + k + '"')).join("");
+    }).join("");
+  }
+  document.addEventListener("click", (e) => {
+    const r = e.target.closest("tr[data-wk]"); if (!r || e.target.closest("button, a, input, select")) return;
+    const k = r.dataset.wk, tb = r.parentElement, ouvert = !!tb.querySelector('tr[data-wk-of="' + k + '"]:not(.hidden)');
+    wkEtat[k] = !ouvert;
+    tb.querySelectorAll('tr[data-wk-of="' + k + '"]').forEach((t) => t.classList.toggle("hidden", ouvert));
+    const b = r.querySelector("b"); if (b) b.textContent = b.textContent.replace(/^[▾▸]/, ouvert ? "▸" : "▾");
+  });
   function ventesRows(codes, mois) {
     const l = ventesCredit(codes).filter((x) => x.date.slice(0, 7) === mois);
     const cell = (v) => v == null ? '<span class="muted">—</span>' : v < -1 ? '<b class="neg">' + money0(v) + " ⚠</b>" : money0(v);
-    return l.length ? l.map((x) => "<tr><td>" + esc(jourLong(x.date)) + "</td><td>" + esc(boutiqueName(x.bq)) + '</td><td class="num">' + cell(x.YAS) + '</td><td class="num">' + cell(x.MOOV) +
-      '</td><td class="num"><b>' + money0((x.YAS || 0) + (x.MOOV || 0)) + "</b></td></tr>").join("")
-      : '<tr><td colspan="5" class="empty">Pas encore de vente calculée : il faut au moins deux contrôles successifs.</td></tr>';
+    const ligne = (x) => "<tr><td>" + esc(jourLong(x.date)) + "</td><td>" + esc(boutiqueName(x.bq)) + '</td><td class="num">' + cell(x.YAS) + '</td><td class="num">' + cell(x.MOOV) +
+      '</td><td class="num"><b>' + money0((x.YAS || 0) + (x.MOOV || 0)) + "</b></td></tr>";
+    const tot = (g) => { const y = sumBy(g, (x) => x.YAS || 0), m = sumBy(g, (x) => x.MOOV || 0); return [money0(y), money0(m), money0(y + m)]; };
+    if (!l.length) return '<tr><td colspan="5" class="empty">Pas encore de vente calculée : il faut au moins deux contrôles successifs.</td></tr>';
+    const t = tot(l);
+    return lignesParSemaine("ventes", l, ligne, tot, 5) +
+      '<tr class="total"><td colspan="2">Total de ' + esc(fmtMonth(mois + "-01")) + '</td><td class="num">' + t[0] + '</td><td class="num">' + t[1] + '</td><td class="num">' + t[2] + "</td></tr>";
   }
   // Une recharge ajoute son montant + la commission sur la puce (ex. : 20 000 + 5 % = 21 000)
   const somme = (l) => l.reduce((a, x) => a + x.montant + (Number(x.commission) || 0), 0);
@@ -4549,6 +4576,7 @@
       : '<tr><td colspan="8" class="empty">Aucune recharge ce mois-ci.</td></tr>';
     $("#cvt-rows").innerHTML = controlesRows(codes, moisH, admin);
     $("#cvc-rows").innerHTML = ventesRows(codes, moisH);
+    limiterLignes("#cr-rows", 8);
     const ajs = db.crAjust.filter((x) => codes.includes(x.boutique) && x.date.slice(0, 7) === moisH).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     $("#aj-rows").innerHTML = ajs.length ? ajs.map((x) => "<tr><td>" + fmtDate(x.date) + "</td><td>" + heureDe(x.createdAt) + "</td><td>" + esc(boutiqueName(x.boutique)) + "</td><td>" + logoOp(x.op, true) + '</td><td class="num"><b class="' + (x.montant >= 0 ? "pos" : "neg") + '">' +
       (x.montant > 0 ? "+" : "−") + money0(Math.abs(x.montant)) + "</b></td><td>" + esc(x.note || "—") + "</td><td>" + esc(x.saisiPar || "—") + "</td><td>" +
@@ -4570,6 +4598,7 @@
         (admin ? '<button class="btn small' + (v.statut === "Reçue" ? "" : " success") + '" data-cv-recu="' + v.id + '" data-v="' + (v.statut === "Reçue" ? "0" : "1") + '">' + (v.statut === "Reçue" ? "Annuler" : "✓ Argent reçu") + "</button> " : "") +
         (canDel ? '<button class="btn small danger" data-cv-del="' + v.id + '">✕</button>' : "") + "</td></tr>";
     }).join("") : '<tr><td colspan="8" class="empty">Aucun versement ce mois-ci.</td></tr>';
+    limiterLignes("#aj-rows", 8); limiterLignes("#cv-rows", 8);
 
     // Réglages (admin)
     if (admin) {
@@ -4581,6 +4610,21 @@
       if (document.activeElement !== $("#cr-set-moov")) $("#cr-set-moov").value = db.settings.tauxMoov;
     }
   }
+  // Tableau long : seules les N premières lignes sont visibles, le reste avec « Voir plus » (mémorisé)
+  const limOuverts = new Set();
+  function limiterLignes(sel, n) {
+    const tb = $(sel); if (!tb) return;
+    const rows = [...tb.children].filter((r) => !r.querySelector(".empty"));
+    if (rows.length <= n || limOuverts.has(sel)) return;
+    rows.slice(n).forEach((r) => r.classList.add("hidden", "lim-cache"));
+    const cols = rows[0].children.length;
+    tb.insertAdjacentHTML("beforeend", '<tr class="lim-plus"><td colspan="' + cols + '"><button type="button" class="btn small" data-lim-plus="' + esc(sel) + '">Voir les ' + (rows.length - n) + " autres lignes ▾</button></td></tr>");
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-lim-plus]"); if (!b) return;
+    limOuverts.add(b.dataset.limPlus);
+    const tb = b.closest("tbody"); tb.querySelectorAll(".lim-cache").forEach((r) => r.classList.remove("hidden", "lim-cache")); b.closest("tr").remove();
+  });
   // Contrôles du crédit restant d'un mois (une ligne par jour et par boutique)
   function controlesRows(codes, mois, admin) {
     const g = {};
@@ -4589,6 +4633,10 @@
       if (x.at && String(x.at) > g[k].at) g[k].at = String(x.at); // heure de la saisie (la plus récente)
     });
     const l = Object.values(g).sort((a, b) => b.date.localeCompare(a.date) || boutiqueName(a.bq).localeCompare(boutiqueName(b.bq)));
+    const ligneC = (j) => "<tr><td>" + esc(jourLong(j.date)) + "</td><td>" + heureDe(j.at) + "</td><td>" + esc(boutiqueName(j.bq)) + '</td><td class="num">' + (j.YAS != null ? money0(j.YAS) : "—") +
+      '</td><td class="num">' + (j.MOOV != null ? money0(j.MOOV) : "—") + "</td><td>" + esc(j.par || "—") + "</td><td>" +
+      (admin ? '<button class="btn small" data-cvt-edit="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '" title="Modifier">✏</button> <button class="btn small danger" data-cvt-del="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '">✕</button>' : "") + "</td></tr>";
+    if (l.length) return lignesParSemaine("ctl", l, ligneC, () => [], 7);
     return l.length ? l.map((j) => "<tr><td>" + esc(jourLong(j.date)) + "</td><td>" + heureDe(j.at) + "</td><td>" + esc(boutiqueName(j.bq)) + '</td><td class="num">' + (j.YAS != null ? money0(j.YAS) : "—") +
       '</td><td class="num">' + (j.MOOV != null ? money0(j.MOOV) : "—") + "</td><td>" + esc(j.par || "—") + "</td><td>" +
       (admin ? '<button class="btn small" data-cvt-edit="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '" title="Modifier">✏</button> <button class="btn small danger" data-cvt-del="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '">✕</button>' : "") + "</td></tr>").join("")

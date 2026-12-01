@@ -1494,3 +1494,9 @@ body:not(.no-fonds) #view-credit #cv-card { display: none !important; }
 
 /* Cadre « Ajustement du crédit » retiré de l écran (les ajustements existants restent dans l historique) */
 #aj-card { display: none !important; }
+
+/* Historique regroupé par semaine */
+tr.wk-row td { background: var(--surface-2, #f4f6fb); cursor: pointer; }
+tr.wk-row:hover td { background: #e9edf8; }
+tr.wk-det td:first-child { padding-left: 26px; }
+tr.lim-plus td { text-align: center; }
