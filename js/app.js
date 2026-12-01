@@ -1428,6 +1428,18 @@
       crTab = "ops"; show("credit"); choisir("#cr-boutique", bq); renderCredit();
     } else if (vue === "dashcom") {
       dashComPage = true; dashFgPage = false; render("dashboard"); window.scrollTo(0, 0);
+    } else if (vue === "com-verser") {
+      if (canFonds()) {
+        fdActivite = "credit"; try { localStorage.setItem("fd-activite", "credit"); } catch (er) {}
+        show("fonds"); renderFonds(); choisir("#fd-boutique", bq); if (opt) $("#fd-mois").value = opt; renderFonds();
+      } else { crTab = "ops"; show("credit"); choisir("#cr-boutique", bq); renderCredit(); }
+      setTimeout(() => {
+        const c = $("#cv-form") || $("#cv-card"); if (!c) return;
+        c.scrollIntoView({ behavior: "smooth", block: "center" });
+        c.classList.remove("bloc-flash"); void c.offsetWidth; c.classList.add("bloc-flash");
+        toast("Montant déjà rempli : joignez la photo du message de la transaction, puis « Déclarer le versement ».");
+      }, 150);
+      return;
     } else if (vue === "fonds") {
       show("fonds"); choisir("#fd-boutique", bq); renderFonds();
     } else if (vue === "bobines") {
@@ -3795,10 +3807,11 @@
     if (me && !isAdmin() && canCreditSaisie() && myBoutiqueCode()) {
       const du = comARelancer(myBoutiqueCode()), dem = demandeActive();
       const gest = db.settings.ccList.filter((x) => x.actif && x.gereCom).map((x) => ccName(x.code)).join(" ou ");
-      if (du > 0) h += '<div class="alert-line">📱 <span><b>Commission de crédit à reverser : ' + money0(du) + "</b>" +
+      const moisDu = addDays(premierDuMois(today()), -1).slice(0, 7);
+      if (du > 0) h += '<div class="alert-line">📱 <span><b>Versement de la commission ' + (dem ? "" : "de " + esc(fmtMonth(moisDu + "-01")) + " ") + "pas encore fait : " + money0(du) + "</b>" +
         (dem ? " — demandée par " + esc(dem.demandeur || "le gestionnaire") + " le " + fmtDate(String(dem.createdAt).slice(0, 10)) : " (mois passés)") +
         (gest ? ". Transférez-la sur le portable de <b>" + esc(gest) + "</b>, puis déclarez le versement." : ".") + "</span>" +
-        '<button class="btn small" data-view-link="credit">Verser la commission</button></div>';
+        '<button class="btn small" data-alert-go="com-verser|' + esc(myBoutiqueCode()) + "|" + moisDu + '">Faire le versement</button></div>';
     }
     // 📲 Le 15 du mois : la relance WhatsApp de la commission est active (gestionnaire des commissions)
     if (me && canGererCom() && jourRappelCom()) {
