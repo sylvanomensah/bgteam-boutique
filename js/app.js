@@ -3839,9 +3839,10 @@
       const du = comARelancer(myBoutiqueCode()), dem = demandeActive();
       const moiGest = canGererCom(), gest = db.settings.ccList.filter((x) => x.actif && x.gereCom && String(x.code) !== String(me.cc)).map((x) => ccName(x.code)).join(" ou ");
       const moisDu = addDays(premierDuMois(today()), -1).slice(0, 7);
-      if (du > 0) h += '<div class="alert-line">📱 <span><b>Versement de la commission ' + (dem ? "" : "de " + esc(fmtMonth(moisDu + "-01")) + " ") + "pas encore fait : " + money0(du) + "</b>" +
-        (dem ? " — demandée par " + esc(dem.demandeur || "le gestionnaire") + " le " + fmtDate(String(dem.createdAt).slice(0, 10)) : " (mois passés)") +
-        (gest ? ". Transférez-la sur le portable de <b>" + esc(gest) + "</b>, puis déclarez le versement." : ".") + "</span>" +
+      if (du > 0) h += '<div class="alert-line">📱 <span><b>Versement de la commission ' + (dem ? "" : "de " + esc(fmtMonth(moisDu + "-01")) + " ") + "pas encore fait" + (moiGest ? " pour " + esc(boutiqueName(myBoutiqueCode())) : "") + " : " + money0(du) + "</b>" +
+        (dem && !moiGest ? " — demandée par " + esc(dem.demandeur || "le gestionnaire") + " le " + fmtDate(String(dem.createdAt).slice(0, 10)) : dem ? "" : " (mois passés)") +
+        (moiGest ? " — commission de votre propre boutique : déclarez le versement" + (gest ? " (ou transférez-la sur le portable de <b>" + esc(gest) + "</b>)" : "") + " avec la photo du justificatif ; l'administrateur le validera."
+          : gest ? ". Transférez-la sur le portable de <b>" + esc(gest) + "</b>, puis déclarez le versement." : ". Transférez-la à l'administrateur, puis déclarez le versement.") + "</span>" +
         '<button class="btn small" data-alert-go="com-verser|' + esc(myBoutiqueCode()) + "|" + moisDu + '">Faire le versement</button></div>';
     }
     // 📲 Le 15 du mois : la relance WhatsApp de la commission est active (gestionnaire des commissions)
