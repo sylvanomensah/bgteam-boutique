@@ -1509,3 +1509,9 @@ tr.lim-plus td { text-align: center; }
 .brand-plus { margin-left: auto; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; font-size: 1.1rem; font-weight: 800; line-height: 1; cursor: pointer; }
 .brand-plus:hover { background: rgba(255,255,255,.18); }
 #plat-liste .info-row { gap: 8px; }
+
+/* Menu ⇄ des plateformes */
+.brand { position: relative; }
+.plat-menu { position: absolute; top: 100%; right: 0; z-index: 50; min-width: 220px; margin-top: 6px; background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 6px; }
+.plat-menu .plat-item { display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; background: none; border-radius: 8px; color: #1e1b4b; font-weight: 700; text-decoration: none; cursor: pointer; font: inherit; }
+.plat-menu .plat-item:hover { background: #eef2ff; }

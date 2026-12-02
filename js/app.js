@@ -1494,7 +1494,18 @@
       (p.statut === "en ligne" ? "" : '<span class="badge warn">⏳ ' + esc(p.statut || "demandée") + "</span> ") +
       (!p.ici ? '<button type="button" class="btn small danger" data-plat-del="' + (i - 1) + '">✕</button>' : "") + "</span></div>").join("");
   }
-  $("#brand-plus").addEventListener("click", () => { if (!isAdmin()) return; renderPlateformes(); $("#plat-dialog").showModal(); });
+  // Flèche ⇄ : menu pour passer d'une plateforme à l'autre (+ gérer / créer)
+  $("#brand-plus").addEventListener("click", (e) => {
+    e.stopPropagation(); if (!isAdmin()) return;
+    const autres = plateformes().filter((p) => p.url && p.url !== location.origin);
+    $("#plat-menu").innerHTML = autres.map((p) => '<a class="plat-item" href="' + esc(p.url) + '">➜ ' + esc(p.nom) + "</a>").join("") +
+      '<button type="button" class="plat-item" id="plat-gerer">⚙ Mes plateformes / nouvelle</button>';
+    $("#plat-menu").classList.toggle("hidden");
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#plat-gerer")) { $("#plat-menu").classList.add("hidden"); renderPlateformes(); $("#plat-dialog").showModal(); return; }
+    if (!e.target.closest("#plat-menu")) { const m = $("#plat-menu"); if (m) m.classList.add("hidden"); }
+  });
   $("#plat-creer").addEventListener("click", (e) => {
     const nom = $("#plat-nom").value.trim(), sous = $("#plat-sous").value.trim() || "Gestion de boutique";
     if (!nom) return toast("Indiquez le nom de la nouvelle plateforme.");
