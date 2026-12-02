@@ -2076,7 +2076,10 @@
   // (Le crédit de course restant contient aussi les frais de course — déplacement, sachet — qui ne sont pas de la marchandise.)
   function stockFrigoTxt(bq) {
     // Valeur d'achat du stock restant, identique pour tout le monde (les prix d'achat des courses sont visibles par tous)
-    return "stock " + money0(valeurAchatStock(bq));
+    if ((db.fgLignes || []).some((l) => l.boutique === bq && l.achat != null)) return "stock " + money0(valeurAchatStock(bq));
+    // (prix d'achat pas encore transmis par la base : on affiche le nombre d'articles plutôt qu'un faux 0 FCFA)
+    const n = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))].reduce((a, c) => a + Math.max(0, stockFrigoOf(c, bq)), 0);
+    return n > 0 ? num(n) + " article" + (n > 1 ? "s" : "") + " en stock" : "stock vide";
   }
   function valeurAchatStock(bq) {
     const codes = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))];
