@@ -1436,7 +1436,7 @@
     } else if (vue === "credit") {
       crTab = "ops"; show("credit"); choisir("#cr-boutique", bq); renderCredit();
     } else if (vue === "dashcom") {
-      dashComPage = true; dashFgPage = false; render("dashboard"); window.scrollTo(0, 0);
+      show("dashboard"); dashComPage = true; dashFgPage = false; render("dashboard"); window.scrollTo(0, 0);
     } else if (vue === "credit-controle" || vue === "credit-ecart") {
       // Contrôle du crédit à faire (formulaire) / écart à corriger (historique des contrôles de la boutique)
       crTab = "ops"; show("credit"); choisir("#cr-boutique", bq); renderCredit();
@@ -1466,12 +1466,12 @@
       return cibler($("#bet-rem-date") && $("#bet-rem-date").closest(".card"), "Choisissez le jour et indiquez le surplus du 1er Bet.");
     } else if (vue === "com-boutique") {
       // Commission non reversée d'une boutique : page des commissions filtrée sur la boutique
-      dashComPage = true; dashFgPage = false; render("dashboard");
+      show("dashboard"); dashComPage = true; dashFgPage = false; render("dashboard");
       choisir("#dc-boutique", bq); try { renderDashCom(); } catch (er) { console.error(er); }
       return cibler($("#dc-rows"), "Commission de " + boutiqueName(bq) + " : relancez le CC ou confirmez le versement reçu.");
     } else if (vue === "com-confirmer") {
       // Versement à confirmer : tableau de bord des commissions, filtré sur la boutique, positionné sur le bouton « J'ai reçu »
-      dashComPage = true; dashFgPage = false; render("dashboard");
+      show("dashboard"); dashComPage = true; dashFgPage = false; render("dashboard");
       choisir("#dc-boutique", bq); try { renderDashCom(); } catch (er) { console.error(er); }
       setTimeout(() => {
         const b = (opt && document.querySelector('[data-dc-recu="' + opt + '"]')) || document.querySelector("#dc-vers [data-dc-recu]") || $("#dc-vers-bloc");
