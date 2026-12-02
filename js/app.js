@@ -4388,7 +4388,8 @@
     // Ce qui est dû = commissions des MOIS PASSÉS seulement (reversées le 1er ou le 2 du mois suivant).
     // La commission du mois en cours (ex. recharge faite le 1er ou le 2) sera due le mois prochain : elle ne gonfle pas le reversement.
     const aDecl = Math.max(0, avantMois - recu - attente);
-    return { total, recu, attente, enCours: Math.max(0, total - avantMois), du: Math.max(0, avantMois - recu), aDeclarer: aDecl, duAncien: aDecl };
+    // Avance : versé en plus des mois passés → déduit automatiquement de la commission du mois en cours (due le mois prochain)
+    return { total, recu, attente, avance: Math.max(0, recu + attente - avantMois), enCours: Math.max(0, total - avantMois), du: Math.max(0, avantMois - recu), aDeclarer: aDecl, duAncien: aDecl };
   }
   // Clôtures du soir
   function soldeLe(bq, op, d) { const r = db.crSoldes.find((x) => x.boutique === bq && x.op === op && x.date === d); return r ? r.solde : null; }
@@ -4593,12 +4594,13 @@
     // Commission à reverser
     const ci = codes.reduce((a, c) => { const x = commissionInfo(c); Object.keys(x).forEach((k) => { a[k] = (a[k] || 0) + x[k]; }); return a; }, {});
     const moisCom = cvMoisFonds || mois;
+    const avanceTxt = ci.avance >= 1 ? '<div class="info-row"><span>💡 Avance déjà versée (en plus des mois passés), déduite de la commission de ' + esc(fmtMonth(today().slice(0, 7) + "-01")) + "</span><b class=\"pos\">" + money0(ci.avance) + "</b></div>" : "";
     const mAll = codes.reduce((a, c) => { const x = creditMois(c, moisCom); a.y += x.comYas; a.m += x.comMoov; return a; }, { y: 0, m: 0 });
     // Plusieurs boutiques : détail du solde de chacune (le versement se déclare boutique par boutique)
     const parBq = codes.length > 1 ? codes.map((c) => ({ c, du: commissionInfo(c).du || 0, att: commissionInfo(c).attente || 0 })).filter((x) => x.du > 0 || x.att > 0).sort((a, b) => b.du - a.du) : [];
     $("#cv-solde").innerHTML = '<div class="com-big ' + (ci.du > 0 ? "due" : "ok") + '"><span>Solde à reverser à ce jour' + (codes.length > 1 ? " — toutes les boutiques" : "") + "</span><b>" + money0(ci.du || 0) + "</b>" +
       "<small>commissions des mois passés pas encore reversées" + (ci.enCours ? " · la commission du mois en cours (" + money0(ci.enCours) + ") sera à reverser le 1er ou le 2 du mois prochain" : "") + "</small></div>" +
-      (ci.attente ? '<div class="info-row"><span>dont versé, en attente de validation</span><span>' + money0(ci.attente) + "</span></div>" : "") +
+      (ci.attente ? '<div class="info-row"><span>dont versé, en attente de validation</span><span>' + money0(ci.attente) + "</span></div>" : "") + avanceTxt +
       '<div class="info-row"><span>' + logoOp("YAS", true) + " commission de " + esc(fmtMonth(moisCom + "-01")) + "</span><b>" + money0(mAll.y) + "</b></div>" +
       '<div class="info-row"><span>' + logoOp("MOOV", true) + " commission de " + esc(fmtMonth(moisCom + "-01")) + "</span><b>" + money0(mAll.m) + "</b></div>" +
       (() => { // ce qui reste dû des mois AVANT le mois affiché (ex. : novembre, à reverser le 1er ou le 2 décembre)
