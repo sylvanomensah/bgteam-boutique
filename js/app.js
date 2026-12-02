@@ -2075,10 +2075,8 @@
   // Valeur d'achat du stock frigo RÉELLEMENT disponible = Σ (quantité en stock × dernier prix d'achat unitaire).
   // (Le crédit de course restant contient aussi les frais de course — déplacement, sachet — qui ne sont pas de la marchandise.)
   function stockFrigoTxt(bq) {
-    if (isAdmin()) return "stock " + money0(valeurAchatStock(bq));
-    const codes = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))];
-    const n = codes.reduce((a, c) => a + Math.max(0, stockFrigoOf(c, bq)), 0);
-    return n > 0 ? num(n) + " article" + (n > 1 ? "s" : "") + " en stock" : "stock vide";
+    // Valeur d'achat du stock restant, identique pour tout le monde (les prix d'achat des courses sont visibles par tous)
+    return "stock " + money0(valeurAchatStock(bq));
   }
   function valeurAchatStock(bq) {
     const codes = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))];
@@ -3837,12 +3835,12 @@
     // Relance : à partir du 1er du mois (mois passés) ou dès que le gestionnaire demande le versement ; s'arrête quand c'est déclaré
     if (me && !isAdmin() && canCreditSaisie() && myBoutiqueCode()) {
       const du = comARelancer(myBoutiqueCode()), dem = demandeActive();
-      const moiGest = canGererCom(), gest = db.settings.ccList.filter((x) => x.actif && x.gereCom && String(x.code) !== String(me.cc)).map((x) => ccName(x.code)).join(" ou ");
+      const moiGest = canGererCom();
       const moisDu = addDays(premierDuMois(today()), -1).slice(0, 7);
       if (du > 0) h += '<div class="alert-line">📱 <span><b>Versement de la commission ' + (dem ? "" : "de " + esc(fmtMonth(moisDu + "-01")) + " ") + "pas encore fait" + (moiGest ? " pour " + esc(boutiqueName(myBoutiqueCode())) : "") + " : " + money0(du) + "</b>" +
         (dem && !moiGest ? " — demandée par " + esc(dem.demandeur || "le gestionnaire") + " le " + fmtDate(String(dem.createdAt).slice(0, 10)) : dem ? "" : " (mois passés)") +
-        (moiGest ? " — commission de votre propre boutique : déclarez le versement" + (gest ? " (ou transférez-la sur le portable de <b>" + esc(gest) + "</b>)" : "") + " avec la photo du justificatif ; l'administrateur le validera."
-          : gest ? ". Transférez-la sur le portable de <b>" + esc(gest) + "</b>, puis déclarez le versement." : ". Transférez-la à l'administrateur, puis déclarez le versement.") + "</span>" +
+        // Tout le monde (CC et gestionnaire) verse par Paiement Marchand, puis déclare le versement avec la photo du message
+        ". Versez-la par <b>" + esc(paiementMarchand()) + "</b>, puis déclarez le versement avec la photo du message de la transaction." + "</span>" +
         '<button class="btn small" data-alert-go="com-verser|' + esc(myBoutiqueCode()) + "|" + moisDu + '">Faire le versement</button></div>';
     }
     // 📲 Le 15 du mois : la relance WhatsApp de la commission est active (gestionnaire des commissions)
