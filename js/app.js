@@ -1428,6 +1428,18 @@
       crTab = "ops"; show("credit"); choisir("#cr-boutique", bq); renderCredit();
     } else if (vue === "dashcom") {
       dashComPage = true; dashFgPage = false; render("dashboard"); window.scrollTo(0, 0);
+    } else if (vue === "com-confirmer") {
+      // Versement à confirmer : tableau de bord des commissions, filtré sur la boutique, positionné sur le bouton « J'ai reçu »
+      dashComPage = true; dashFgPage = false; render("dashboard");
+      choisir("#dc-boutique", bq); try { renderDashCom(); } catch (er) { console.error(er); }
+      setTimeout(() => {
+        const b = (opt && document.querySelector('[data-dc-recu="' + opt + '"]')) || document.querySelector("#dc-vers [data-dc-recu]") || $("#dc-vers-bloc");
+        if (!b) return;
+        b.scrollIntoView({ behavior: "smooth", block: "center" });
+        const z = b.closest("tr") || b; z.classList.remove("bloc-flash"); void z.offsetWidth; z.classList.add("bloc-flash");
+        toast("Vérifiez la photo (📷 Voir), puis cliquez sur « ✓ J'ai reçu » si l'argent est bien arrivé.");
+      }, 200);
+      return;
     } else if (vue === "com-verser") {
       if (canFonds()) {
         fdActivite = "credit"; try { localStorage.setItem("fd-activite", "credit"); } catch (er) {}
@@ -1602,7 +1614,7 @@
     const fgSeuil = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).seuilAtteint && !dotOuverte(b.code));
     if (fgSeuil.length) add("warning", "🧊", "Frigo à réapprovisionner", fgSeuil.map((b) => esc(b.nom) + " (" + stockFrigoTxt(b.code) + ")").join(", ") + " — crédit restant ≤ " + money0(db.settings.frigoSeuil) + " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter (rubrique Frigo).", "frigo-ops|" + fgSeuil[0].code);
     const crAValider = db.crVers.filter((v) => v.statut !== "Reçue");
-    if (crAValider.length) add("warning", "📱", crAValider.length + " versement(s) de commission à valider", "Total " + money0(crAValider.reduce((a, v) => a + v.montant, 0)) + " (rubrique Crédit télécom).", "dashcom");
+    if (crAValider.length) add("warning", "📱", crAValider.length + " versement(s) de commission à valider", "Total " + money0(crAValider.reduce((a, v) => a + v.montant, 0)) + " (rubrique Crédit télécom).", "com-confirmer|" + (crAValider.length === 1 ? crAValider[0].boutique : "ALL") + "|" + crAValider[0].id);
     // Bobines et remontées de fonds
     const bbRupt = db.boutiques.filter((b) => b.actif && bobinesOf(b.code).reste <= 0 && db.bobines.some((x) => x.boutique === b.code));
     if (bbRupt.length) add("critical", "🧻", "Bobines en rupture", bbRupt.map((b) => esc(b.nom)).join(", ") + " (rubrique Bobines).", "bobines|" + bbRupt[0].code);
@@ -3864,7 +3876,7 @@
     if (me && !isAdmin() && canGererCom()) {
       const att = db.crVers.filter((v) => v.statut !== "Reçue");
       if (att.length) h += '<div class="alert-line">💸 <span><b>' + att.length + " versement" + (att.length > 1 ? "s" : "") + " de commission à confirmer</b> — " + money0(sumBy(att, (v) => v.montant)) +
-        " déclarés. Confirmez dès que l'argent est arrivé sur votre portable.</span>" + '<button class="btn small" data-view-link="dashboard">Confirmer</button></div>';
+        " déclarés. Confirmez dès que l'argent est arrivé sur votre portable.</span>" + '<button class="btn small" data-alert-go="com-confirmer|' + esc(att.length === 1 ? att[0].boutique : "ALL") + "|" + esc(att.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0].id) + '">Confirmer</button></div>';
     }
     // 📝 Produits créés par un CC, en attente de validation : notification à l'admin dès la connexion
     if (me && isAdmin()) {
