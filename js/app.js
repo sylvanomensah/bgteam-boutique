@@ -3924,8 +3924,9 @@
     }
     // 🛒 Proposition d'achat pour l'admin et Edwige (Dashboard) : toutes les boutiques dont le frigo atteint le seuil
     if (me && (isAdmin() || canGererCom())) {
-      const basP = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).restant <= db.settings.frigoSeuil);
-      if (basP.length) h += '<div class="alert-line">🛒 <span><b>Proposition d’achat</b> — frigo au seuil : ' + basP.map((b) => esc(b.nom) + " (" + stockFrigoTxt(b.code) + ")").join(", ") + "</span>" +
+      // la proposition d'achat apparaît quand la boutique a été DOTÉE (course à faire), et disparaît après la course
+      const basP = boutiquesFrigo().filter((b) => dotOuverte(b.code));
+      if (basP.length) h += '<div class="alert-line">🛒 <span><b>Proposition d’achat</b> — boutique dotée, course à faire : ' + basP.map((b) => esc(b.nom) + " (dotation " + money0(dotOuverte(b.code).montant) + " · " + stockFrigoTxt(b.code) + ")").join(", ") + "</span>" +
         basP.map((b) => '<button class="btn small success" data-prop-achat="' + esc(b.code) + '">📄 ' + esc(b.nom) + "</button>").join(" ") + "</div>";
     }
     // 🛒 Proposition d'achat : CC « Courses frigo » de la boutique, quand le stock du frigo atteint le seuil
