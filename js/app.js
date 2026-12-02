@@ -1433,21 +1433,31 @@
     });
     return out.filter((x) => x.at).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   }
-  // « Vu jusqu'à » : ce que l'admin a déjà vu disparaît (bouton OK, ou automatiquement à la connexion suivante)
-  let vuJusquaSession = null;
+  // « Vu jusqu'à » : enregistré dans la BASE (réglages), donc valable sur tous les appareils :
+  // une fois vu sur un appareil, c'est fini partout (bouton OK, ou automatiquement à la connexion suivante)
+  let vuJusquaSession = null, vuEnregistre = false, monVu = "";
+  const vuServeur = () => { const o = (db.settings.ordreBlocs || {})._faitsVu || {}; return (me && o[me.id]) || ""; };
+  async function enregistrerVu(iso) {
+    monVu = iso;
+    const tout = { ...(db.settings.ordreBlocs || {}) }; tout._faitsVu = { ...(tout._faitsVu || {}), [me.id]: iso };
+    db.settings.ordreBlocs = tout;
+    await sb.from("settings").update({ ordre_blocs: tout }).eq("id", 1);
+  }
   function adminVuJusqua() {
+    const srv = vuServeur();
     if (vuJusquaSession === null) {
-      const k = "faits-vu-" + (me && me.id), def = new Date(Date.now() - 2 * 86400000).toISOString();
-      let v = ""; try { v = localStorage.getItem(k) || ""; } catch (e) {}
-      vuJusquaSession = v || def;
-      try { localStorage.setItem(k, new Date().toISOString()); } catch (e) {} // à la prochaine connexion, ce qui est affiché maintenant est considéré comme vu
+      vuJusquaSession = srv || new Date(Date.now() - 2 * 86400000).toISOString();
+      // ce qui est affiché maintenant est considéré comme vu pour les prochaines connexions (tous appareils)
+      if (!vuEnregistre) { vuEnregistre = true; enregistrerVu(new Date().toISOString()).catch(() => {}); }
     }
+    // vu entre-temps sur un autre appareil (OK cliqué ailleurs) : on suit la base
+    if (srv && srv !== monVu && srv > vuJusquaSession) vuJusquaSession = srv;
     return vuJusquaSession;
   }
   document.addEventListener("click", (e) => {
     if (!e.target.closest("[data-faits-vu]")) return;
     vuJusquaSession = new Date().toISOString();
-    try { localStorage.setItem("faits-vu-" + (me && me.id), vuJusquaSession); } catch (er) {}
+    enregistrerVu(vuJusquaSession).catch(() => {});
     e.target.closest(".alert-line").remove();
   });
   // Amène à l'élément de l'action (défilement + mise en évidence + consigne)
