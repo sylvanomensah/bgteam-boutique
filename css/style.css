@@ -1500,3 +1500,7 @@ tr.wk-row td { background: var(--surface-2, #f4f6fb); cursor: pointer; }
 tr.wk-row:hover td { background: #e9edf8; }
 tr.wk-det td:first-child { padding-left: 26px; }
 tr.lim-plus td { text-align: center; }
+
+/* Bouton « Prévenir (WhatsApp) » dans les notifications */
+.alert-line .btn.btn-prevenir { width: auto; height: auto; min-height: 0; border-radius: 8px; padding: 6px 10px; white-space: nowrap; background: #eef2ff; border: 1px solid #6366f1; color: #3730a3; font-weight: 700; box-shadow: none; text-decoration: none; }
+.alert-line .btn.btn-prevenir:hover { background: #e0e7ff; }

@@ -4015,7 +4015,7 @@
         const telDe = (cc) => { const f = (db.fiches || []).find((x) => String(x.cc) === String(cc)); return f ? f.telephone || "" : ""; };
         const wa = gestBb.map((c) => { const tel = telDe(c.code), nom = ccName(c.code);
           const msg = "Bonjour " + civiliteNom(c.code) + ", merci d'approvisionner en bobines : " + liste.join(", ") + ". Enregistrez ensuite l'approvisionnement dans l'application BGTEAM. Merci.";
-          return tel ? '<a class="btn small btn-wa" target="_blank" rel="noopener" href="' + esc(lienWhatsApp(tel, msg)) + '">📲 Prévenir ' + esc(nom) + "</a>"
+          return tel ? '<a class="btn small btn-prevenir" target="_blank" rel="noopener" href="' + esc(lienWhatsApp(tel, msg)) + '">📲 Prévenir ' + esc(nom) + "</a>"
             : '<span class="badge warn" title="Ajoutez son numéro dans RH">' + esc(nom) + " : pas de téléphone</span>"; }).join(" ");
         h += '<div class="alert-line">🧻 <span><b>Bobines ' + (bbR.length ? "en rupture" : "bientôt épuisées") + "</b> — " + esc(liste.join(", ")) + "." +
           (!isAdmin() ? " Approvisionnez la boutique, puis enregistrez-le." : "") + "</span>" + wa +
