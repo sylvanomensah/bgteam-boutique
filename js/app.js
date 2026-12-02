@@ -3932,7 +3932,7 @@
     // 🛒 Proposition d'achat : CC « Courses frigo » de la boutique, quand le stock du frigo atteint le seuil
     if (me && !isAdmin() && !canGererCom() && canFrigoCourse() && enServiceMaintenant(me.cc) && myBoutiqueCode() && db.fgCourses.some((c) => c.boutique === myBoutiqueCode())) {
       const bqp = myBoutiqueCode(), fi = frigoInfo(bqp, today().slice(0, 7));
-      if (fi.restant <= db.settings.frigoSeuil) h += '<div class="alert-line">🛒 <span><b>Proposition d\u2019achat</b> — le frigo arrive à ' + money0(Math.max(0, fi.restant)) + " : voici la liste des produits à payer pour la prochaine course.</span>" +
+      void fi; if (dotOuverte(bqp)) h += '<div class="alert-line">🛒 <span><b>Proposition d\u2019achat</b> — la boutique est dotée de ' + money0(dotOuverte(bqp).montant) + " : voici la liste des produits à payer pour la course.</span>" +
         '<button class="btn small success" data-prop-achat="' + esc(bqp) + '">📄 Télécharger la liste (PDF)</button></div>';
     }
     // 🧊 Seuil de réapprovisionnement atteint : alerte au gestionnaire du frigo (l'admin l'a dans le tableau de bord)
