@@ -1410,6 +1410,15 @@
     }
   });
 
+  // Amène à l'élément de l'action (défilement + mise en évidence + consigne)
+  function cibler(el, msg) {
+    setTimeout(() => {
+      if (!el) return window.scrollTo({ top: 0 });
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.remove("bloc-flash"); void el.offsetWidth; el.classList.add("bloc-flash");
+      if (msg) toast(msg);
+    }, 200);
+  }
   // Alertes « À surveiller » : clic = aller directement à l'action à faire
   document.addEventListener("click", (e) => {
     const a = e.target.closest("[data-alert-go]"); if (!a) return;
@@ -1428,6 +1437,38 @@
       crTab = "ops"; show("credit"); choisir("#cr-boutique", bq); renderCredit();
     } else if (vue === "dashcom") {
       dashComPage = true; dashFgPage = false; render("dashboard"); window.scrollTo(0, 0);
+    } else if (vue === "credit-controle" || vue === "credit-ecart") {
+      // Contrôle du crédit à faire (formulaire) / écart à corriger (historique des contrôles de la boutique)
+      crTab = "ops"; show("credit"); choisir("#cr-boutique", bq); renderCredit();
+      if (vue === "credit-ecart") {
+        const det = $("#hist-filtre") && $("#hist-filtre").closest("details"); if (det) det.open = true;
+        $("#hist-filtre").value = "controles"; $("#hist-filtre").dispatchEvent(new Event("change"));
+        const m = opt ? opt.slice(0, 7) : ""; if (m && [...$("#hist-mois").options].some((o) => o.value === m)) { $("#hist-mois").value = m; renderCredit(); }
+        return cibler($("#cvt-rows"), "Corrigez le contrôle concerné avec ✏, ou ajoutez la recharge manquante.");
+      }
+      return cibler($("#cs-card"), "Notez le crédit restant lu sur chaque puce, puis enregistrez le contrôle.");
+    } else if (vue === "fonds-remonter") {
+      fdActivite = "frigo"; try { localStorage.setItem("fd-activite", "frigo"); } catch (er) {}
+      show("fonds"); renderFonds(); choisir("#fd-boutique", bq); renderFonds();
+      if (opt && [...$("#rm-semaine").options].some((o) => o.value === opt)) { $("#rm-semaine").value = opt; $("#rm-semaine").dispatchEvent(new Event("change")); }
+      return cibler($("#rm-montant").closest(".card"), "Vérifiez le montant, choisissez le mode, puis « Déclarer la remontée ».");
+    } else if (vue === "fonds-valider") {
+      fdActivite = "frigo"; try { localStorage.setItem("fd-activite", "frigo"); } catch (er) {}
+      show("fonds"); renderFonds(); choisir("#fd-boutique", bq || "ALL"); renderFonds();
+      return cibler($("#fd-rem-card"), "Vérifiez le reçu, puis validez la remontée.");
+    } else if (vue === "frigo-doter" || vue === "frigo-course") {
+      fgTab = "ops"; try { localStorage.setItem("onglet-frigo", fgTab); } catch (er) {}
+      show("frigo"); choisir("#fg-boutique", bq); renderFrigo();
+      return vue === "frigo-doter" ? cibler($("#fd-form"), "Fixez la dotation de crédit du frigo de " + boutiqueName(bq) + ".")
+        : cibler($("#fc-zone"), "Saisissez la course : son total doit être exactement égal à la dotation.");
+    } else if (vue === "bet-declarer") {
+      show("bet");
+      return cibler($("#bet-rem-date") && $("#bet-rem-date").closest(".card"), "Choisissez le jour et indiquez le surplus du 1er Bet.");
+    } else if (vue === "com-boutique") {
+      // Commission non reversée d'une boutique : page des commissions filtrée sur la boutique
+      dashComPage = true; dashFgPage = false; render("dashboard");
+      choisir("#dc-boutique", bq); try { renderDashCom(); } catch (er) { console.error(er); }
+      return cibler($("#dc-rows"), "Commission de " + boutiqueName(bq) + " : relancez le CC ou confirmez le versement reçu.");
     } else if (vue === "com-confirmer") {
       // Versement à confirmer : tableau de bord des commissions, filtré sur la boutique, positionné sur le bouton « J'ai reçu »
       dashComPage = true; dashFgPage = false; render("dashboard");
@@ -1455,7 +1496,8 @@
     } else if (vue === "fonds") {
       show("fonds"); choisir("#fd-boutique", bq); renderFonds();
     } else if (vue === "bobines") {
-      show("bobines"); choisir("#bb-boutique", bq); renderBobines();
+      show("bobines"); choisir("#bb-filtre", bq); choisir("#bb-boutique", bq); renderBobines();
+      return cibler($("#bb-save") && $("#bb-save").closest(".card"), "Enregistrez l'approvisionnement en bobines de " + boutiqueName(bq) + ".");
     } else show(vue);
     window.scrollTo({ top: 0 });
   });
@@ -1487,26 +1529,26 @@
       const add = (liste, niv, txt, qui, go) => liste.push({ niv, txt, qui, go });
       const credit = boutiquesCredit().some((x) => x.code === b.code), frigo = db.fgCourses.some((c) => c.boutique === b.code);
       // --- Actions non faites par les CC ---
-      if (credit && hierManquant(b.code)) add(faire, "crit", "Contrôle du crédit d’hier non fait (recharges bloquées)", noms(ccs.filter((c) => c.credit && (shiftDe(c.code, hier) !== "matin" || shiftDe(c.code, t) === "matin"))), "credit|" + b.code);
-      if (credit && !venteFaite(b.code, t) && mn >= debutControle(b.code, t) + 30) add(faire, "warn", "Contrôle du crédit de ce soir pas encore fait", noms(ccs.filter((c) => c.credit && shiftDe(c.code, t) !== "matin")), "credit|" + b.code);
+      if (credit && hierManquant(b.code)) add(faire, "crit", "Contrôle du crédit d’hier non fait (recharges bloquées)", noms(ccs.filter((c) => c.credit && (shiftDe(c.code, hier) !== "matin" || shiftDe(c.code, t) === "matin"))), "credit-controle|" + b.code);
+      if (credit && !venteFaite(b.code, t) && mn >= debutControle(b.code, t) + 30) add(faire, "warn", "Contrôle du crédit de ce soir pas encore fait", noms(ccs.filter((c) => c.credit && shiftDe(c.code, t) !== "matin")), "credit-controle|" + b.code);
       const resteSem = ventesDeclarees(b.code, semPrec, weekEnd(semPrec)) - sumMontant(remonteesOf(b.code, semPrec));
-      if (new Date().getDay() !== 1 && resteSem > 0.5) add(faire, "crit", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés : " + money0(resteSem), noms(ccs.filter((c) => c.entrees)), "fonds|" + b.code);
-      if (credit && jourMois > 2 && commissionInfo(b.code).duAncien > 0) add(faire, "crit", "Commission des mois passés non reversée : " + money0(commissionInfo(b.code).duAncien), noms(ccs.filter((c) => c.credit)), "dashcom");
+      if (new Date().getDay() !== 1 && resteSem > 0.5) add(faire, "crit", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés : " + money0(resteSem), noms(ccs.filter((c) => c.entrees)), "fonds-remonter|" + b.code + "|" + semPrec);
+      if (credit && jourMois > 2 && commissionInfo(b.code).duAncien > 0) add(faire, "crit", "Commission des mois passés non reversée : " + money0(commissionInfo(b.code).duAncien), noms(ccs.filter((c) => c.credit)), "com-boutique|" + b.code);
       const betCcs = ccs.filter((c) => c.bet);
-      if (betCcs.length && hh >= 12 && !(db.betRem || []).some((r) => r.boutique === b.code && r.date === hier)) add(faire, "warn", "Surplus 1er Bet d’hier non déclaré", noms(betCcs), "bet");
+      if (betCcs.length && hh >= 12 && !(db.betRem || []).some((r) => r.boutique === b.code && r.date === hier)) add(faire, "warn", "Surplus 1er Bet d’hier non déclaré", noms(betCcs), "bet-declarer|" + b.code);
       const dot = frigo && dotOuverte(b.code);
-      if (dot && Date.now() - new Date(dot.createdAt).getTime() > 24 * 3600 * 1000) add(faire, "warn", "Dotation du frigo (" + money0(dot.montant) + ") sans course depuis plus de 24 h", noms(ccs.filter((c) => c.entrees)), "frigo-ops|" + b.code);
+      if (dot && Date.now() - new Date(dot.createdAt).getTime() > 24 * 3600 * 1000) add(faire, "warn", "Dotation du frigo (" + money0(dot.montant) + ") sans course depuis plus de 24 h", noms(ccs.filter((c) => c.entrees)), "frigo-course|" + b.code);
       if (frigo && hh >= 11 && !db.sales.some((x) => isCountedSale(x) && x.date === t && saleBoutique(x) === b.code)) add(faire, "warn", "Aucune vente en caisse aujourd’hui", "", "ventes|" + b.code);
       // --- Irrégularités ---
       const anom = credit ? anomaliesCredit([b.code], addDays(t, -30)) : [];
-      if (anom.length) add(irr, "crit", "Écart au contrôle du crédit : " + anom.slice(0, 3).map((a) => a.op + " le " + fmtDate(a.date) + " " + ecartTxt(a)).join(", "), "", "credit|" + b.code);
+      if (anom.length) add(irr, "crit", "Écart au contrôle du crédit : " + anom.slice(0, 3).map((a) => a.op + " le " + fmtDate(a.date) + " " + ecartTxt(a)).join(", "), "", "credit-ecart|" + b.code + "|" + anom[0].date);
       const ventesSem = db.sales.filter((x) => saleBoutique(x) === b.code && x.date >= lundi);
       const annulees = ventesSem.filter((x) => x.valide === "NON");
       if (annulees.length) add(irr, "warn", annulees.length + " vente(s) annulée(s) cette semaine (" + money0(sumBy(annulees, lineTotal)) + ")", noms([...new Set(annulees.map((x) => x.cc))].map((c) => ({ code: c }))), "ventes|" + b.code);
       const antidatees = db.sales.filter((x) => saleBoutique(x) === b.code && x.createdAt && String(x.createdAt).slice(0, 10) >= lundi && addDays(x.date, 1) < String(x.createdAt).slice(0, 10));
       if (antidatees.length) add(irr, "warn", antidatees.length + " vente(s) saisie(s) avec une date passée cette semaine", noms([...new Set(antidatees.map((x) => x.cc))].map((c) => ({ code: c }))), "ventes|" + b.code);
       const remAlerte = db.remontees.filter((r) => r.boutique === b.code && r.alerte && r.statut !== "Reçue");
-      if (remAlerte.length) add(irr, "warn", remAlerte.length + " remontée(s) avec un reçu douteux : " + esc(remAlerte[0].alerte), "", "fonds|" + b.code);
+      if (remAlerte.length) add(irr, "warn", remAlerte.length + " remontée(s) avec un reçu douteux : " + esc(remAlerte[0].alerte), "", "fonds-valider|" + b.code);
       const pertes = (db.fgAjust || []).filter((a) => a.boutique === b.code && a.qte < 0 && a.date >= lundi && !/^RAZ/.test(a.note || "") && a.code !== "_RAZ");
       if (pertes.length) add(irr, "warn", "Pertes de stock frigo cette semaine : " + money0(Math.abs(sumBy(pertes, (a) => a.qte * (a.coutUnit || 0)))), "", "frigo-stock|" + b.code + "|tous");
       const aPerte = ventesSem.filter((x) => isCountedSale(x) && Number(x.pu) < costOf(x));
@@ -1527,9 +1569,9 @@
     const aValider = gestion ? [] : db.products.filter((p) => !p.valide);
     if (aValider.length) moi.push({ niv: "warn", txt: aValider.length + " produit(s) créé(s) par un CC à valider", go: "frigo-valider|" + aValider[0].code });
     const remAV = gestion ? [] : db.remontees.filter((r) => r.statut !== "Reçue");
-    if (remAV.length) moi.push({ niv: "warn", txt: remAV.length + " remontée(s) de fonds à vérifier et valider (" + money0(sumMontant(remAV)) + ")", go: "fonds|ALL" });
+    if (remAV.length) moi.push({ niv: "warn", txt: remAV.length + " remontée(s) de fonds à vérifier et valider (" + money0(sumMontant(remAV)) + ")", go: "fonds-valider|" + (new Set(remAV.map((r) => r.boutique)).size === 1 ? remAV[0].boutique : "ALL") });
     const verAV = db.crVers.filter((v) => v.statut !== "Reçue");
-    if (verAV.length) moi.push({ niv: "warn", txt: verAV.length + " versement(s) de commission à confirmer (" + money0(sumBy(verAV, (v) => v.montant)) + ")", go: "dashcom" });
+    if (verAV.length) moi.push({ niv: "warn", txt: verAV.length + " versement(s) de commission à confirmer (" + money0(sumBy(verAV, (v) => v.montant)) + ")", go: "com-confirmer|" + (new Set(verAV.map((v) => v.boutique)).size === 1 ? verAV[0].boutique : "ALL") + "|" + verAV[0].id });
     let lastBk = ""; try { lastBk = localStorage.getItem("lastBackup") || ""; } catch (e) {}
     const jBk = lastBk ? Math.round((parse(t) - parse(lastBk)) / 86400000) : null;
     if (!gestion && (jBk === null || jBk >= 7)) moi.push({ niv: "info", txt: "Sauvegarde des données à faire" + (jBk ? " (dernière il y a " + jBk + " jours)" : ""), go: "parametres" });
@@ -1606,13 +1648,13 @@
     if (joursBk === null || joursBk >= 7) add("warning", "💾", "Pensez à sauvegarder vos données", (joursBk === null ? "Aucune sauvegarde téléchargée depuis cet appareil." : "Dernière sauvegarde il y a " + joursBk + " jours.") + " Paramètres → Télécharger une sauvegarde.", "parametres");
     // Crédit télécom : commissions des mois passés non reversées + recharges non déclarées (anti-fraude)
     const crNonVerse = db.boutiques.map((b) => ({ b, c: commissionInfo(b.code) })).filter((x) => x.c.duAncien > 0);
-    if (crNonVerse.length) add("warning", "📱", "Commissions de crédit des mois passés non reversées", crNonVerse.map((x) => esc(x.b.nom) + " (" + money0(x.c.duAncien) + ")").join(", ") + " (rubrique Crédit télécom).", "dashcom");
+    if (crNonVerse.length) add("warning", "📱", "Commissions de crédit des mois passés non reversées", crNonVerse.map((x) => esc(x.b.nom) + " (" + money0(x.c.duAncien) + ")").join(", ") + " (rubrique Crédit télécom).", crNonVerse.length === 1 ? "com-boutique|" + crNonVerse[0].b.code : "dashcom");
     const crAnom = anomaliesCredit(db.boutiques.map((b) => b.code), addDays(today(), -30));
-    if (crAnom.length) add("critical", "📱", "Écart au contrôle du crédit", crAnom.slice(0, 5).map((a) => esc(boutiqueName(a.bq)) + " " + a.op + " le " + fmtDate(a.date) + " (" + ecartTxt(a) + ")").join(", ") + " (rubrique Crédit télécom).", "credit|" + crAnom[0].bq);
+    if (crAnom.length) add("critical", "📱", "Écart au contrôle du crédit", crAnom.slice(0, 5).map((a) => esc(boutiqueName(a.bq)) + " " + a.op + " le " + fmtDate(a.date) + " (" + ecartTxt(a) + ")").join(", ") + " (rubrique Crédit télécom).", "credit-ecart|" + crAnom[0].bq + "|" + crAnom[0].date);
     const crSansClot = boutiquesCredit().filter((b) => hierManquant(b.code));
-    if (crSansClot.length) add("warning", "🌙", "Contrôle du crédit restant d'hier non fait", crSansClot.map((b) => esc(b.nom)).join(", ") + " — recharges bloquées pour ces boutiques (rubrique Crédit télécom).", "credit|" + crSansClot[0].code);
+    if (crSansClot.length) add("warning", "🌙", "Contrôle du crédit restant d'hier non fait", crSansClot.map((b) => esc(b.nom)).join(", ") + " — recharges bloquées pour ces boutiques (rubrique Crédit télécom).", "credit-controle|" + crSansClot[0].code);
     const fgSeuil = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).seuilAtteint && !dotOuverte(b.code));
-    if (fgSeuil.length) add("warning", "🧊", "Frigo à réapprovisionner", fgSeuil.map((b) => esc(b.nom) + " (" + stockFrigoTxt(b.code) + ")").join(", ") + " — crédit restant ≤ " + money0(db.settings.frigoSeuil) + " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter (rubrique Frigo).", "frigo-ops|" + fgSeuil[0].code);
+    if (fgSeuil.length) add("warning", "🧊", "Frigo à réapprovisionner", fgSeuil.map((b) => esc(b.nom) + " (" + stockFrigoTxt(b.code) + ")").join(", ") + " — crédit restant ≤ " + money0(db.settings.frigoSeuil) + " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter (rubrique Frigo).", "frigo-doter|" + fgSeuil[0].code);
     const crAValider = db.crVers.filter((v) => v.statut !== "Reçue");
     if (crAValider.length) add("warning", "📱", crAValider.length + " versement(s) de commission à valider", "Total " + money0(crAValider.reduce((a, v) => a + v.montant, 0)) + " (rubrique Crédit télécom).", "com-confirmer|" + (crAValider.length === 1 ? crAValider[0].boutique : "ALL") + "|" + crAValider[0].id);
     // Bobines et remontées de fonds
@@ -1622,9 +1664,9 @@
     if (bbFaible.length) add("warning", "🧻", "Bobines bientôt épuisées", bbFaible.map((b) => esc(b.nom) + " (" + bobinesOf(b.code).reste + ")").join(", ") + ".", "bobines|" + bbFaible[0].code);
     const semPrec = addDays(mondayOf(today()), -7);
     const nonRem = db.boutiques.filter((b) => b.actif && ventesDeclarees(b.code, semPrec, weekEnd(semPrec)) > 0 && !remonteesOf(b.code, semPrec).length);
-    if (nonRem.length) add("warning", "💰", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés", nonRem.map((b) => esc(b.nom) + " (" + money0(ventesDeclarees(b.code, semPrec, weekEnd(semPrec))) + ")").join(", ") + ".", "fonds|" + nonRem[0].code);
+    if (nonRem.length) add("warning", "💰", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés", nonRem.map((b) => esc(b.nom) + " (" + money0(ventesDeclarees(b.code, semPrec, weekEnd(semPrec))) + ")").join(", ") + ".", "fonds-remonter|" + nonRem[0].code + "|" + semPrec);
     const aConf = db.remontees.filter((r) => r.statut !== "Reçue");
-    if (aConf.length) add("warning", "💰", aConf.length + " remontée(s) de fonds à valider", "Total " + money0(sumMontant(aConf)) + " (rubrique Fonds & dépenses).", "fonds|ALL");
+    if (aConf.length) add("warning", "💰", aConf.length + " remontée(s) de fonds à valider", "Total " + money0(sumMontant(aConf)) + " (rubrique Fonds & dépenses).", "fonds-valider|" + (new Set(aConf.map((r) => r.boutique)).size === 1 ? aConf[0].boutique : "ALL"));
     if (aValider.length) add("warning", "📝", aValider.length + " produit(s) à valider", aValider.map((p) => esc(p.nom)).join(", ") + " (Frigo → Stock frigo, bouton ✓ Valider).", "frigo-valider|" + aValider[0].code);
     alerts.sort((a, b) => (a.lvl === b.lvl ? 0 : a.lvl === "critical" ? -1 : 1));
     // Suivi par boutique : actions que les CC devaient faire et n'ont pas faites, irrégularités, puis ce que VOUS devez valider
@@ -3839,13 +3881,13 @@
     if (me && !isAdmin() && canFrigoDotation()) {
       const bas = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).seuilAtteint && !dotOuverte(b.code));
       if (bas.length) h += '<div class="alert-line">🧊 <span><b>Frigo à réapprovisionner</b> — ' + bas.map((b) => esc(b.nom) + " (" + stockFrigoTxt(b.code) + ")").join(", ") +
-        " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter.</span>" + '<button class="btn small" data-view-link="frigo">Doter</button></div>';
+        " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter.</span>" + bas.map((b) => '<button class="btn small" data-alert-go="frigo-doter|' + esc(b.code) + '">Doter ' + (bas.length > 1 ? esc(b.nom) : "") + "</button>").join(" ") + "</div>";
     }
     // 💰 Dotation du frigo en attente de course (CC de la boutique)
     if (me && !isAdmin() && myBoutiqueCode() && canFrigoCourse() && enServiceMaintenant(me.cc)) {
       const dfr = dotOuverte(myBoutiqueCode());
       if (dfr) h += '<div class="alert-line">💰 <span><b>Dotation du frigo : ' + money2(dfr.montant) + "</b> — faites la course du frigo pour exactement ce montant.</span>" +
-        '<button class="btn small" data-view-link="frigo">Faire la course</button></div>';
+        '<button class="btn small" data-alert-go="frigo-course|' + esc(myBoutiqueCode()) + '">Faire la course</button></div>';
     }
     // Commission de crédit des mois passés pas encore reversée (CC autorisé aux achats de crédit)
     // Relance : à partir du 1er du mois (mois passés) ou dès que le gestionnaire demande le versement ; s'arrête quand c'est déclaré
@@ -3869,7 +3911,7 @@
     if (me && !isAdmin() && canBet()) {
       const bqb = myBoutiqueCode(), hier = addDays(today(), -1), hh = new Date().getHours();
       const fait = (d) => (db.betRem || []).some((r) => r.boutique === bqb && r.date === d);
-      if (hh < 12 && !fait(hier)) h += '<div class="alert-line">🎲 <span><b>Surplus 1er Bet d’hier non déclaré</b> — rattrapez-la ce matin, <b>avant midi</b>.</span><button class="btn small" data-view-link="bet">Déclarer</button></div>';
+      if (hh < 12 && !fait(hier)) h += '<div class="alert-line">🎲 <span><b>Surplus 1er Bet d’hier non déclaré</b> — rattrapez-la ce matin, <b>avant midi</b>.</span><button class="btn small" data-alert-go="bet-declarer|' + esc(bqb) + '">Déclarer</button></div>';
       else if (false) h += '<div class="alert-line">🎲 <span><b>Surplus 1er Bet du jour à déclarer</b> — indiquez le surplus d’aujourd’hui.</span><button class="btn small" data-view-link="bet">Déclarer</button></div>';
     }
     // Gestionnaire des commissions : versements déclarés à confirmer
@@ -3888,7 +3930,7 @@
     if (r.total) {
       h += '<div class="alert-line">⚠ <span><b>Fonds à remonter : ' + money0(r.total) + "</b> — " +
         r.semaines.map((x) => "semaine du " + fmtDate(x.w) + " : " + money0(x.manque)).join(" · ") +
-        '</span> <button class="btn small" data-view-link="fonds">Remonter les fonds</button></div>';
+        '</span> <button class="btn small" data-alert-go="fonds-remonter|' + esc(myBoutiqueCode() || "") + "|" + esc((r.semaines[0] || {}).w || "") + '">Remonter les fonds</button></div>';
     }
     // 👆 Proposition d'activer l'empreinte (appareil compatible, pas encore activée, pas refusée)
     let propose = ""; try { propose = sessionStorage.getItem("bio-proposee") || ""; } catch (e) {}
