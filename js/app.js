@@ -4003,12 +4003,24 @@
       const dotLong = boutiquesFrigo().filter((b) => { const d = dotOuverte(b.code); return d && Date.now() - new Date(d.createdAt).getTime() > 24 * 3600 * 1000; });
       if (dotLong.length) h += '<div class="alert-line">🧊 <span><b>Dotation du frigo sans course depuis plus de 24 h</b> — ' + dotLong.map((b) => esc(b.nom)).join(", ") + ".</span>" +
         '<button class="btn small" data-alert-go="frigo-course|' + esc(dotLong[0].code) + '">Voir</button></div>';
-      // Bobines en rupture / bientôt épuisées
+    }
+    // 🧻 Bobines en rupture / bientôt épuisées : admin (+ bouton WhatsApp vers le CC chargé des bobines) et CC « Bobines : gestion »
+    if (me && bobinesDroit() === "gestion") {
       const bbR = db.boutiques.filter((b) => b.actif && bobinesOf(b.code).reste <= 0 && db.bobines.some((x) => x.boutique === b.code));
       const bbF = db.boutiques.filter((b) => { const r = bobinesOf(b.code).reste; return b.actif && r > 0 && r <= BOBINE_SEUIL; });
-      if (bbR.length || bbF.length) h += '<div class="alert-line">🧻 <span><b>Bobines ' + (bbR.length ? "en rupture" : "bientôt épuisées") + "</b> — " +
-        bbR.map((b) => esc(b.nom) + " (0)").concat(bbF.map((b) => esc(b.nom) + " (" + bobinesOf(b.code).reste + ")")).join(", ") + ".</span>" +
-        '<button class="btn small" data-alert-go="bobines|' + esc((bbR[0] || bbF[0]).code) + '">Approvisionner</button></div>';
+      if (bbR.length || bbF.length) {
+        const liste = bbR.map((b) => b.nom + " (plus de bobine)").concat(bbF.map((b) => b.nom + " (" + bobinesOf(b.code).reste + " restante" + (bobinesOf(b.code).reste > 1 ? "s" : "") + ")"));
+        // CC chargés de l'approvisionnement (Bobines : gestion) avec leur téléphone (fiche RH)
+        const gestBb = isAdmin() ? db.settings.ccList.filter((c) => c.actif && c.bobines === "gestion") : [];
+        const telDe = (cc) => { const f = (db.fiches || []).find((x) => String(x.cc) === String(cc)); return f ? f.telephone || "" : ""; };
+        const wa = gestBb.map((c) => { const tel = telDe(c.code), nom = ccName(c.code);
+          const msg = "Bonjour " + civiliteNom(c.code) + ", merci d'approvisionner en bobines : " + liste.join(", ") + ". Enregistrez ensuite l'approvisionnement dans l'application BGTEAM. Merci.";
+          return tel ? '<a class="btn small btn-wa" target="_blank" rel="noopener" href="' + esc(lienWhatsApp(tel, msg)) + '">📲 Prévenir ' + esc(nom) + "</a>"
+            : '<span class="badge warn" title="Ajoutez son numéro dans RH">' + esc(nom) + " : pas de téléphone</span>"; }).join(" ");
+        h += '<div class="alert-line">🧻 <span><b>Bobines ' + (bbR.length ? "en rupture" : "bientôt épuisées") + "</b> — " + esc(liste.join(", ")) + "." +
+          (!isAdmin() ? " Approvisionnez la boutique, puis enregistrez-le." : "") + "</span>" + wa +
+          ' <button class="btn small" data-alert-go="bobines|' + esc((bbR[0] || bbF[0]).code) + '">Approvisionner</button></div>';
+      }
     }
     // 📝 Produits créés par un CC, en attente de validation : notification à l'admin dès la connexion
     if (me && isAdmin()) {
