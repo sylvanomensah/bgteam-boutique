@@ -1415,6 +1415,41 @@
     }
   });
 
+  // Tâches faites par les CC (pas par l'admin) : bobines, frigo, fonds, commission, contrôles rattrapés
+  function tachesFaitesCc() {
+    const parCc = (x) => x.createdBy ? x.createdBy !== me.id : String(x.saisiPar || "").trim().toLowerCase() !== String(me.nom || me.email || "").trim().toLowerCase();
+    const qui = (x) => "<b>" + esc(x.saisiPar || (x.cc ? ccName(x.cc) : "Un CC")) + "</b>", bq = (c) => "<b>" + esc(boutiqueName(c)) + "</b>";
+    const out = [];
+    (db.bobines || []).filter((x) => x.type !== "Utilisation" && parCc(x)).forEach((x) => out.push({ at: x.createdAt, txt: "🧻 " + qui(x) + " a approvisionné " + num(x.qte) + " bobine" + (x.qte > 1 ? "s" : "") + " à " + bq(x.boutique) }));
+    (db.fgDotations || []).filter((x) => parCc(x)).forEach((x) => out.push({ at: x.createdAt, txt: "🧊 " + qui(x) + " a doté le frigo de " + bq(x.boutique) + " : " + money0(x.montant) }));
+    (db.fgCourses || []).filter((x) => parCc(x)).forEach((x) => out.push({ at: x.createdAt, txt: "🛒 " + qui(x) + " a fait la course du frigo de " + bq(x.boutique) + " : " + money0(x.cout) }));
+    (db.remontees || []).filter((x) => parCc(x)).forEach((x) => out.push({ at: x.createdAt, txt: "💰 " + qui(x) + " a remonté " + money0(x.montant) + " pour " + bq(x.boutique) + " (semaine du " + fmtDate(x.semaine) + ")" }));
+    (db.crVers || []).filter((x) => parCc(x)).forEach((x) => out.push({ at: x.createdAt, txt: "📱 " + qui(x) + " a déclaré le versement de la commission de " + bq(x.boutique) + " : " + money0(x.montant) }));
+    // contrôle du crédit fait en retard (rattrapage d'un jour passé)
+    const vus = new Set();
+    (db.crSoldes || []).filter((x) => x.at && String(x.at).slice(0, 10) > x.date && parCc(x)).forEach((x) => {
+      const k = x.boutique + "|" + x.date; if (vus.has(k)) return; vus.add(k);
+      out.push({ at: x.at, txt: "🌙 " + qui(x) + " a fait le contrôle du crédit du " + fmtDate(x.date) + " pour " + bq(x.boutique) });
+    });
+    return out.filter((x) => x.at).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  }
+  // « Vu jusqu'à » : ce que l'admin a déjà vu disparaît (bouton OK, ou automatiquement à la connexion suivante)
+  let vuJusquaSession = null;
+  function adminVuJusqua() {
+    if (vuJusquaSession === null) {
+      const k = "faits-vu-" + (me && me.id), def = new Date(Date.now() - 2 * 86400000).toISOString();
+      let v = ""; try { v = localStorage.getItem(k) || ""; } catch (e) {}
+      vuJusquaSession = v || def;
+      try { localStorage.setItem(k, new Date().toISOString()); } catch (e) {} // à la prochaine connexion, ce qui est affiché maintenant est considéré comme vu
+    }
+    return vuJusquaSession;
+  }
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-faits-vu]")) return;
+    vuJusquaSession = new Date().toISOString();
+    try { localStorage.setItem("faits-vu-" + (me && me.id), vuJusquaSession); } catch (er) {}
+    e.target.closest(".alert-line").remove();
+  });
   // Amène à l'élément de l'action (défilement + mise en évidence + consigne)
   function cibler(el, msg) {
     setTimeout(() => {
@@ -3924,6 +3959,13 @@
       const att = db.crVers.filter((v) => v.statut !== "Reçue");
       if (att.length) h += '<div class="alert-line">💸 <span><b>' + att.length + " versement" + (att.length > 1 ? "s" : "") + " de commission à confirmer</b> — " + money0(sumBy(att, (v) => v.montant)) +
         " déclarés. Confirmez dès que l'argent est arrivé sur votre portable.</span>" + '<button class="btn small" data-alert-go="com-confirmer|' + esc(att.length === 1 ? att[0].boutique : "ALL") + "|" + esc(att.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0].id) + '">Confirmer</button></div>';
+    }
+    // ✅ Administrateur : tâches faites par les CC depuis sa dernière visite (en vert ; disparaît une fois vue)
+    if (me && isAdmin()) {
+      const faits = tachesFaitesCc().filter((x) => x.at > adminVuJusqua());
+      if (faits.length) h += '<div class="alert-line ok">✅ <span><b>' + faits.length + " tâche" + (faits.length > 1 ? "s faites" : " faite") + " par les CC</b><br>" +
+        faits.slice(0, 8).map((x) => x.txt + ' <small class="muted">· ' + new Date(x.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + "</small>").join("<br>") +
+        (faits.length > 8 ? "<br>… et " + (faits.length - 8) + " autre(s)" : "") + "</span>" + '<button class="btn small success" data-faits-vu>OK, vu</button></div>';
     }
     // 👑 Administrateur : remontées de fonds à valider + écarts au contrôle du crédit (actions qui lui reviennent)
     if (me && isAdmin()) {
