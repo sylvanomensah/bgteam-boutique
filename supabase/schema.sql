@@ -2013,3 +2013,17 @@ language sql stable security definer set search_path = public as $$
   cross join lateral jsonb_array_elements(d.lignes) l
   where public.is_member() and (public.is_global() or public.can_frigo_dotation() or public.can_gerer_commissions() or c.boutique = public.my_boutique());
 $$;
+
+-- ==== Mêmes informations pour tous : seules les ACTIONS dépendent des autorisations ====
+-- Lecture (select) ouverte à ceux qui voient la boutique ; écriture toujours réservée (politiques *_admin existantes).
+drop policy if exists frigo_details_select on public.frigo_courses_details;
+create policy frigo_details_select on public.frigo_courses_details for select to authenticated
+  using (exists (select 1 from public.frigo_courses c where c.id = course_id and (public.is_global() or public.can_frigo_dotation() or public.can_gerer_commissions() or (public.is_member() and c.boutique = public.my_boutique()))));
+drop policy if exists frigo_retraits_select on public.frigo_retraits;
+create policy frigo_retraits_select on public.frigo_retraits for select to authenticated
+  using (public.is_global() or public.can_frigo_dotation() or public.can_gerer_commissions() or (public.is_member() and boutique = public.my_boutique()));
+drop policy if exists retraits_select on public.retraits;
+create policy retraits_select on public.retraits for select to authenticated
+  using (public.is_global() or public.can_gerer_commissions() or (public.is_member() and boutique = public.my_boutique()));
+drop policy if exists product_costs_select on public.product_costs;
+create policy product_costs_select on public.product_costs for select to authenticated using (public.is_member());

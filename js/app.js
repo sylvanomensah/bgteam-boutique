@@ -111,7 +111,7 @@
     const [settingsRes, products, costs, ccs, entries, sales, users, courses, boutiques, conges, fiches, charges, remontees, bobines, stocksInit, retraits, crAchats, crVers, crSoldes, crVentes] = await Promise.all([
       sb.from("settings").select("*").eq("id", 1).maybeSingle(),
       fetchAll("products", "code"),
-      isAdmin() ? fetchAll("product_costs", "code") : Promise.resolve([]),
+      fetchAll("product_costs", "code").catch(() => []),
       fetchAll("ccs", "code"),
       fetchAll("entries", "created_at"),
       fetchAll("sales", "created_at"),
@@ -125,7 +125,7 @@
       fetchAll("remontees", "created_at"),
       fetchAll("bobines_mvts", "created_at"),
       fetchAll("stocks_initiaux", "code"),
-      isAdmin() ? fetchAll("retraits", "date") : Promise.resolve([]),
+      fetchAll("retraits", "date").catch(() => []),
       fetchAll("credit_achats", "created_at"),
       fetchAll("credit_versements", "created_at"),
       fetchAll("credit_soldes", "date"),
@@ -139,9 +139,9 @@
     // Frigo : courses et ventes visibles par la boutique ; détail des courses (prix d'achat) et retraits : admin
     const [fgCourses, fgDetails, fgVentes, fgRetraits, fgDotations] = await Promise.all([
       fetchAll("frigo_courses", "created_at"),
-      isAdmin() ? fetchAll("frigo_courses_details", "course_id") : Promise.resolve([]),
+      fetchAll("frigo_courses_details", "course_id").catch(() => []),
       fetchAll("frigo_ventes", "date"),
-      isAdmin() ? fetchAll("frigo_retraits", "created_at") : Promise.resolve([]),
+      fetchAll("frigo_retraits", "created_at").catch(() => []),
       fetchAll("frigo_dotations", "created_at")
     ]);
     // Ventes en caisse des produits du frigo (calculées par la base : prix d'achat de la dernière course)
@@ -2426,14 +2426,14 @@
     const beneOf = (s) => {
       // produit du frigo : prix d'achat de la course du frigo (admin et gestionnaires du frigo) ; sinon coût du stock principal
       const cf = admin || fgGlobal() ? coutFrigo(s) : null;
-      const c = cf != null ? cf : s.cout != null ? s.cout : admin ? (Number((productByCode(s.code) || {}).cmp) || null) : null;
+      const c = cf != null ? cf : s.cout != null ? s.cout : true ? (Number((productByCode(s.code) || {}).cmp) || null) : null;
       return c == null || c <= 0 ? null : Math.round(lineTotal(s) - Number(s.qte) * c);
     };
     const beneHtml = (v) => (v == null ? '<span class="muted" title="Prix d\'achat inconnu">—</span>' : '<b class="delta ' + (v < 0 ? "down" : "up") + '">' + (v > 0 ? "+" : "") + money(v) + "</b>");
     $("#v-rows").innerHTML = rows.length ? rows.map((s) =>
       '<tr class="' + (s.valide === "OUI" ? "" : "off") + '">' +
       "<td>" + fmtDate(s.date) + "</td><td>" + heureOf(s) + "</td><td>" + esc(s.nom) + pendingBadge(productByCode(s.code)) +
-      '</td><td class="num">' + num(s.qte) + '</td><td class="num"><b>' + money(lineTotal(s)) + '</b></td><td class="num admin-only">' + beneHtml(beneOf(s)) + "</td><td>" + ccLabel(s.cc) +
+      '</td><td class="num">' + num(s.qte) + '</td><td class="num"><b>' + money(lineTotal(s)) + '</b></td><td class="num">' + beneHtml(beneOf(s)) + "</td><td>" + ccLabel(s.cc) +
       (vendeurOf(s) ? '<span class="sub">' + esc(vendeurOf(s)) + "</span>" : "") +
       "</td><td>" + esc(boutiqueName(saleBoutique(s))) + '</td><td class="num">' + s.ticket +
       '</td><td class="keep">' + (admin ? '<button class="btn small" data-toggle="' + s.id + '">' + badge(s) + "</button>" : badge(s)) +
@@ -2445,7 +2445,7 @@
     const totBene = valides.reduce((a, s) => a + (beneOf(s) || 0), 0);
     $("#v-foot").innerHTML = '<tr><td colspan="3">TOTAL ' + (cc === "ALL" ? (b === "ALL" ? "DES VENTES" : "— " + esc(boutiqueName(b))) : "— " + esc(ccName(cc))) +
       " · " + num(tot.tickets) + " ticket" + (tot.tickets > 1 ? "s" : "") + '</td><td class="num">' + num(tot.qte) +
-      '</td><td class="num">' + money(tot.ca) + '</td><td class="num admin-only">' + beneHtml(valides.length ? totBene : null) + '</td><td colspan="5">' + (rows.length !== valides.length ? "(ventes NON exclues)" : "") + "</td></tr>";
+      '</td><td class="num">' + money(tot.ca) + '</td><td class="num">' + beneHtml(valides.length ? totBene : null) + '</td><td colspan="5">' + (rows.length !== valides.length ? "(ventes NON exclues)" : "") + "</td></tr>";
     $("#v-refresh-info").innerHTML = (rtLive ? '<span class="live-dot"></span>En direct · ' : "") + "mis à jour à " +
       new Date(lastReload || Date.now()).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   }
@@ -2531,10 +2531,10 @@
     const tile = (v) => 'data-sv="' + v + '" title="Cliquer pour afficher les ' + vueLib[v] + '" style="cursor:pointer' + (stockVue === v ? ";outline:2px solid var(--primary)" : "") + '"';
     const k = [["Produits", db.products.length, "", tile("tous")], ["En stock", db.products.filter(enVue.stock).length, "", tile("stock")], ["Stock total", num(stockTotal)]];
     const valeurVente = db.products.reduce((a, p) => a + Math.max(0, stockActuel(p, bq)) * Number(p.pv), 0);
-    if (admin) k.push(["Coût du stock (achat)", money(Math.round(valeur))]);
+    if (true) k.push(["Coût du stock (achat)", money(Math.round(valeur))]);
     k.push(["Coût du stock (vente)", money(valeurVente)]);
     // Bénéfice contenu dans le stock = coût de vente − coût d'achat
-    if (admin) k.push(["Bénéfice du stock", money(Math.round(valeurVente - valeur)), valeurVente - valeur < 0 ? "danger" : "hero-good"]);
+    if (true) k.push(["Bénéfice du stock", money(Math.round(valeurVente - valeur)), valeurVente - valeur < 0 ? "danger" : "hero-good"]);
     k.push(["En rupture", db.products.filter(enVue.rupture).length, "danger", tile("rupture")]);
     k.push(["Sous seuil", db.products.filter(enVue.seuil).length, "warn", tile("seuil")]);
     const nPending = db.products.filter((p) => !p.valide).length;
@@ -2547,21 +2547,21 @@
       '<tr class="' + (p.valide ? "" : "pending") + '"><td>' + esc(p.code) + "</td><td>" + esc(p.nom) + pendingBadge(p) +
       (p.valide ? "" : '<span class="sub">Créé par ' + esc(p.creePar || "—") + (p.creeParCc ? " (" + ccLabel(p.creeParCc) + ")" : "") +
         (p.creeLe ? " le " + fmtDate(String(p.creeLe).slice(0, 10)) : "") + "</span>") +
-      "</td><td>" + esc(p.categorie) + '</td><td class="num admin-only">' + num(Math.round(p.cmp)) + '</td><td class="num admin-only">' +
-      (lastPurchase(p.code) ? num(Math.round(lastPurchase(p.code).pu)) : '<span class="muted">—</span>') + '</td><td class="num admin-only">' + num(p.pv) +
+      "</td><td>" + esc(p.categorie) + '</td><td class="num">' + num(Math.round(p.cmp)) + '</td><td class="num">' +
+      (lastPurchase(p.code) ? num(Math.round(lastPurchase(p.code).pu)) : '<span class="muted">—</span>') + '</td><td class="num">' + num(p.pv) +
       // Bénéfice sur 1 unité = prix de vente − coût moyen d'achat
-      '</td><td class="num admin-only">' + (Number(p.cmp) > 0
+      '</td><td class="num">' + (Number(p.cmp) > 0
         ? '<b class="delta ' + (p.pv - p.cmp < 0 ? "down" : "up") + '">' + (p.pv - p.cmp > 0 ? "+" : "") + num(Math.round(p.pv - p.cmp)) + "</b>"
         : '<span class="muted" title="Prix d\'achat inconnu">—</span>') +
-      '</td><td class="num admin-only">' + (bq !== "ALL"
+      '</td><td class="num">' + (bq !== "ALL"
         ? '<input type="number" min="0" class="inline-input si-input" data-si="' + esc(p.code) + '" value="' + stockInitialOf(p, bq) + '" title="Stock initial à ' + esc(boutiqueName(bq)) + ' (Entrée pour valider)">'
-        : num(stockInitialOf(p, bq))) + '</td><td class="num admin-only">' + num(totalEntrees(p.code, bq)) + '</td><td class="num admin-only">' + num(totalVentes(p.code, bq)) +
+        : num(stockInitialOf(p, bq))) + '</td><td class="num">' + num(totalEntrees(p.code, bq)) + '</td><td class="num">' + num(totalVentes(p.code, bq)) +
       (totalTransfert(p.code, bq) ? '<span class="sub" title="Quantité transférée au stock frigo">− ' + num(totalTransfert(p.code, bq)) + " au frigo</span>" : "") +
-      '</td><td class="num"><b>' + num(stockActuel(p, bq)) + '</b></td><td class="num admin-only">' + num(Math.round(Math.max(0, stockActuel(p, bq)) * Number(p.cmp))) +
+      '</td><td class="num"><b>' + num(stockActuel(p, bq)) + '</b></td><td class="num">' + num(Math.round(Math.max(0, stockActuel(p, bq)) * Number(p.cmp))) +
       // Bénéfice du stock de ce produit = prix de vente − prix d'achat
-      '</td><td class="num admin-only">' + (Number(p.cmp) > 0 ? beneStockHtml(Math.max(0, stockActuel(p, bq)) * (Number(p.pv) - Number(p.cmp))) : '<span class="muted">—</span>') +
+      '</td><td class="num">' + (Number(p.cmp) > 0 ? beneStockHtml(Math.max(0, stockActuel(p, bq)) * (Number(p.pv) - Number(p.cmp))) : '<span class="muted">—</span>') +
       '</td><td class="num">' + num(Math.max(0, stockActuel(p, bq)) * Number(p.pv)) +
-      "</td><td>" + statutBadge(statutStock(p, bq)) + '</td><td class="admin-only">' +
+      "</td><td>" + statutBadge(statutStock(p, bq)) + '</td><td>' +
       (admin && !p.valide ? '<button class="btn small success" data-pvalid="' + esc(p.code) + '">✓ Valider</button> ' : "") +
       (admin ? '<button class="btn small" data-prices="' + esc(p.code) + '">Prix</button> <button class="btn small" data-edit="' + esc(p.code) + '">Modifier</button> <button class="btn small danger" data-pdel="' + esc(p.code) + '">✕</button>' : "") +
       "</td></tr>"
@@ -2571,7 +2571,7 @@
     const totVente = sorted.reduce((a, p) => a + Math.max(0, stockActuel(p, bq)) * Number(p.pv), 0);
     const totAchat = sorted.reduce((a, p) => a + Math.max(0, stockActuel(p, bq)) * Number(p.cmp), 0);
     $("#s-foot").innerHTML = sorted.length ? '<tr class="total-row"><td colspan="3"><b>TOTAL' + (q ? " (recherche)" : "") + "</b></td>" +
-      '<td class="admin-only" colspan="7"></td><td class="num"><b>' + num(totStock) + '</b></td><td class="num admin-only"><b>' + money(Math.round(totAchat)) + '</b></td><td class="num admin-only">' + beneStockHtml(totVente - totAchat, true) + '</td><td class="num"><b>' + money(totVente) +
+      '<td class="" colspan="7"></td><td class="num"><b>' + num(totStock) + '</b></td><td class="num"><b>' + money(Math.round(totAchat)) + '</b></td><td class="num">' + beneStockHtml(totVente - totAchat, true) + '</td><td class="num"><b>' + money(totVente) +
       '</b></td><td></td><td class="admin-only"></td></tr>' : "";
   }
   $("#s-search").addEventListener("input", renderStock);
@@ -2794,7 +2794,7 @@
       productOptions(l.code) + '<option value="__new__">➕ Nouveau produit…</option></select>' + pendingBadge(productByCode(l.code)) + "</td>" +
       '<td class="num"><input type="number" min="1" data-f="qte" value="' + esc(l.qte) + '"></td>' +
       '<td class="num"><input type="number" min="0" data-f="total" value="' + esc(l.total) + '"></td>' +
-      '<td class="num" data-c="pu"></td><td class="num" data-c="pv"></td><td class="num admin-only" data-c="mu"></td>' +
+      '<td class="num" data-c="pu"></td><td class="num" data-c="pv"></td><td class="num" data-c="mu"></td>' +
       '<td><button class="btn small danger" data-rmline="' + i + '" title="Retirer">✕</button></td></tr>'
     ).join("");
     updateCourseCalc();
@@ -3604,10 +3604,10 @@
       // Bénéfice réalisé de la semaine (lundi → aujourd'hui) : marges des ventes du frigo, à la place des dépenses
       const lundiS = mondayOf(today());
       const benefSem = db.fgSorties.filter((x) => codes.includes(x.boutique) && x.date >= lundiS && x.date <= today()).reduce((acc, x) => acc + x.montant - x.consomme, 0);
-      if (admin) k.push(["Bénéfice réalisé de la semaine", money0(benefSem), benefSem < 0 ? "danger" : "hero-good", 'title="Marges des ventes du frigo du ' + fmtDate(lundiS) + " au " + fmtDate(today()) + '"']);
+      if (true) k.push(["Bénéfice réalisé de la semaine", money0(benefSem), benefSem < 0 ? "danger" : "hero-good", 'title="Marges des ventes du frigo du ' + fmtDate(lundiS) + " au " + fmtDate(today()) + '"']);
     }
-    // Soldes, retraits et journal : administrateur
-    if (admin) {
+    // Soldes et journal : visibles par tous ; formulaire de retrait et ✕ : administrateur
+    {
       const sol = scope.map((b) => ({ b, ...soldesOf(b.code) }));
       const T = (f) => sol.reduce((a, x) => a + x[f], 0);
       // Deux cases à côté de Boutique / Mois : solde de roulement (bleu) et solde bénéfice (vert)
@@ -3616,6 +3616,7 @@
         '<div class="mini roul"><span>Valeur d’achat du stock</span><b>' + money2(T("roulement")) + "</b><small>" + "stock restant au prix d'achat · " + esc(lib) + (T("fraisCourse") >= 1 ? " · + " + money2(T("fraisCourse")) + " de frais de course (déplacement, sachet)" : "") + "</small></div>" +
         '<div class="mini bene' + (T("benefAttendu") < 0 ? " neg" : "") + '"><span>Bénéfice attendu</span><b>' + money2(T("benefAttendu")) + "</b><small>valeur de vente du stock " + money2(T("vente")) + " − valeur d'achat " + money2(T("roulement")) + "</small></div>";
       // Formulaire de retrait
+      if (admin) {
       const rcur = $("#rt-boutique").value;
       $("#rt-boutique").innerHTML = db.boutiques.map((b) => '<option value="' + esc(b.code) + '">' + esc(b.nom) + "</option>").join("");
       // Le retrait suit la boutique choisie dans le filtre
@@ -3623,13 +3624,14 @@
       if (!$("#rt-date").value) $("#rt-date").value = t;
       const sb0 = soldesOf($("#rt-boutique").value);
       $("#rt-info").textContent = "Solde bénéfice disponible : " + money2(sb0.benefice) + ".";
+      }
       // Journal du mois
       const ecart2 = (v) => '<span class="' + (v >= 0 ? "pos" : "neg") + '">' + (v > 0 ? "+" : "") + money2(v) + "</span>";
       $("#fd-journal-title").textContent = "Journal des mouvements — " + fmtMonth(du);
       const mv = journalOf(codes).filter((m) => m.date >= du && m.date <= au).sort((a, b) => b.date.localeCompare(a.date));
       $("#fd-journal").innerHTML = mv.length ? mv.map((m) => "<tr><td>" + fmtDate(m.date) + "</td><td>" + esc(boutiqueName(m.boutique)) + "</td><td>" + m.label +
         '</td><td class="num">' + (m.ca ? money0(m.ca) : '<span class="muted">—</span>') + '</td><td class="num">' + (m.bene ? ecart2(m.bene) : '<span class="muted">—</span>') + "</td><td>" +
-        (m.retraitId ? '<button class="btn small danger" data-rt-del="' + m.retraitId + '">✕</button>' : "") + "</td></tr>").join("")
+        (m.retraitId && admin ? '<button class="btn small danger" data-rt-del="' + m.retraitId + '">✕</button>' : "") + "</td></tr>").join("")
         : '<tr><td colspan="6" class="empty">Aucun mouvement sur ce mois.</td></tr>';
       $("#fd-journal-foot").innerHTML = mv.length ? '<tr><td colspan="3">TOTAL DU MOIS</td><td class="num">' + money0(mv.reduce((a, m) => a + m.ca, 0)) + '</td><td class="num">' + ecart2(mv.reduce((a, m) => a + m.bene, 0)) + "</td><td></td></tr>" : "";
     }
@@ -3657,7 +3659,7 @@
     const reste = Math.max(0, Math.round(base * 100) / 100);
     $("#rm-info").innerHTML = '<div class="info-row"><span>Boutique</span><span><b>' + esc(boutiqueName(remBq)) + "</b></span></div>" +
       '<div class="info-row"><span>Ventes de la semaine du ' + fmtDate(w) + "</span><span><b>" + money2(fs.ventes) + "</b></span></div>" +
-      (frigo && isAdmin()
+      (frigo
         ? '<div class="info-row"><span>&nbsp;&nbsp;dont montant de l\'achat (frigo)</span><span>' + money2(fs.achat) + "</span></div>" +
           '<div class="info-row"><span>&nbsp;&nbsp;dont bénéfice réalisé</span><span>' + money2(Math.max(0, fs.ventes - fs.achat)) + "</span></div>"
         : "") +
@@ -5413,7 +5415,7 @@
       // 2e ligne : coût d'achat vendu | bénéfice réalisé (semaine en cours)
       h += '<div class="fg-card"><span>Coût d\'achat vendu de la semaine</span><b>' + money2(sw.cout) + "</b><small>stock au début " + money2(Math.max(0, sw.restantDebut)) + " + achats de la semaine " + money2(sw.dotations) +
         " − stock restant " + money2(Math.max(0, sw.restantFin)) + (sw.raz > 0.005 ? " · dont remise à zéro du frigo " + money2(sw.raz) + " (non comptée comme vendue)" : "") + (Math.abs(sw.pertes) > 0.005 ? " · dont " + (sw.pertes > 0 ? "pertes de stock " : "surplus de stock −") + money2(Math.abs(sw.pertes)) + " (corrections de l'admin)" : "") + "</small></div>";
-      if (admin) h += '<div class="fg-card vert"><span>Bénéfice réalisé de la semaine</span><b class="vert-txt">' + money2(sw.benef) + "</b><small>somme des marges des ventes du " + fmtDate(lundiC) + " au " + fmtDate(t) + " (prix de vente − coût d'achat)</small></div>";
+      if (true) h += '<div class="fg-card vert"><span>Bénéfice réalisé de la semaine</span><b class="vert-txt">' + money2(sw.benef) + "</b><small>somme des marges des ventes du " + fmtDate(lundiC) + " au " + fmtDate(t) + " (prix de vente − coût d'achat)</small></div>";
       // 3e ligne : total à reverser lundi (pleine largeur)
       h += '<div class="fg-card fg-total fg-plein"><span>Total des recettes à reverser lundi ' + fmtDate(lundiRev) + "</span><b>" + money2(sw.total) + "</b><small>" + (admin ? "coût d'achat vendu de la semaine " + money2(sw.cout) + " + bénéfice réalisé de la semaine " + money2(sw.benef) : "ventes du frigo de la semaine") + "</small></div>";
       // 4e ligne : déjà reversé | reste à reverser (orange = en attente, rouge = en retard)
@@ -5425,13 +5427,13 @@
     } else {
       $("#fg-cards").innerHTML = "";
       $("#fg-table-head").innerHTML = "<tr><th>Boutique</th><th class=\"num\">Crédit vente restant</th><th class=\"num\">Estimation des ventes du mois</th><th class=\"num\">Vendu en caisse ce mois</th><th class=\"num\">Vendu aujourd'hui</th>" +
-        (admin ? '<th class="num">Bénéfice estimé du mois</th><th class="num">Bénéfice (retirable)</th>' : "") + "</tr>";
+        (true ? '<th class="num">Bénéfice estimé du mois</th><th class="num">Bénéfice (retirable)</th>' : "") + "</tr>";
       const avec = scope.filter((b) => db.fgCourses.some((c) => c.boutique === b.code));
       $("#fg-table").innerHTML = avec.length ? avec.map((b) => {
         const f = frigoInfo(b.code, mois);
         const etat = '<span class="num">' + money2(f.venteJour) + "</span>";
         return '<tr class="cliquable" data-go-filtre="#fg-boutique" data-go-bq="' + esc(b.code) + '" title="Ouvrir le frigo de ' + esc(b.nom) + '"><td><b>' + esc(b.nom) + '</b></td><td class="num">' + (f.seuilAtteint ? '<b class="neg">' + money2(Math.max(0, f.restant)) + "</b> 🛒" : money2(Math.max(0, f.restant))) + '</td><td class="num">' + money2(f.estimationMois) + '</td><td class="num">' + money2(f.venduMois) + "</td><td>" + etat + "</td>" +
-          (admin ? '<td class="num">' + money2(f.benefMois) + '</td><td class="num">' + money2(f.aRetirer) + "</td>" : "") + "</tr>";
+          (true ? '<td class="num">' + money2(f.benefMois) + '</td><td class="num">' + money2(f.aRetirer) + "</td>" : "") + "</tr>";
       }).join("") : '<tr><td colspan="6" class="empty">Aucun frigo approvisionné : choisissez une boutique dans le filtre pour enregistrer sa première course.</td></tr>';
     }
 
@@ -5446,9 +5448,9 @@
       : sansCourse ? "Le frigo n'a pas encore de course. Après la première course, chaque vente en <b>Caisse</b> d'un produit du frigo sera déduite automatiquement du crédit vente restant."
       : (sj.length ? "<b>" + num(fi.articlesJour) + " article" + (fi.articlesJour > 1 ? "s" : "") + "</b> vendu" + (fi.articlesJour > 1 ? "s" : "") + " aujourd'hui pour <b>" + money2(fi.venteJour) + "</b> — " +
           "crédit vente diminué de <b>" + money2(fi.consJour) + "</b> (prix d'achat). Reste <b>" + money2(Math.max(0, fi.restant)) + "</b>." +
-          '<div class="table-wrap" style="margin-top:8px"><table class="table"><thead><tr><th>Heure</th><th>Ticket</th><th>Produit</th><th class="num">Qté</th><th class="num">Montant</th>' + (admin ? '<th class="num">Déduit du crédit</th>' : "") + "</tr></thead><tbody>" +
+          '<div class="table-wrap" style="margin-top:8px"><table class="table"><thead><tr><th>Heure</th><th>Ticket</th><th>Produit</th><th class="num">Qté</th><th class="num">Montant</th>' + (true ? '<th class="num">Déduit du crédit</th>' : "") + "</tr></thead><tbody>" +
           sj.map((x) => "<tr><td>" + new Date(x.createdAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) + "</td><td>" + x.ticket + "</td><td>" + esc(x.nom) + '</td><td class="num">' + num(x.qte) +
-            '</td><td class="num">' + money2(x.montant) + "</td>" + (admin ? '<td class="num">−' + money2(x.consomme) + "</td>" : "") + "</tr>").join("") + "</tbody></table></div>"
+            '</td><td class="num">' + money2(x.montant) + "</td>" + (true ? '<td class="num">−' + money2(x.consomme) + "</td>" : "") + "</tr>").join("") + "</tbody></table></div>"
         : "Aucune vente de produit du frigo aujourd'hui. Les ventes faites en <b>Caisse</b> des produits du frigo sont déduites automatiquement du crédit vente restant (au prix d'achat).");
 
     // Dotation de crédit (admin ou CC désigné) : possible quand le seuil est atteint (ou première course)
@@ -5484,14 +5486,14 @@
 
     // Historique du mois en cours
     const codes = scope.map((b) => b.code);
-    $("#fh-ventes-head").innerHTML = fgJoursHead(admin);
-    $("#fh-ventes").innerHTML = fgJoursRows(codes, mois, admin);
+    $("#fh-ventes-head").innerHTML = fgJoursHead(true);
+    $("#fh-ventes").innerHTML = fgJoursRows(codes, mois, true);
     const courses = db.fgCourses.filter((c) => codes.includes(c.boutique) && c.date.slice(0, 7) === mois).sort((a, b) => b.date.localeCompare(a.date));
-    $("#fh-courses").innerHTML = courses.length ? courses.map((c) => courseFrigoHtml(c, admin)).join("") : '<p class="empty">Aucune course ce mois-ci.</p>';
-    if (admin) {
+    $("#fh-courses").innerHTML = courses.length ? courses.map((c) => courseFrigoHtml(c, true)).join("") : '<p class="empty">Aucune course ce mois-ci.</p>';
+    {
       const rt = db.fgRetraits.filter((r) => codes.includes(r.boutique) && r.date.slice(0, 7) === mois).sort((a, b) => b.date.localeCompare(a.date));
       $("#fh-retraits").innerHTML = rt.length ? rt.map((r) => "<tr><td>" + fmtDate(r.date) + "</td><td>" + esc(boutiqueName(r.boutique)) + '</td><td class="num"><b>' + money2(r.montant) + "</b></td><td>" + esc(r.note || "—") +
-        "</td><td>" + esc(r.saisiPar || "—") + '</td><td><button class="btn small danger" data-fx-del="' + r.id + '">✕</button></td></tr>').join("") : '<tr><td colspan="6" class="empty">Aucun retrait ce mois-ci.</td></tr>';
+        "</td><td>" + esc(r.saisiPar || "—") + "</td><td>" + (isAdmin() ? '<button class="btn small danger" data-fx-del="' + r.id + '">✕</button>' : "") + "</td></tr>").join("") : '<tr><td colspan="6" class="empty">Aucun retrait ce mois-ci.</td></tr>';
     }
   }
   // Ventes du frigo en caisse, regroupées par jour et par boutique
@@ -5576,7 +5578,7 @@
     // Bénéfice par produit = total vente − total achat − part des frais (répartis au prorata du total achat) : la somme = bénéfice estimé
     const frais = (d.deplacement || 0) + (d.sachet || 0) + (d.autres || 0), achats = sumBy(d.lignes, (l) => l.qte * l.achat);
     const lg = d.lignes.map((l) => { const ta = l.qte * l.achat, tv = l.qte * l.vente, pf = achats > 0 ? frais * ta / achats : 0; return { l, ta, tv, pf, bene: tv - ta - pf }; });
-    return '<details class="fh-course"><summary>' + tete + ' <button class="btn small" data-fc-adj="' + c.id + '" title="Ajuster cette course (quantités, prix, frais)">✏️ Ajuster</button> <button class="btn small danger" data-fc-del="' + c.id + '">✕</button></summary>' +
+    return '<details class="fh-course"><summary>' + tete + (isAdmin() ? ' <button class="btn small" data-fc-adj="' + c.id + '" title="Ajuster cette course (quantités, prix, frais)">✏️ Ajuster</button> <button class="btn small danger" data-fc-del="' + c.id + '">✕</button>' : "") + "</summary>" +
       '<div class="table-wrap" style="margin-top:8px"><table class="table"><thead><tr><th>Produit</th><th class="num">Qté</th><th class="num">Prix d\'achat</th><th class="num">Prix de vente</th><th class="num">Total achat</th><th class="num">Total vente</th>' +
       '<th class="num" title="Frais de la course répartis au prorata du total achat">Part des frais</th><th class="num" title="Total vente − total achat − part des frais">Bénéfice</th></tr></thead><tbody>' +
       lg.map((x) => "<tr><td>" + esc(x.l.nom) + '</td><td class="num">' + num(x.l.qte) + '</td><td class="num">' + money2(x.l.achat) + '</td><td class="num">' + money2(x.l.vente) +
@@ -5594,7 +5596,7 @@
       '<div class="sum-row"><span>Total des frais</span><span>' + money2(frais) + "</span></div>" +
       '<div class="sum-row big"><span>TOTAL DE LA COURSE = CRÉDIT VENTE</span><span>' + money2(total) + "</span></div>" +
       '<div class="sum-row"><span>Estimation des ventes (prix de vente × quantité)</span><b>' + money2(s.vente) + "</b></div>" +
-      (isAdmin() ? '<div class="sum-row"><span>Bénéfice estimé</span><b>' + margeHtml(marge, s.vente > 0 ? (marge / s.vente) * 100 : null) + "</b></div>" : "");
+      (true ? '<div class="sum-row"><span>Bénéfice estimé</span><b>' + margeHtml(marge, s.vente > 0 ? (marge / s.vente) * 100 : null) + "</b></div>" : "");
   }
   // Lignes de course : même principe que « recopiez le reçu du marché » (Entrées de stock) :
   // produit choisi dans le catalogue, quantité, prix total payé → prix d'achat unitaire, prix de vente du catalogue, marge unitaire
@@ -5603,7 +5605,7 @@
       '<div class="fc-sug hidden"></div></div></td>' +
       '<td class="num"><input type="number" min="1" data-k="qte" value="' + esc(l.qte) + '"></td>' +
       '<td class="num"><input type="number" min="0" data-k="total" value="' + esc(l.total) + '"></td>' +
-      '<td class="num" data-c="pu"></td><td class="num" data-c="pv"></td><td class="num admin-only" data-c="mu"></td>' +
+      '<td class="num" data-c="pu"></td><td class="num" data-c="pv"></td><td class="num" data-c="mu"></td>' +
       '<td><button class="btn small danger" data-fc-rm="' + i + '" title="Retirer">✕</button></td></tr>').join("");
     majFcCalc();
   }
@@ -5711,7 +5713,7 @@
     const pu = q > 0 ? tot / q : 0, mu = pv - pu;
     $("#fgnp-calc").innerHTML = '<div class="sum-row"><span>Prix d\'achat unitaire</span><b>' + (q > 0 && f.elements.total.value !== "" ? money2(pu) : "—") + "</b></div>" +
       '<div class="sum-row"><span>Prix de vente</span><b>' + (pv > 0 ? money2(pv) : "—") + "</b></div>" +
-      (isAdmin() ? '<div class="sum-row"><span>Marge unitaire</span><b>' + (q > 0 && pv > 0 ? margeHtml(mu, (mu / pv) * 100) : "—") + "</b></div>" +
+      (true ? '<div class="sum-row"><span>Marge unitaire</span><b>' + (q > 0 && pv > 0 ? margeHtml(mu, (mu / pv) * 100) : "—") + "</b></div>" +
       (q > 0 && pv > 0 ? '<div class="sum-row"><span>Bénéfice estimé sur la quantité</span><b>' + margeHtml(mu * q, null) + "</b></div>" : "") : "");
   }
   function ouvrirFgNouveauProduit(idx, nom) {
@@ -5870,7 +5872,7 @@
     // une seule boutique : pas de tableau « par boutique » (il est vide)
     const multi = det.querySelector("#fr-multi-wrap"); if (multi && (multi.classList.contains("hidden") || !multi.querySelector("tbody tr"))) multi.remove();
     det.querySelectorAll(".hidden").forEach((x) => x.classList.remove("hidden"));
-    if (!isAdmin()) det.querySelectorAll(".admin-only").forEach((x) => x.remove()); // pas de bénéfice pour les CC
+    // (les bénéfices sont visibles par tous : rien à retirer du PDF)
     det.querySelectorAll(".explication, button").forEach((x) => x.remove());
     pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + esc($("#frv-titre").textContent + " — " + $("#fr-semaine").selectedOptions[0].textContent) + "</title>" +
       "<style>body{font-family:Arial,sans-serif;margin:22px;color:#111;font-size:12px}h1{font-size:18px;margin:0 0 4px}h3{font-size:14px;margin:18px 0 6px}p{margin:0 0 10px;color:#444}" +
@@ -5905,8 +5907,8 @@
       [Math.max(0, s("restantFin")), ["Crédit restant (stock au coût d'achat)", money2(Math.max(0, s("restantFin"))), s("restantFin") <= db.settings.frigoSeuil ? "warn" : "", 'title="À la fin de la semaine' + (fin > today() ? " (aujourd'hui)" : "") + '"']],
       [s("ca"), ["Chiffre d'affaires de la semaine", money2(s("ca"))]],
       [s("cout"), ["Coût d'achat vendu", money2(s("cout")), "", 'title="Crédit restant au début (' + money2(s("restantDebut")) + ") + dotations de la semaine (" + money2(s("dotations")) + ") − crédit restant à la fin (" + money2(s("restantFin")) + ')"']],
-      ...(isAdmin() ? [[s("benef"), ["Bénéfice généré", money2(s("benef")), "hero-good"]]] : []),
-      [s("total"), ["Total à reverser", money2(s("total")), "", isAdmin() ? 'title="Coût d\'achat vendu + bénéfice généré"' : ""]],
+      ...(true ? [[s("benef"), ["Bénéfice généré", money2(s("benef")), "hero-good"]]] : []),
+      [s("total"), ["Total à reverser", money2(s("total")), "", true ? 'title="Coût d\'achat vendu + bénéfice généré"' : ""]],
       [s("recu") + attente, ["Montant reçu", money2(s("recu")) + (attente > 0 ? ' <small class="muted">⏳ ' + money2(attente) + "</small>" : ""), "hero-good"]],
       [parQui.length, ["Reversé par", '<span class="kpi-noms">' + parQui.map(esc).join("<br>") + "</span>", "", 'title="CC qui ont fait le reversement de cette semaine"']],
       [Math.max(0, solde), ["Solde de la semaine", money2(Math.max(0, solde)), solde > 0.5 ? "danger" : "hero-good"]],
@@ -5914,10 +5916,10 @@
     ];
     $("#frv-kpis").innerHTML = kpiHtml(cases.filter(([v]) => Math.abs(Number(v) || 0) > 0.5).map(([, c]) => c));
     $("#fr-calc").innerHTML = "Semaine du <b>" + fmtDate(w) + "</b> au <b>" + fmtDate(fin) + "</b> : coût d'achat vendu = crédit restant au début <b>" + money2(s("restantDebut")) + "</b> + dotations de la semaine <b>" + money2(s("dotations")) +
-      "</b> − crédit restant à la fin <b>" + money2(s("restantFin")) + "</b> = <b>" + money2(s("cout")) + "</b>" + (isAdmin() ? " · total à reverser = " + money2(s("cout")) + " + bénéfice " + money2(s("benef")) + " = <b>" + money2(s("total")) + "</b>." : " · total à reverser = <b>" + money2(s("total")) + "</b>.");
+      "</b> − crédit restant à la fin <b>" + money2(s("restantFin")) + "</b> = <b>" + money2(s("cout")) + "</b>" + (true ? " · total à reverser = " + money2(s("cout")) + " + bénéfice " + money2(s("benef")) + " = <b>" + money2(s("total")) + "</b>." : " · total à reverser = <b>" + money2(s("total")) + "</b>.");
     $("#fr-multi-wrap").classList.toggle("hidden", une);
     $("#fr-multi").innerHTML = une ? "" : infos.map(({ b, i }) => "<tr><td><b>" + esc(b.nom) + '</b></td><td class="num">' + money2(i.dotations) + '</td><td class="num">' + money2(Math.max(0, i.restantFin)) + '</td><td class="num">' + money2(i.cout) +
-      '</td><td class="num admin-only">' + money2(i.benef) + '</td><td class="num"><b>' + money2(i.total) + '</b></td><td class="num">' + money2(i.recu) + (i.attente > 0 ? ' <small class="muted">⏳ ' + money2(i.attente) + "</small>" : "") + '</td><td class="num">' +
+      '</td><td class="num">' + money2(i.benef) + '</td><td class="num"><b>' + money2(i.total) + '</b></td><td class="num">' + money2(i.recu) + (i.attente > 0 ? ' <small class="muted">⏳ ' + money2(i.attente) + "</small>" : "") + '</td><td class="num">' +
       (i.solde > 0.5 ? '<b class="neg">' + money2(i.solde) + "</b>" : '<span class="pos">0</span>') + '</td><td class="num">' + (i.reliquatAvant > 0.5 ? '<b class="neg">' + money2(i.reliquatAvant) + "</b>" : "0") + "</td></tr>").join("");
 
     // Fiche du lundi : par boutique et par collaborateur (mouvements de la semaine uniquement)
@@ -5936,7 +5938,7 @@
       if (!ccs.length) return;
       ccs.sort().forEach((cc) => {
         const g = parCc[cc];
-        lignes.push("<tr><td>" + esc(b.nom) + "</td><td>" + esc(cc === "ADMIN" ? "Administrateur" : cc === "?" ? "—" : ccName(cc)) + '</td><td class="num">' + money2(r2(g.cout)) + '</td><td class="num admin-only">' + money2(r2(g.ca - g.cout)) +
+        lignes.push("<tr><td>" + esc(b.nom) + "</td><td>" + esc(cc === "ADMIN" ? "Administrateur" : cc === "?" ? "—" : ccName(cc)) + '</td><td class="num">' + money2(r2(g.cout)) + '</td><td class="num">' + money2(r2(g.ca - g.cout)) +
           '</td><td class="num">' + money2(r2(g.ca)) + '</td><td class="num">' + money2(r2(g.recu)) + (g.attente > 0 ? ' <small class="muted">(⏳ ' + money2(r2(g.attente)) + ")</small>" : "") + '</td><td class="num">' + money2(r2(g.ca - g.recu)) + "</td><td></td></tr>");
       });
       const reliquat = i.solde;
@@ -5944,7 +5946,7 @@
         : reliquat > 0.5 && i.attente >= reliquat - 0.5 ? '<span class="badge warn">⏳ À valider</span>'
         : reliquat > 0.5 ? '<span class="badge danger">Reliquat ' + money2(reliquat) + "</span>"
         : i.total > 0 || i.recu > 0 ? '<span class="badge ok">✓ Soldé</span>' : "";
-      lignes.push('<tr class="total-row"><td colspan="2"><b>Total ' + esc(b.nom) + '</b></td><td class="num"><b>' + money2(i.cout) + '</b></td><td class="num admin-only"><b>' + money2(i.benef) +
+      lignes.push('<tr class="total-row"><td colspan="2"><b>Total ' + esc(b.nom) + '</b></td><td class="num"><b>' + money2(i.cout) + '</b></td><td class="num"><b>' + money2(i.benef) +
         '</b></td><td class="num"><b>' + money2(i.total) + '</b></td><td class="num"><b>' + money2(i.recu) + '</b></td><td class="num"><b' + (reliquat > 0.5 ? ' class="neg"' : "") + ">" + money2(Math.max(0, reliquat)) + "</b></td><td>" + etat + "</td></tr>");
     });
     $("#fr-fiches").innerHTML = lignes.join("") || '<tr><td colspan="8" class="empty">Aucune vente ni reversement pour cette semaine.</td></tr>';
@@ -6072,9 +6074,9 @@
     const tot = (l, f) => l.reduce((a, r) => a + f(r), 0);
     const tile = (v) => 'data-fsv="' + v + '" title="Cliquer pour afficher les ' + vueLib[v] + '" style="cursor:pointer' + (fsVue === v ? ";outline:2px solid var(--primary)" : "") + '"';
     const k = [["Produits", rows.length, "", tile("tous")], ["En stock", rows.filter(enVue.stock).length, "", tile("stock")], ["Stock total", num(tot(rows, (r) => r.stock))]];
-    if (admin) k.push(["Coût du stock (achat)", money2(tot(rows, (r) => r.valAchat))]);
+    if (true) k.push(["Coût du stock (achat)", money2(tot(rows, (r) => r.valAchat))]);
     k.push(["Coût du stock (vente)", money2(tot(rows, (r) => r.valVente))]);
-    if (admin) { const b = tot(rows, (r) => r.valVente - r.valAchat); k.push(["Bénéfice du stock", money2(b), b < 0 ? "danger" : "hero-good"]); }
+    if (true) { const b = tot(rows, (r) => r.valVente - r.valAchat); k.push(["Bénéfice du stock", money2(b), b < 0 ? "danger" : "hero-good"]); }
     k.push(["En rupture", rows.filter(enVue.rupture).length, "danger", tile("rupture")]);
     k.push(["Sous seuil", rows.filter(enVue.seuil).length, "warn", tile("seuil")]);
     $("#fs-kpis").innerHTML = kpiHtml(k);
@@ -6083,22 +6085,22 @@
       (admin && db.products.some((p) => p.code === r.code) ? ' <button class="btn-bic" data-fs-nom="' + esc(r.code) + '" title="Modifier le nom du produit">✏️</button>' : "") +
       (admin && (productByCode(r.code) || {}).valide === false ? ' <button class="btn small success" data-fs-valid="' + esc(r.code) + '" title="Produit créé par un CC : à valider">✓ Valider</button>' : "") +
       "</td><td>" + esc(r.categorie) +
-      '</td><td class="num admin-only">' + (r.achat != null ? moneyU(r.achat) : '<span class="muted">—</span>') + '</td><td class="num">' +
+      '</td><td class="num">' + (r.achat != null ? moneyU(r.achat) : '<span class="muted">—</span>') + '</td><td class="num">' +
       (admin && db.products.some((p) => p.code === r.code)
         ? '<input type="number" min="0" step="any" class="inline-input si-input" data-fs-pv="' + esc(r.code) + '" value="' + r.pv + '" title="Prix de vente de ' + esc(r.nom) + ' (Entrée pour valider)">'
         : num(r.pv)) +
-      '</td><td class="num admin-only">' + (r.achat != null ? '<b class="delta ' + (r.pv - r.achat < 0 ? "down" : "up") + '">' + (r.pv - r.achat > 0 ? "+" : "") + moneyU(r.pv - r.achat) + "</b>" : '<span class="muted">—</span>') +
+      '</td><td class="num">' + (r.achat != null ? '<b class="delta ' + (r.pv - r.achat < 0 ? "down" : "up") + '">' + (r.pv - r.achat > 0 ? "+" : "") + moneyU(r.pv - r.achat) + "</b>" : '<span class="muted">—</span>') +
       '</td><td class="num">' + num(r.entrees) + '</td><td class="num">' + num(r.sorties) + '</td><td class="num">' +
       (admin && scope.length === 1
         ? '<input type="number" min="0" step="any" class="inline-input si-input" data-fs-stock="' + esc(r.code) + '" value="' + r2_(r.stock) + '" title="Corriger le stock actuel de ' + esc(r.nom) + ' à ' + esc(scope[0].nom) + ' (Entrée pour valider)">'
         : "<b>" + num(r.stock) + "</b>") +
       (r.ajust ? '<span class="sub" title="Corrections de stock faites par l’administrateur">corrigé ' + (r.ajust > 0 ? "+" : "") + num(r.ajust) + "</span>" : "") +
-      '</td><td class="num admin-only">' + money2(r.valAchat) + '</td><td class="num admin-only">' + (r.achat != null ? beneStockHtml(r.valVente - r.valAchat) : '<span class="muted">—</span>') +
+      '</td><td class="num">' + money2(r.valAchat) + '</td><td class="num">' + (r.achat != null ? beneStockHtml(r.valVente - r.valAchat) : '<span class="muted">—</span>') +
       '</td><td class="num">' + money2(r.valVente) + "</td><td>" + statutBadge(r.statut) + "</td></tr>").join("")
       : '<tr><td colspan="13" class="empty">' + (q ? "Aucun produit ne correspond à la recherche." : "Aucun produit dans cette vue (" + vueLib[fsVue] + ").") + "</td></tr>";
-    $("#fs-foot").innerHTML = list.length ? '<tr class="total-row"><td></td><td><b>TOTAL' + (q ? " (recherche)" : "") + '</b></td><td></td><td class="admin-only"></td><td></td><td class="admin-only"></td><td class="num"><b>' + num(tot(list, (r) => r.entrees)) +
-      '</b></td><td class="num"><b>' + num(tot(list, (r) => r.sorties)) + '</b></td><td class="num"><b>' + num(tot(list, (r) => r.stock)) + '</b></td><td class="num admin-only"><b>' + money2(tot(list, (r) => r.valAchat)) +
-      '</b></td><td class="num admin-only">' + beneStockHtml(tot(list, (r) => r.valVente - r.valAchat), true) + '</td><td class="num"><b>' + money2(tot(list, (r) => r.valVente)) + "</b></td><td></td></tr>" : "";
+    $("#fs-foot").innerHTML = list.length ? '<tr class="total-row"><td></td><td><b>TOTAL' + (q ? " (recherche)" : "") + '</b></td><td></td><td class=""></td><td></td><td class=""></td><td class="num"><b>' + num(tot(list, (r) => r.entrees)) +
+      '</b></td><td class="num"><b>' + num(tot(list, (r) => r.sorties)) + '</b></td><td class="num"><b>' + num(tot(list, (r) => r.stock)) + '</b></td><td class="num"><b>' + money2(tot(list, (r) => r.valAchat)) +
+      '</b></td><td class="num">' + beneStockHtml(tot(list, (r) => r.valVente - r.valAchat), true) + '</td><td class="num"><b>' + money2(tot(list, (r) => r.valVente)) + "</b></td><td></td></tr>" : "";
   }
   $("#fs-search").addEventListener("input", () => renderStockFrigo(frigoScope()));
   $("#fs-kpis").addEventListener("click", (e) => { const t = e.target.closest("[data-fsv]"); if (!t) return; fsVue = t.dataset.fsv; renderStockFrigo(frigoScope()); });
@@ -6179,13 +6181,13 @@
     const lignes = c.detail ? c.detail.lignes : (db.fgLignes || []).filter((l) => l.courseId === c.id).map((l) => ({ code: l.code, nom: l.nom, qte: l.qte, transfert: l.transfert }));
     if (!lignes.length) return '<p class="muted" style="margin:0">Contenu indisponible.</p>';
     const pv = (l) => l.vente != null ? Number(l.vente) : Number((productByCode(l.code) || {}).pv || 0);
-    let h = '<table class="table fr-contenu"><thead><tr><th>Produit</th><th class="num">Quantité</th>' + (admin ? '<th class="num">Prix d’achat unitaire</th><th class="num">Total achat</th>' : "") +
+    let h = '<table class="table fr-contenu"><thead><tr><th>Produit</th><th class="num">Quantité</th>' + (true ? '<th class="num">Prix d’achat unitaire</th><th class="num">Total achat</th>' : "") +
       '<th class="num">Prix de vente</th><th class="num">Total vente</th></tr></thead><tbody>' +
       lignes.map((l) => "<tr><td>" + esc(l.nom || l.code) + (l.transfert ? ' <span class="badge mute">transfert</span>' : "") + '</td><td class="num">' + num(l.qte) + "</td>" +
-        (admin ? '<td class="num">' + moneyU(l.achat) + '</td><td class="num">' + money2(Number(l.qte) * Number(l.achat || 0)) + "</td>" : "") +
+        (true ? '<td class="num">' + moneyU(l.achat) + '</td><td class="num">' + money2(Number(l.qte) * Number(l.achat || 0)) + "</td>" : "") +
         '<td class="num">' + money2(pv(l)) + '</td><td class="num">' + money2(Number(l.qte) * pv(l)) + "</td></tr>").join("") + "</tbody>";
     const d = c.detail;
-    if (admin && d) {
+    if (d) {
       const frais = d.deplacement + d.sachet + d.autres;
       h += '<tfoot><tr class="total-row"><td><b>Total</b></td><td class="num"><b>' + num(sumBy(lignes, (l) => Number(l.qte))) + '</b></td><td></td><td class="num"><b>' + money2(d.achats) + '</b></td><td></td><td class="num"><b>' + money2(c.valeur) + "</b></td></tr>" +
         (frais > 0 ? '<tr><td colspan="6" class="muted">Frais : ' + [d.deplacement ? "déplacement " + money2(d.deplacement) : "", d.sachet ? "sachet " + money2(d.sachet) : "", d.autres ? (d.autresLib || "autres") + " " + money2(d.autres) : ""].filter(Boolean).join(" · ") +
@@ -6209,8 +6211,8 @@
     const k = (label, val, sub, cls) => '<div class="kpi ' + (cls || "") + '"><div class="label">' + label + '</div><div class="value">' + val + (sub ? "<small>" + sub + "</small>" : "") + "</div></div>";
     $("#fr-kpis").innerHTML = k("Courses (crédit vente)", money2(sumBy(courses, (c) => c.cout)), courses.length + " course" + (courses.length > 1 ? "s" : "") + " · achats + frais") +
       k("Estimation des ventes", money2(sumBy(courses, (c) => c.valeur)), "prix de vente × quantité achetée") +
-      k("Vendu en caisse", money2(sumBy(ventes, (x) => x.montant)), num(sumBy(ventes, (x) => x.qte)) + " article(s)" + (admin ? " · crédit consommé " + money2(sumBy(ventes, (x) => x.consomme)) : "")) +
-      (admin ? k("Bénéfice estimé", money2(sumBy(courses, (c) => c.valeur - c.cout)), "somme des marges des produits achetés", "hero") +
+      k("Vendu en caisse", money2(sumBy(ventes, (x) => x.montant)), num(sumBy(ventes, (x) => x.qte)) + " article(s)" + (true ? " · crédit consommé " + money2(sumBy(ventes, (x) => x.consomme)) : "")) +
+      (true ? k("Bénéfice estimé", money2(sumBy(courses, (c) => c.valeur - c.cout)), "somme des marges des produits achetés", "hero") +
         k("Retraits", money2(sumBy(retraits, (r) => r.montant)), retraits.length + " retrait" + (retraits.length > 1 ? "s" : "")) : "");
     // Concordance avec le Stock frigo (depuis le début) : achats − coût vendu ± corrections = stock au coût d'achat ; estimation − vendu ≈ stock au prix de vente
     const toutC = db.fgCourses.filter((c) => codes.includes(c.boutique)), toutV = db.fgSorties.filter((x) => codes.includes(x.boutique));
@@ -6221,11 +6223,11 @@
     // Cartes de concordance avec Opérations retirées à la demande (17/11/2026)
     $("#fr-bq-card").classList.toggle("hidden", scope.length < 2);
     if (scope.length > 1) {
-      $("#fr-bq-head").innerHTML = "<tr><th>Boutique</th><th class=\"num\">Vendu en caisse</th><th class=\"num\">Estimation des ventes</th><th class=\"num\">Crédit vente restant</th>" + (admin ? '<th class="num">Bénéfice estimé</th><th class="num">Retraits</th>' : "") + "</tr>";
+      $("#fr-bq-head").innerHTML = "<tr><th>Boutique</th><th class=\"num\">Vendu en caisse</th><th class=\"num\">Estimation des ventes</th><th class=\"num\">Crédit vente restant</th>" + (true ? '<th class="num">Bénéfice estimé</th><th class="num">Retraits</th>' : "") + "</tr>";
       $("#fr-bq").innerHTML = scope.filter((b) => db.fgCourses.some((c) => c.boutique === b.code)).map((b) => {
         const f = frigoInfo(b.code, mois);
         return "<tr><td><b>" + esc(b.nom) + '</b></td><td class="num">' + money2(f.venduMois) + '</td><td class="num">' + money2(f.estimationMois) + '</td><td class="num">' + money2(Math.max(0, f.restant)) + "</td>" +
-          (admin ? '<td class="num pos">' + money2(f.benefMois) + '</td><td class="num">' + money2(sumBy(retraits.filter((r) => r.boutique === b.code), (r) => r.montant)) + "</td>" : "") + "</tr>";
+          (true ? '<td class="num pos">' + money2(f.benefMois) + '</td><td class="num">' + money2(sumBy(retraits.filter((r) => r.boutique === b.code), (r) => r.montant)) + "</td>" : "") + "</tr>";
       }).join("") || '<tr><td colspan="6" class="empty">Aucun frigo approvisionné.</td></tr>';
       limiter3("#fr-bq", $("#fr-bq-q").value);
     }
@@ -6233,20 +6235,20 @@
     $("#fr-ventes").innerHTML = fgJoursRows(codes, mois, admin);
     $("#fr-ventes-dates").innerHTML = [...new Set([...$("#fr-ventes").querySelectorAll("tr > td:first-child")].map((td) => td.textContent.trim()).filter((t) => t && !/aucune/i.test(t)))].map((v) => '<option value="' + esc(v) + '">').join("");
     limiter3("#fr-ventes", $("#fr-ventes-q").value);
-    $("#fr-courses-head").innerHTML = "<tr><th>Date</th><th>Boutique</th><th class=\"num\">Total de la course (crédit vente)</th><th class=\"num\">Estimation des ventes</th>" + (admin ? '<th class="num">Bénéfice estimé</th>' : "") + "<th>Saisi par</th></tr>";
+    $("#fr-courses-head").innerHTML = "<tr><th>Date</th><th>Boutique</th><th class=\"num\">Total de la course (crédit vente)</th><th class=\"num\">Estimation des ventes</th>" + (true ? '<th class="num">Bénéfice estimé</th>' : "") + "<th>Saisi par</th></tr>";
     // Recherche (date au format JJ/MM/AAAA ou AAAA-MM-JJ, boutique, saisi par) ; clic sur une course = son contenu
     const qc = ($("#fr-courses-q").value || "").trim().toLowerCase();
     // Suggestions : les dates des courses (et les boutiques)
     $("#fr-courses-dates").innerHTML = [...new Set(courses.map((c) => fmtDate(c.date)).concat(courses.map((c) => boutiqueName(c.boutique))))].map((v) => '<option value="' + esc(v) + '">').join("");
     const coursesV = qc ? courses.filter((c) => (fmtDate(c.date) + " " + c.date + " " + boutiqueName(c.boutique) + " " + (c.saisiPar || "")).toLowerCase().includes(qc)) : courses;
     $("#fr-courses").innerHTML = coursesV.length ? coursesV.slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt))).map((c) => '<tr class="fr-course' + (frCourseOuverte === c.id ? " ouverte" : "") + '" data-fr-course="' + c.id + '" title="Voir le contenu de la course"><td>' + (frCourseOuverte === c.id ? "▾ " : "▸ ") + fmtDate(c.date) + "</td><td>" + esc(boutiqueName(c.boutique)) + '</td><td class="num"><b>' + money2(c.cout) + '</b></td><td class="num">' + money2(c.valeur) + "</td>" +
-      (admin ? '<td class="num pos">' + money2(c.valeur - c.cout) + "</td>" : "") + "<td>" + esc(c.saisiPar || "—") + "</td></tr>" +
-      (frCourseOuverte === c.id ? '<tr class="fr-course-detail"><td colspan="6">' + contenuCourse(c, admin) + "</td></tr>" : "")).join("")
+      (true ? '<td class="num pos">' + money2(c.valeur - c.cout) + "</td>" : "") + "<td>" + esc(c.saisiPar || "—") + "</td></tr>" +
+      (frCourseOuverte === c.id ? '<tr class="fr-course-detail"><td colspan="6">' + contenuCourse(c, true) + "</td></tr>" : "")).join("")
       : '<tr><td colspan="6" class="empty">' + (qc ? "Aucune course ne correspond à la recherche." : "Aucune course en " + esc(nomMois) + ".") + "</td></tr>";
     if (!qc) limiter3("#fr-courses", "");
-    if (admin) $("#fr-retraits").innerHTML = retraits.length ? retraits.slice().sort((a, b) => b.date.localeCompare(a.date)).map((r) => "<tr><td>" + fmtDate(r.date) + "</td><td>" + esc(boutiqueName(r.boutique)) +
+    $("#fr-retraits").innerHTML = retraits.length ? retraits.slice().sort((a, b) => b.date.localeCompare(a.date)).map((r) => "<tr><td>" + fmtDate(r.date) + "</td><td>" + esc(boutiqueName(r.boutique)) +
       '</td><td class="num"><b>' + money2(r.montant) + "</b></td><td>" + esc(r.note || "—") + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") : '<tr><td colspan="5" class="empty">Aucun retrait en ' + esc(nomMois) + ".</td></tr>";
-    if (admin) limiter3("#fr-retraits", $("#fr-retraits-q").value);
+    limiter3("#fr-retraits", $("#fr-retraits-q").value);
   }
 
   // ---------- Paramètres ----------
