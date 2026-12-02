@@ -1498,8 +1498,7 @@
   $("#brand-plus").addEventListener("click", (e) => {
     e.stopPropagation(); if (!isAdmin()) return;
     const autres = plateformes().filter((p) => p.url && p.url !== location.origin);
-    $("#plat-menu").innerHTML = autres.map((p) => '<a class="plat-item" href="' + esc(p.url) + '">➜ ' + esc(p.nom) + "</a>").join("") +
-      '<button type="button" class="plat-item" id="plat-gerer">⚙ Mes plateformes / nouvelle</button>';
+    $("#plat-menu").innerHTML = autres.map((p) => '<a class="plat-item" href="' + esc(p.url) + '">➜ ' + esc(p.nom) + "</a>").join("");
     $("#plat-menu").classList.toggle("hidden");
   });
   document.addEventListener("click", (e) => {
