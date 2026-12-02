@@ -3937,6 +3937,26 @@
       const sansCtrl = boutiquesCredit().filter((b) => hierManquant(b.code));
       if (sansCtrl.length) h += '<div class="alert-line">🌙 <span><b>Contrôle du crédit d’hier non fait</b> — ' + sansCtrl.map((b) => esc(b.nom)).join(", ") + " : recharges bloquées.</span>" +
         '<button class="btn small" data-alert-go="credit-controle|' + esc(sansCtrl[0].code) + '">Voir</button></div>';
+      // Fonds de la semaine passée non remontés (après le lundi)
+      const semP = addDays(mondayOf(today()), -7);
+      const nonRemA = new Date().getDay() !== 1 ? db.boutiques.filter((b) => b.actif && ventesDeclarees(b.code, semP, weekEnd(semP)) - sumMontant(remonteesOf(b.code, semP)) > 0.5) : [];
+      if (nonRemA.length) h += '<div class="alert-line">💰 <span><b>Fonds de la semaine du ' + fmtDate(semP) + " non remontés</b> — " +
+        nonRemA.map((b) => esc(b.nom) + " (" + money0(ventesDeclarees(b.code, semP, weekEnd(semP)) - sumMontant(remonteesOf(b.code, semP))) + ")").join(", ") + ".</span>" +
+        '<button class="btn small" data-alert-go="fonds-remonter|' + esc(nonRemA[0].code) + "|" + semP + '">Voir</button></div>';
+      // Commissions des mois passés non reversées (après le 2 du mois)
+      const comNR = Number(today().slice(8, 10)) > 2 ? boutiquesCredit().filter((b) => commissionInfo(b.code).duAncien > 0) : [];
+      if (comNR.length) h += '<div class="alert-line">📱 <span><b>Commissions des mois passés non reversées</b> — ' + comNR.map((b) => esc(b.nom) + " (" + money0(commissionInfo(b.code).duAncien) + ")").join(", ") + ".</span>" +
+        '<button class="btn small" data-alert-go="' + (comNR.length === 1 ? "com-boutique|" + esc(comNR[0].code) : "dashcom") + '">Relancer</button></div>';
+      // Dotation du frigo sans course depuis plus de 24 h
+      const dotLong = boutiquesFrigo().filter((b) => { const d = dotOuverte(b.code); return d && Date.now() - new Date(d.createdAt).getTime() > 24 * 3600 * 1000; });
+      if (dotLong.length) h += '<div class="alert-line">🧊 <span><b>Dotation du frigo sans course depuis plus de 24 h</b> — ' + dotLong.map((b) => esc(b.nom)).join(", ") + ".</span>" +
+        '<button class="btn small" data-alert-go="frigo-course|' + esc(dotLong[0].code) + '">Voir</button></div>';
+      // Bobines en rupture / bientôt épuisées
+      const bbR = db.boutiques.filter((b) => b.actif && bobinesOf(b.code).reste <= 0 && db.bobines.some((x) => x.boutique === b.code));
+      const bbF = db.boutiques.filter((b) => { const r = bobinesOf(b.code).reste; return b.actif && r > 0 && r <= BOBINE_SEUIL; });
+      if (bbR.length || bbF.length) h += '<div class="alert-line">🧻 <span><b>Bobines ' + (bbR.length ? "en rupture" : "bientôt épuisées") + "</b> — " +
+        bbR.map((b) => esc(b.nom) + " (0)").concat(bbF.map((b) => esc(b.nom) + " (" + bobinesOf(b.code).reste + ")")).join(", ") + ".</span>" +
+        '<button class="btn small" data-alert-go="bobines|' + esc((bbR[0] || bbF[0]).code) + '">Approvisionner</button></div>';
     }
     // 📝 Produits créés par un CC, en attente de validation : notification à l'admin dès la connexion
     if (me && isAdmin()) {
