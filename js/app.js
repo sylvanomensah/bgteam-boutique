@@ -1170,7 +1170,7 @@
       ["Commission du mois", money0(s((x) => x.m))],
       ["Reçue (confirmée)", money0(s((x) => x.c.recu)), "hero-good"],
       ["Déclarée, à confirmer", money0(attente), attente > 0 ? "warn" : ""],
-      ["Reste à verser", money0(reste), reste > 0 ? "danger" : "hero-good"]
+      ["Reste à verser (mois passés)", money0(reste), reste > 0 ? "danger" : "hero-good"]
     ]);
     // Demande de versement
     const dem = demandeActive(), aRelancer = scope.filter((b) => comARelancer(b.code) > 0);
@@ -4385,7 +4385,10 @@
     const com = db.crAchats.filter((x) => x.boutique === bq), vers = db.crVers.filter((x) => x.boutique === bq);
     const total = s(com, (x) => x.commission), recu = s(vers.filter((v) => v.statut === "Reçue"), (v) => v.montant), attente = s(vers.filter((v) => v.statut !== "Reçue"), (v) => v.montant);
     const avantMois = s(com.filter((x) => x.date < premierDuMois(today())), (x) => x.commission);
-    return { total, recu, attente, du: Math.max(0, total - recu), aDeclarer: Math.max(0, total - recu - attente), duAncien: Math.max(0, avantMois - recu - attente) };
+    // Ce qui est dû = commissions des MOIS PASSÉS seulement (reversées le 1er ou le 2 du mois suivant).
+    // La commission du mois en cours (ex. recharge faite le 1er ou le 2) sera due le mois prochain : elle ne gonfle pas le reversement.
+    const aDecl = Math.max(0, avantMois - recu - attente);
+    return { total, recu, attente, enCours: Math.max(0, total - avantMois), du: Math.max(0, avantMois - recu), aDeclarer: aDecl, duAncien: aDecl };
   }
   // Clôtures du soir
   function soldeLe(bq, op, d) { const r = db.crSoldes.find((x) => x.boutique === bq && x.op === op && x.date === d); return r ? r.solde : null; }
@@ -4594,7 +4597,7 @@
     // Plusieurs boutiques : détail du solde de chacune (le versement se déclare boutique par boutique)
     const parBq = codes.length > 1 ? codes.map((c) => ({ c, du: commissionInfo(c).du || 0, att: commissionInfo(c).attente || 0 })).filter((x) => x.du > 0 || x.att > 0).sort((a, b) => b.du - a.du) : [];
     $("#cv-solde").innerHTML = '<div class="com-big ' + (ci.du > 0 ? "due" : "ok") + '"><span>Solde à reverser à ce jour' + (codes.length > 1 ? " — toutes les boutiques" : "") + "</span><b>" + money0(ci.du || 0) + "</b>" +
-      "<small>toutes les commissions pas encore reversées, quel que soit le mois</small></div>" +
+      "<small>commissions des mois passés pas encore reversées" + (ci.enCours ? " · la commission du mois en cours (" + money0(ci.enCours) + ") sera à reverser le 1er ou le 2 du mois prochain" : "") + "</small></div>" +
       (ci.attente ? '<div class="info-row"><span>dont versé, en attente de validation</span><span>' + money0(ci.attente) + "</span></div>" : "") +
       '<div class="info-row"><span>' + logoOp("YAS", true) + " commission de " + esc(fmtMonth(moisCom + "-01")) + "</span><b>" + money0(mAll.y) + "</b></div>" +
       '<div class="info-row"><span>' + logoOp("MOOV", true) + " commission de " + esc(fmtMonth(moisCom + "-01")) + "</span><b>" + money0(mAll.m) + "</b></div>" +
@@ -4804,11 +4807,11 @@
   function demandeActive() { const m = today().slice(0, 7); return db.crDemandes.filter((d) => String(d.createdAt).slice(0, 7) === m).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0] || null; }
   // Commission que la boutique doit encore verser (notification) : automatiquement à partir du 1er pour les mois passés,
   // et tout ce qui reste quand une demande est active. Déjà déclarée = plus de notification.
-  function comARelancer(bq) { const c = commissionInfo(bq); return c.duAncien > 0 ? c.duAncien + (demandeActive() ? Math.max(0, c.aDeclarer - c.duAncien) : 0) : demandeActive() ? c.aDeclarer : 0; }
+  function comARelancer(bq) { return commissionInfo(bq).duAncien; }
   // Reversement ouvert le 1er et le 2 du mois, ou sur demande du gestionnaire des commissions
   function versementOuvert() { return Number(today().slice(8, 10)) <= 2 || !!demandeActive(); }
   // Montant proposé : commission des mois écoulés pour un CC (tout ce qui reste si une demande est active), tout ce qui reste pour l'admin
-  function resteAVerser(bq) { if (!bq) return 0; const c = commissionInfo(bq); return isAdmin() || demandeActive() ? c.aDeclarer : c.duAncien; }
+  function resteAVerser(bq) { return bq ? commissionInfo(bq).aDeclarer : 0; }
   function majPreviewCredit(bq) {
     const m = Number($("#cr-montant").value) || 0;
     $("#cr-preview").innerHTML = !bq ? (isAdmin() ? "Choisissez une boutique dans le filtre pour enregistrer une recharge." : "Vous n'êtes affecté à aucune boutique.")
