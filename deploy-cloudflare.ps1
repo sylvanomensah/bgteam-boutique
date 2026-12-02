@@ -1,6 +1,6 @@
 ﻿# Publie le site sur Cloudflare (Worker "bgteam-boutique", fichiers statiques).
 # Prérequis : Node.js + wrangler (npm install -g wrangler) et "wrangler login".
-# Copie indépendante : .deploy-cloudflare.ps1 -Worker "nom-du-worker" -Config "cheminconfig.js"
+# Copie indépendante : ./deploy-cloudflare.ps1 -Worker "nom-du-worker" -Config "chemin/config.js"
 param([string]$Worker = "bgteam-boutique", [string]$Config = "")
 $ErrorActionPreference = "Stop"
 $src = $PSScriptRoot
@@ -24,7 +24,7 @@ $appf = Join-Path $site "js\app.js"
 [IO.File]::WriteAllText($appf, [IO.File]::ReadAllText($appf, [Text.Encoding]::UTF8).Replace('"__APP_VERSION__"', "`"$v`""), $utf8)
 $swf = Join-Path $site "sw.js"
 [IO.File]::WriteAllText($swf, [IO.File]::ReadAllText($swf).Replace('const CACHE = "bgteam-v1";', "const CACHE = `"bgteam-$v`";"), $utf8)
-if ($Config) { Copy-Item $Config (Join-Path $site "jsconfig.js") -Force }
+if ($Config) { Copy-Item $Config (Join-Path (Join-Path $site "js") "config.js") -Force }
 Write-Host "Version : $v  ->  $Worker"
 Push-Location $stage
 try {
