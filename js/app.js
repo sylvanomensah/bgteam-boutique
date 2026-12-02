@@ -3883,7 +3883,7 @@
         '<button class="btn small success" data-prop-achat="' + esc(bqp) + '">📄 Télécharger la liste (PDF)</button></div>';
     }
     // 🧊 Seuil de réapprovisionnement atteint : alerte au gestionnaire du frigo (l'admin l'a dans le tableau de bord)
-    if (me && !isAdmin() && canFrigoDotation()) {
+    if (me && canFrigoDotation()) { // admin compris
       const bas = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).seuilAtteint && !dotOuverte(b.code));
       if (bas.length) h += '<div class="alert-line">🧊 <span><b>Frigo à réapprovisionner</b> — ' + bas.map((b) => esc(b.nom) + " (" + stockFrigoTxt(b.code) + ")").join(", ") +
         " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter.</span>" + bas.map((b) => '<button class="btn small" data-alert-go="frigo-doter|' + esc(b.code) + '">Doter ' + (bas.length > 1 ? esc(b.nom) : "") + "</button>").join(" ") + "</div>";
@@ -3920,10 +3920,23 @@
       else if (false) h += '<div class="alert-line">🎲 <span><b>Surplus 1er Bet du jour à déclarer</b> — indiquez le surplus d’aujourd’hui.</span><button class="btn small" data-view-link="bet">Déclarer</button></div>';
     }
     // Gestionnaire des commissions : versements déclarés à confirmer
-    if (me && !isAdmin() && canGererCom()) {
+    if (me && canGererCom()) { // admin compris
       const att = db.crVers.filter((v) => v.statut !== "Reçue");
       if (att.length) h += '<div class="alert-line">💸 <span><b>' + att.length + " versement" + (att.length > 1 ? "s" : "") + " de commission à confirmer</b> — " + money0(sumBy(att, (v) => v.montant)) +
         " déclarés. Confirmez dès que l'argent est arrivé sur votre portable.</span>" + '<button class="btn small" data-alert-go="com-confirmer|' + esc(att.length === 1 ? att[0].boutique : "ALL") + "|" + esc(att.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0].id) + '">Confirmer</button></div>';
+    }
+    // 👑 Administrateur : remontées de fonds à valider + écarts au contrôle du crédit (actions qui lui reviennent)
+    if (me && isAdmin()) {
+      const remAV = db.remontees.filter((x) => x.statut !== "Reçue");
+      if (remAV.length) { const bqs = [...new Set(remAV.map((x) => x.boutique))];
+        h += '<div class="alert-line">💰 <span><b>' + remAV.length + " remontée" + (remAV.length > 1 ? "s" : "") + " de fonds à valider</b> — " + money0(sumMontant(remAV)) + " (" + bqs.map((b) => esc(boutiqueName(b))).join(", ") +
+          "). Vérifiez le reçu, puis validez.</span>" + '<button class="btn small" data-alert-go="fonds-valider|' + esc(bqs.length === 1 ? bqs[0] : "ALL") + '">Valider</button></div>'; }
+      const anoms = anomaliesCredit(boutiquesCredit().map((b) => b.code), addDays(today(), -7));
+      if (anoms.length) h += '<div class="alert-line">📱 <span><b>Écart au contrôle du crédit</b> — ' + anoms.slice(0, 4).map((a) => esc(boutiqueName(a.bq)) + " " + a.op + " le " + fmtDate(a.date) + " : " + ecartTxt(a)).join(" · ") +
+        "</span>" + '<button class="btn small" data-alert-go="credit-ecart|' + esc(anoms[0].bq) + "|" + anoms[0].date + '">Voir et corriger</button></div>';
+      const sansCtrl = boutiquesCredit().filter((b) => hierManquant(b.code));
+      if (sansCtrl.length) h += '<div class="alert-line">🌙 <span><b>Contrôle du crédit d’hier non fait</b> — ' + sansCtrl.map((b) => esc(b.nom)).join(", ") + " : recharges bloquées.</span>" +
+        '<button class="btn small" data-alert-go="credit-controle|' + esc(sansCtrl[0].code) + '">Voir</button></div>';
     }
     // 📝 Produits créés par un CC, en attente de validation : notification à l'admin dès la connexion
     if (me && isAdmin()) {
