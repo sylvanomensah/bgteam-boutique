@@ -2018,3 +2018,22 @@ language sql stable security definer set search_path = public as $$
   cross join lateral jsonb_array_elements(d.lignes) l
   where public.is_member() and (public.is_global() or public.can_frigo_dotation() or public.can_gerer_commissions() or c.boutique = public.my_boutique());
 $$;
+
+-- Bobines : téléphones des CC chargés de l'approvisionnement (Bobines : gestion), pour se prévenir entre eux par WhatsApp
+create or replace function public.contacts_bobines() returns table (cc text, telephone text)
+language sql stable security definer set search_path = public as $$
+  select c.code, coalesce(f.telephone, '')
+  from public.ccs c left join public.rh_fiches f on f.cc = c.code
+  where c.actif and c.bobines = 'gestion'
+    and (public.is_admin() or coalesce((public.my_cc()).bobines, '') = 'gestion');
+$$;
+revoke all on function public.contacts_bobines() from public, anon;
+grant execute on function public.contacts_bobines() to authenticated;
+-- Notifications vertes (tâches faites) : « vu jusqu'à » de chaque utilisateur, valable sur tous ses appareils
+create table if not exists public.notif_vus (
+  user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  vu_le timestamptz not null default now()
+);
+alter table public.notif_vus enable row level security;
+drop policy if exists notif_vus_own on public.notif_vus;
+create policy notif_vus_own on public.notif_vus for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());

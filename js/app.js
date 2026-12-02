@@ -136,6 +136,8 @@
     const crDemandes = await fetchAll("credit_demandes", "created_at").catch(() => []);
     // Contacts des CC « Contrôle Crédit » (téléphone de la fiche RH) : la base ne répond qu'à l'admin et au gestionnaire des commissions
     const crContacts = await sb.rpc("contacts_credit").then((r) => (r.error ? [] : r.data || []), () => []);
+    const bbContacts = await sb.rpc("contacts_bobines").then((r) => (r.error ? [] : r.data || []), () => []);
+    const notifVu = await sb.from("notif_vus").select("vu_le").maybeSingle().then((r) => (r.error || !r.data ? "" : r.data.vu_le), () => "");
     // Frigo : courses et ventes visibles par la boutique ; détail des courses (prix d'achat) et retraits : admin
     const [fgCourses, fgDetails, fgVentes, fgRetraits, fgDotations] = await Promise.all([
       fetchAll("frigo_courses", "created_at"),
@@ -232,6 +234,8 @@
       fgAjust: (fgAjust || []).map((x) => ({ id: x.id, boutique: x.boutique, code: x.code, qte: Number(x.qte) || 0, coutUnit: x.cout_unit == null ? null : Number(x.cout_unit), date: x.date, note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
       fgRetraits: fgRetraits.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant), note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
       crContacts: (crContacts || []).map((x) => ({ cc: String(x.cc), boutique: x.boutique || "", tel: x.telephone || "" })),
+      bbContacts: (bbContacts || []).map((x) => ({ cc: String(x.cc), tel: x.telephone || "" })),
+      notifVu: notifVu || "",
       crDemandes: (crDemandes || []).map((x) => ({ id: x.id, createdAt: x.created_at, demandeur: x.demandeur || "" })),
       crAjust: crAjust.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, op: x.operateur, montant: Number(x.montant), note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
       crVentes: crVentes.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, op: x.operateur, montant: Number(x.montant), cc: x.cc ? String(x.cc) : "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
@@ -1433,15 +1437,18 @@
     });
     return out.filter((x) => x.at).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   }
+  function tachesFaitesPourMoi() {
+    if (isAdmin()) return tachesFaitesCc();
+    if (bobinesDroit() === "gestion") return tachesFaitesCc().filter((x) => x.txt.startsWith("🧻"));
+    return [];
+  }
   // « Vu jusqu'à » : enregistré dans la BASE (réglages), donc valable sur tous les appareils :
   // une fois vu sur un appareil, c'est fini partout (bouton OK, ou automatiquement à la connexion suivante)
   let vuJusquaSession = null, vuEnregistre = false, monVu = "";
-  const vuServeur = () => { const o = (db.settings.ordreBlocs || {})._faitsVu || {}; return (me && o[me.id]) || ""; };
+  const vuServeur = () => { const o = (db.settings.ordreBlocs || {})._faitsVu || {}; const a = db.notifVu || "", b = (me && o[me.id]) || ""; return a > b ? a : b; };
   async function enregistrerVu(iso) {
-    monVu = iso;
-    const tout = { ...(db.settings.ordreBlocs || {}) }; tout._faitsVu = { ...(tout._faitsVu || {}), [me.id]: iso };
-    db.settings.ordreBlocs = tout;
-    await sb.from("settings").update({ ordre_blocs: tout }).eq("id", 1);
+    monVu = iso; db.notifVu = iso;
+    await sb.from("notif_vus").upsert({ user_id: me.id, vu_le: iso }, { onConflict: "user_id" });
   }
   function adminVuJusqua() {
     const srv = vuServeur();
@@ -3971,9 +3978,9 @@
         " déclarés. Confirmez dès que l'argent est arrivé sur votre portable.</span>" + '<button class="btn small" data-alert-go="com-confirmer|' + esc(att.length === 1 ? att[0].boutique : "ALL") + "|" + esc(att.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))[0].id) + '">Confirmer</button></div>';
     }
     // ✅ Administrateur : tâches faites par les CC depuis sa dernière visite (en vert ; disparaît une fois vue)
-    if (me && isAdmin()) {
-      const faits = tachesFaitesCc().filter((x) => x.at > adminVuJusqua());
-      if (faits.length) h += '<div class="alert-line ok">✅ <span><b>' + faits.length + " tâche" + (faits.length > 1 ? "s faites" : " faite") + " par les CC</b><br>" +
+    if (me) {
+      const faits = tachesFaitesPourMoi().filter((x) => x.at > adminVuJusqua());
+      if (faits.length) h += '<div class="alert-line ok">✅ <span><b>' + faits.length + " tâche" + (faits.length > 1 ? "s faites" : " faite") + (isAdmin() ? " par les CC" : " par vos collègues") + "</b><br>" +
         faits.slice(0, 8).map((x) => x.txt + ' <small class="muted">· ' + new Date(x.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + "</small>").join("<br>") +
         (faits.length > 8 ? "<br>… et " + (faits.length - 8) + " autre(s)" : "") + "</span>" + '<button class="btn small success" data-faits-vu>OK, vu</button></div>';
     }
@@ -4011,8 +4018,8 @@
       if (bbR.length || bbF.length) {
         const liste = bbR.map((b) => b.nom + " (plus de bobine)").concat(bbF.map((b) => b.nom + " (" + bobinesOf(b.code).reste + " restante" + (bobinesOf(b.code).reste > 1 ? "s" : "") + ")"));
         // CC chargés de l'approvisionnement (Bobines : gestion) avec leur téléphone (fiche RH)
-        const gestBb = isAdmin() ? db.settings.ccList.filter((c) => c.actif && c.bobines === "gestion") : [];
-        const telDe = (cc) => { const f = (db.fiches || []).find((x) => String(x.cc) === String(cc)); return f ? f.telephone || "" : ""; };
+        const gestBb = db.settings.ccList.filter((c) => c.actif && c.bobines === "gestion" && String(c.code) !== String(me.cc || ""));
+        const telDe = (cc) => { const k = (db.bbContacts || []).find((x) => x.cc === String(cc)); if (k && k.tel) return k.tel; const f = (db.fiches || []).find((x) => String(x.cc) === String(cc)); return f ? f.telephone || "" : ""; };
         const wa = gestBb.map((c) => { const tel = telDe(c.code), nom = ccName(c.code);
           const msg = "Bonjour " + civiliteNom(c.code) + ", merci d'approvisionner en bobines : " + liste.join(", ") + ". Enregistrez ensuite l'approvisionnement dans l'application BGTEAM. Merci.";
           return tel ? '<a class="btn small btn-prevenir" target="_blank" rel="noopener" href="' + esc(lienWhatsApp(tel, msg)) + '">📲 Prévenir ' + esc(nom) + "</a>"
