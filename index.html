@@ -358,7 +358,7 @@
         <div class="table-wrap">
           <table class="table">
             <thead><tr>
-              <th>Date</th><th>Heure</th><th>Produit</th><th class="num">Quantité</th><th class="num">Prix de vente global</th><th class="num" title="Prix de vente − prix d'achat">Bénéfice</th>
+              <th>Date</th><th>Heure</th><th>Produit</th><th class="num">Quantité</th><th class="num">Prix de vente global</th><th class="num admin-only" title="Prix de vente − prix d'achat">Bénéfice</th>
               <th>CC</th><th>Boutique</th><th class="num">Ticket</th><th>Validation</th><th></th>
             </tr></thead>
             <tbody id="v-rows"></tbody>
@@ -418,7 +418,7 @@
       <h1>Stock &amp; catalogue</h1>
       <div class="card filterbar">
         <label style="min-width:280px">Boutique<select id="s-boutique"></select></label>
-        <p class="hint explication" style="margin:0">STOCK ACTUEL = Stock initial + Entrées validées − Ventes validées − Stock transféré au frigo (les ventes des produits du frigo sortent du Stock frigo). Le stock initial se saisit par boutique : choisissez une boutique, puis modifiez la colonne « Stock initial » (Entrée pour valider).</p>
+        <p class="hint explication admin-only" style="margin:0">STOCK ACTUEL = Stock initial + Entrées validées − Ventes validées − Stock transféré au frigo (les ventes des produits du frigo sortent du Stock frigo). Le stock initial se saisit par boutique : choisissez une boutique, puis modifiez la colonne « Stock initial » (Entrée pour valider).</p>
       </div>
       <div class="kpis" id="stock-kpis"></div>
       <div class="card">
@@ -430,9 +430,9 @@
         <div class="table-wrap">
           <table class="table">
             <thead><tr>
-              <th>Code</th><th>Désignation</th><th>Catégorie</th><th class="num">Coût moyen</th><th class="num">Dernier achat</th><th class="num">PU vente</th><th class="num" title="Prix de vente − coût moyen d'achat">Bénéfice / unité</th>
-              <th class="num">Stock initial</th><th class="num">Entrées</th><th class="num">Ventes</th>
-              <th class="num">Stock actuel</th><th class="num" title="Stock actuel × coût moyen d'achat">Prix d'achat</th><th class="num" title="Prix de vente − prix d'achat du stock">Bénéfice</th><th class="num" title="Stock actuel × PU vente">Prix de vente</th><th>Statut</th><th class=""></th>
+              <th>Code</th><th>Désignation</th><th>Catégorie</th><th class="num admin-only">Coût moyen</th><th class="num admin-only">Dernier achat</th><th class="num admin-only">PU vente</th><th class="num admin-only" title="Prix de vente − coût moyen d'achat">Bénéfice / unité</th>
+              <th class="num admin-only">Stock initial</th><th class="num admin-only">Entrées</th><th class="num admin-only">Ventes</th>
+              <th class="num">Stock actuel</th><th class="num admin-only" title="Stock actuel × coût moyen d'achat">Prix d'achat</th><th class="num admin-only" title="Prix de vente − prix d'achat du stock">Bénéfice</th><th class="num" title="Stock actuel × PU vente">Prix de vente</th><th>Statut</th><th class="admin-only"></th>
             </tr></thead>
             <tbody id="s-rows"></tbody>
             <tfoot id="s-foot"></tfoot>
@@ -469,7 +469,7 @@
           <table class="table course-lines">
             <thead><tr>
               <th>Produit</th><th class="num">Quantité</th><th class="num">Prix total payé</th><th class="num">Prix d'achat unitaire</th>
-              <th class="num">Prix de vente</th><th class="num">Marge unitaire</th><th></th>
+              <th class="num">Prix de vente</th><th class="num admin-only">Marge unitaire</th><th></th>
             </tr></thead>
             <tbody id="co-lines"></tbody>
           </table>
@@ -514,7 +514,7 @@
         <div class="seg fd-activite" id="fd-activite"><button type="button" data-act="frigo" class="active">🧊 Frigo</button><button type="button" data-act="credit">📱 Crédit</button><button type="button" data-act="tresor" class="tresor-btn hidden">🏦 Trésor</button></div>
         <label>Boutique<select id="fd-boutique"></select></label>
         <label>Mois<input type="month" id="fd-mois"></label>
-        <div class="fd-mini" id="fd-mini"></div>
+        <div class="fd-mini admin-only" id="fd-mini"></div>
         <p class="hint explication" style="margin:0">Chaque lundi, le CC chargé des entrées remonte les fonds de vente de la semaine écoulée (lundi → dimanche). Ils sont comparés aux ventes déclarées dans l'application.</p>
       </div>
       <div id="fd-credit-zone" class="hidden"></div>
@@ -625,7 +625,7 @@
       </div>
 
       <!-- Journal des mouvements : retiré à la demande (14/11/2026) ; enlever « hidden » pour le remettre -->
-      <div class="card hidden" id="fd-journal-card">
+      <div class="card admin-only hidden" id="fd-journal-card">
         <h2 id="fd-journal-title">Journal des mouvements</h2>
         <div class="table-wrap"><table class="table">
           <thead><tr><th>Date</th><th>Boutique</th><th>Opération</th><th class="num">Ventes</th><th class="num">Solde bénéfice</th><th></th></tr></thead>
@@ -866,9 +866,9 @@
           <div class="table-wrap">
             <table class="table no-cards fs-table">
               <thead><tr>
-                <th>Code</th><th>Désignation</th><th>Catégorie</th><th class="num" title="Prix d'achat unitaire de la dernière course">Dernier achat</th><th class="num">PU vente</th><th class="num" title="PU vente − dernier prix d'achat">Bénéfice / unité</th>
+                <th>Code</th><th>Désignation</th><th>Catégorie</th><th class="num admin-only" title="Prix d'achat unitaire de la dernière course">Dernier achat</th><th class="num">PU vente</th><th class="num admin-only" title="PU vente − dernier prix d'achat">Bénéfice / unité</th>
                 <th class="num">Entrées (courses)</th><th class="num">Ventes (caisse)</th>
-                <th class="num">Stock actuel</th><th class="num" title="Stock actuel × dernier prix d'achat">Prix d'achat</th><th class="num" title="Prix de vente − prix d'achat du stock">Bénéfice</th><th class="num" title="Stock actuel × PU vente">Prix de vente</th><th>Statut</th>
+                <th class="num">Stock actuel</th><th class="num admin-only" title="Stock actuel × dernier prix d'achat">Prix d'achat</th><th class="num admin-only" title="Prix de vente − prix d'achat du stock">Bénéfice</th><th class="num" title="Stock actuel × PU vente">Prix de vente</th><th>Statut</th>
               </tr></thead>
               <tbody id="fs-rows"></tbody>
               <tfoot id="fs-foot"></tfoot>
@@ -909,7 +909,7 @@
             <tbody id="fr-courses"></tbody>
           </table></div>
         </div>
-        <div class="card">
+        <div class="card admin-only">
           <div class="toolbar"><h2 style="margin-right:auto">Retraits</h2><input id="fr-retraits-q" type="search" class="fr-q" placeholder="Rechercher un retrait…"></div>
           <div class="table-wrap"><table class="table">
             <thead><tr><th>Date</th><th>Boutique</th><th class="num">Montant</th><th>Note</th><th>Saisi par</th></tr></thead>
@@ -939,12 +939,12 @@
           <div class="hidden" id="fr-detail">
           <p class="hint" style="margin:0 0 10px" id="fr-calc"></p>
           <div class="table-wrap hidden" id="fr-multi-wrap"><table class="table">
-            <thead><tr><th>Boutique</th><th class="num">Dotations de la semaine</th><th class="num">Crédit restant (fin de semaine)</th><th class="num">Coût d'achat vendu</th><th class="num">Bénéfice généré</th><th class="num">Total à reverser</th><th class="num">Reçu</th><th class="num">Solde de la semaine</th><th class="num">Reliquat semaines précédentes</th></tr></thead>
+            <thead><tr><th>Boutique</th><th class="num">Dotations de la semaine</th><th class="num">Crédit restant (fin de semaine)</th><th class="num">Coût d'achat vendu</th><th class="num admin-only">Bénéfice généré</th><th class="num">Total à reverser</th><th class="num">Reçu</th><th class="num">Solde de la semaine</th><th class="num">Reliquat semaines précédentes</th></tr></thead>
             <tbody id="fr-multi"></tbody>
           </table></div>
           <h3 class="sub-title" id="fr-fiche-titre">🗓 Fiche de reversement du lundi — par boutique et par collaborateur</h3>
           <div class="table-wrap"><table class="table">
-            <thead><tr><th>Boutique</th><th>Collaborateur</th><th class="num">Coût d'achat vendu</th><th class="num">Bénéfice réalisé</th><th class="num">Montant attendu</th><th class="num">Montant reçu</th><th class="num">Reliquat</th><th>État</th></tr></thead>
+            <thead><tr><th>Boutique</th><th>Collaborateur</th><th class="num">Coût d'achat vendu</th><th class="num admin-only">Bénéfice réalisé</th><th class="num">Montant attendu</th><th class="num">Montant reçu</th><th class="num">Reliquat</th><th>État</th></tr></thead>
             <tbody id="fr-fiches"></tbody>
           </table></div>
           </div>
@@ -976,7 +976,7 @@
             <h3 class="sub-title">Produits achetés — recopiez le reçu du marché</h3>
             <div class="table-wrap">
               <table class="table course-lines">
-                <thead><tr><th>Produit</th><th class="num">Quantité</th><th class="num">Prix total payé</th><th class="num">Prix d'achat unitaire</th><th class="num">Prix de vente</th><th class="num">Marge unitaire</th><th></th></tr></thead>
+                <thead><tr><th>Produit</th><th class="num">Quantité</th><th class="num">Prix total payé</th><th class="num">Prix d'achat unitaire</th><th class="num">Prix de vente</th><th class="num admin-only">Marge unitaire</th><th></th></tr></thead>
                 <tbody id="fc-lines"></tbody>
               </table>
             </div>
@@ -1022,7 +1022,7 @@
           </table></div>
           <h3 class="sub-title">Courses</h3>
           <div id="fh-courses"></div>
-          <div class="">
+          <div class="admin-only">
             <h3 class="sub-title">Retraits</h3>
             <div class="table-wrap"><table class="table">
               <thead><tr><th>Date</th><th>Boutique</th><th class="num">Montant</th><th>Note</th><th>Saisi par</th><th></th></tr></thead>
