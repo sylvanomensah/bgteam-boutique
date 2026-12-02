@@ -2002,3 +2002,17 @@ alter table public.settings add column if not exists ordre_blocs jsonb not null 
 drop policy if exists credit_achats_update on public.credit_achats;
 create policy credit_achats_update on public.credit_achats for update to authenticated using (public.is_admin()) with check (public.is_admin());
 
+
+-- Prix d'achat des lignes de course du frigo : admin, CC qui dote le frigo, et CC qui fait les courses (sa boutique)
+create or replace function public.frigo_stock_lignes() returns table (
+  course_id uuid, boutique text, date date, created_at timestamptz, code text, nom text, qte numeric, achat numeric, transfert boolean)
+language sql stable security definer set search_path = public as $$
+  select c.id, c.boutique, c.date, c.created_at, l ->> 'code', l ->> 'nom', (l ->> 'qte')::numeric,
+         case when public.is_admin() or public.can_frigo_dotation() or (public.can_entrees() and c.boutique = public.my_boutique())
+              then (l ->> 'achat')::numeric end,
+         coalesce((l ->> 'transfert')::boolean, false)
+  from public.frigo_courses c
+  join public.frigo_courses_details d on d.course_id = c.id
+  cross join lateral jsonb_array_elements(d.lignes) l
+  where public.is_member() and (public.is_global() or public.can_frigo_dotation() or public.can_gerer_commissions() or c.boutique = public.my_boutique());
+$$;
