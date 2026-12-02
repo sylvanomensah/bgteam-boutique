@@ -1638,7 +1638,9 @@ begin
   end if;
   -- deux versements simultanés ne doivent pas dépasser ensemble la commission due
   perform pg_advisory_xact_lock(hashtext('credit_vers:' || new.boutique));
-  select coalesce((select sum(commission) from public.credit_achats where boutique = new.boutique), 0)
+  -- commission due = commissions des MOIS PASSÉS seulement (celle du mois en cours sera due le mois prochain)
+  select coalesce((select sum(commission) from public.credit_achats where boutique = new.boutique
+                     and date < date_trunc('month', now() at time zone 'Africa/Lome')::date), 0)
        - coalesce((select sum(montant) from public.credit_versements where boutique = new.boutique), 0) into v_du;
   if new.montant > v_du then raise exception 'Le versement (% F) dépasse la commission encore due (% F)', new.montant, greatest(v_du, 0); end if;
   return new;
