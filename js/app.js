@@ -1161,7 +1161,12 @@
     const s = (f) => infos.reduce((a, x) => a + f(x), 0);
     const reste = s((x) => x.c.aDeclarer), attente = s((x) => x.c.attente);
     $("#dc-kpis").innerHTML = kpiHtml([
-      [sel.value === "ALL" ? "Commissions — toutes les boutiques" : "Commissions — " + esc(scope[0] ? scope[0].nom : ""), money0(s((x) => x.c.total)), "", 'title="Total des commissions gagnées sur les recharges"'],
+      [(sel.value === "ALL" ? "Commissions — toutes les boutiques" : "Commissions — " + esc(scope[0] ? scope[0].nom : "")) + " (tous les mois)", money0(s((x) => x.c.total)) + (() => {
+        // détail par mois pour savoir d'où vient le total
+        const pm = {}; db.crAchats.filter((x) => codes.includes(x.boutique)).forEach((x) => { const k = String(x.date).slice(0, 7); pm[k] = (pm[k] || 0) + (Number(x.commission) || 0); });
+        const l = Object.keys(pm).sort().filter((k) => pm[k] > 0);
+        return l.length ? '<span class="sub">' + l.map((k) => esc(fmtMonth(k + "-01")) + " : " + money0(pm[k])).join(" · ") + "</span>" : "";
+      })(), "", 'title="Total des commissions gagnées sur les recharges, tous mois confondus"'],
       ["Commission du mois", money0(s((x) => x.m))],
       ["Reçue (confirmée)", money0(s((x) => x.c.recu)), "hero-good"],
       ["Déclarée, à confirmer", money0(attente), attente > 0 ? "warn" : ""],
