@@ -7,6 +7,13 @@
   // Garde-fou de version : la page et le programme doivent venir de la même mise en ligne.
   // Sinon (ancien programme ressorti du cache hors ligne), on vide le cache et on recharge une fois.
   const APP_VERSION = "__APP_VERSION__";
+  // Plateforme (copie indépendante) : nom, logo et sous-titre de la config, dès la page de connexion
+  (function marquePlateforme() {
+    const C = window.APP_CONFIG || {};
+    if (C.nom) { document.title = C.nom; document.querySelectorAll(".brand strong").forEach((x) => { x.textContent = C.nom; }); }
+    if (C.logo) document.querySelectorAll(".brand .logo").forEach((x) => { x.textContent = C.logo; });
+    if (C.sousTitre) document.querySelectorAll(".brand small").forEach((x) => { x.textContent = C.sousTitre; });
+  })();
   (function checkVersion() {
     const meta = document.querySelector('meta[name="app-version"]');
     const pageV = meta ? meta.content : APP_VERSION;
