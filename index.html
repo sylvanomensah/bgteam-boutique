@@ -106,6 +106,7 @@
         <strong id="brand-name">BGTeam</strong>
         <small>Gestion de boutique</small>
       </div>
+      <button type="button" class="brand-plus admin-only" id="brand-plus" title="Mes plateformes / créer une nouvelle plateforme">+</button>
     </div>
     <nav id="nav">
       <button data-view="dashboard" class="need-dash"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Tableau de bord</span></button>
@@ -1522,6 +1523,21 @@
         <button class="btn" value="non">Annuler</button>
         <button class="btn danger" value="oui" id="pin-ok">Valider</button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- Plateformes (admin) : copies indépendantes de l'application, chacune avec son nom, son adresse et sa base -->
+  <dialog id="plat-dialog">
+    <form method="dialog">
+      <h2>🏢 Mes plateformes</h2>
+      <div id="plat-liste"></div>
+      <h3 class="sub-title">➕ Nouvelle plateforme</h3>
+      <p class="hint">Une copie indépendante de l'application : sa propre adresse, sa propre base de données, ses boutiques et ses CC. Choisissez son nom ; la plateforme est ensuite créée et mise en ligne par votre assistant.</p>
+      <div class="form">
+        <label>Nom de la plateforme<input id="plat-nom" placeholder="Ex. : SHALOM SHOP"></label>
+        <label>Sous-titre<input id="plat-sous" placeholder="Ex. : Gestion de boutique"></label>
+      </div>
+      <div class="actions"><button class="btn" value="non">Fermer</button><button type="button" class="btn primary" id="plat-creer">Demander la création</button></div>
     </form>
   </dialog>
 

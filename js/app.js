@@ -964,6 +964,7 @@
     if (!canView(view)) return show(view); // droit retiré en direct : on quitte la page
     try { renderAppAlert(); } catch (e) { /* jamais bloquant */ }
     $("#brand-name").textContent = db.settings.nom;
+    if (window.APP_CONFIG && window.APP_CONFIG.sousTitre) document.querySelectorAll(".brand small").forEach((x) => { x.textContent = window.APP_CONFIG.sousTitre; });
     document.title = db.settings.nom + " — Boutique";
     ({
       dashboard: renderDashboard, caisse: renderCaisse, ventes: renderVentes, stats: renderStats,
@@ -1466,6 +1467,33 @@
     vuJusquaSession = new Date().toISOString();
     enregistrerVu(vuJusquaSession).catch(() => {});
     e.target.closest(".alert-line").remove();
+  });
+  // 🏢 Plateformes (admin) : liste enregistrée dans les réglages (settings.ordre_blocs._plateformes)
+  const plateformes = () => ((db.settings.ordreBlocs || {})._plateformes || []);
+  async function enregistrerPlateformes(l) {
+    const tout = { ...(db.settings.ordreBlocs || {}), _plateformes: l }; db.settings.ordreBlocs = tout;
+    chk(await sb.from("settings").update({ ordre_blocs: tout }).eq("id", 1));
+  }
+  function renderPlateformes() {
+    const ici = { nom: db.settings.nom || "BGTeam", url: location.origin, statut: "en ligne", ici: true };
+    const l = [ici].concat(plateformes().filter((p) => p.url !== location.origin));
+    $("#plat-liste").innerHTML = l.map((p, i) => '<div class="info-row"><span><b>' + esc(p.nom) + "</b>" + (p.sous ? ' <small class="muted">' + esc(p.sous) + "</small>" : "") + (p.ici ? ' <span class="badge ok">vous êtes ici</span>' : "") + "</span><span>" +
+      (p.url && !p.ici ? '<a class="btn small" href="' + esc(p.url) + '" target="_blank" rel="noopener">Ouvrir</a> ' : "") +
+      (p.statut === "en ligne" ? "" : '<span class="badge warn">⏳ ' + esc(p.statut || "demandée") + "</span> ") +
+      (!p.ici ? '<button type="button" class="btn small danger" data-plat-del="' + (i - 1) + '">✕</button>' : "") + "</span></div>").join("");
+  }
+  $("#brand-plus").addEventListener("click", () => { if (!isAdmin()) return; renderPlateformes(); $("#plat-dialog").showModal(); });
+  $("#plat-creer").addEventListener("click", (e) => {
+    const nom = $("#plat-nom").value.trim(), sous = $("#plat-sous").value.trim() || "Gestion de boutique";
+    if (!nom) return toast("Indiquez le nom de la nouvelle plateforme.");
+    act(async () => { await enregistrerPlateformes(plateformes().concat([{ nom, sous, statut: "demandée — en cours de création", demandeLe: new Date().toISOString() }])); $("#plat-nom").value = ""; $("#plat-sous").value = ""; renderPlateformes(); },
+      "Plateforme « " + nom + " » demandée : votre assistant va la créer et la mettre en ligne.", e.target);
+  });
+  $("#plat-liste").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-plat-del]"); if (!b) return;
+    const l = plateformes().filter((p) => p.url !== location.origin), p = l[Number(b.dataset.platDel)];
+    if (!p || !confirm("Retirer « " + p.nom + " » de la liste ? (la plateforme elle-même n'est pas supprimée)")) return;
+    act(async () => { await enregistrerPlateformes(plateformes().filter((x) => x !== p)); renderPlateformes(); }, "Plateforme retirée de la liste.", b);
   });
   // Amène à l'élément de l'action (défilement + mise en évidence + consigne)
   function cibler(el, msg) {
