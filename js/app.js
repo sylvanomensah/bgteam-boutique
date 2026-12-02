@@ -2078,7 +2078,7 @@
     // Les données suivent les autorisations : valeur d'achat pour l'admin, le CC qui dote le frigo et le CC qui fait
     // les courses de SA boutique ; sinon le nombre d'articles (même information pour tous les CC ayant le même droit)
     const prixRecus = (db.fgLignes || []).some((l) => l.boutique === bq && l.achat != null); // la base les envoie selon les droits
-    if ((isAdmin() || canFrigoDotation() || (canFrigoCourse() && bq === myBoutiqueCode())) && prixRecus) return "stock " + money0(valeurAchatStock(bq));
+    if ((isAdmin() || canFrigoDotation() || bq === myBoutiqueCode()) && prixRecus) return "stock " + money0(valeurAchatStock(bq));
     const n = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))].reduce((a, c) => a + Math.max(0, stockFrigoOf(c, bq)), 0);
     return n > 0 ? num(n) + " article" + (n > 1 ? "s" : "") + " en stock" : "stock vide";
   }
