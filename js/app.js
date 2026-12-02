@@ -1469,7 +1469,12 @@
     e.target.closest(".alert-line").remove();
   });
   // 🏢 Plateformes (admin) : liste enregistrée dans les réglages (settings.ordre_blocs._plateformes)
-  const plateformes = () => ((db.settings.ordreBlocs || {})._plateformes || []);
+  const plateformes = () => {
+    // plateformes connues (config.js) + demandes enregistrées dans les réglages ; une demande devient « en ligne » quand son nom existe dans la config
+    const conf = ((window.APP_CONFIG || {}).plateformes || []).map((p) => ({ ...p, statut: "en ligne" }));
+    const dem = ((db.settings.ordreBlocs || {})._plateformes || []).filter((p) => !conf.some((c) => c.nom.toLowerCase() === String(p.nom).toLowerCase()));
+    return conf.concat(dem);
+  };
   async function enregistrerPlateformes(l) {
     const tout = { ...(db.settings.ordreBlocs || {}), _plateformes: l }; db.settings.ordreBlocs = tout;
     chk(await sb.from("settings").update({ ordre_blocs: tout }).eq("id", 1));
@@ -1486,14 +1491,14 @@
   $("#plat-creer").addEventListener("click", (e) => {
     const nom = $("#plat-nom").value.trim(), sous = $("#plat-sous").value.trim() || "Gestion de boutique";
     if (!nom) return toast("Indiquez le nom de la nouvelle plateforme.");
-    act(async () => { await enregistrerPlateformes(plateformes().concat([{ nom, sous, statut: "demandée — en cours de création", demandeLe: new Date().toISOString() }])); $("#plat-nom").value = ""; $("#plat-sous").value = ""; renderPlateformes(); },
+    act(async () => { await enregistrerPlateformes(((db.settings.ordreBlocs || {})._plateformes || []).concat([{ nom, sous, statut: "demandée — en cours de création", demandeLe: new Date().toISOString() }])); $("#plat-nom").value = ""; $("#plat-sous").value = ""; renderPlateformes(); },
       "Plateforme « " + nom + " » demandée : votre assistant va la créer et la mettre en ligne.", e.target);
   });
   $("#plat-liste").addEventListener("click", (e) => {
     const b = e.target.closest("[data-plat-del]"); if (!b) return;
     const l = plateformes().filter((p) => p.url !== location.origin), p = l[Number(b.dataset.platDel)];
     if (!p || !confirm("Retirer « " + p.nom + " » de la liste ? (la plateforme elle-même n'est pas supprimée)")) return;
-    act(async () => { await enregistrerPlateformes(plateformes().filter((x) => x !== p)); renderPlateformes(); }, "Plateforme retirée de la liste.", b);
+    act(async () => { await enregistrerPlateformes(((db.settings.ordreBlocs || {})._plateformes || []).filter((x) => x.nom !== p.nom)); renderPlateformes(); }, "Plateforme retirée de la liste.", b);
   });
   // Amène à l'élément de l'action (défilement + mise en évidence + consigne)
   function cibler(el, msg) {
