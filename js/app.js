@@ -1600,7 +1600,7 @@
     const crSansClot = boutiquesCredit().filter((b) => hierManquant(b.code));
     if (crSansClot.length) add("warning", "🌙", "Contrôle du crédit restant d'hier non fait", crSansClot.map((b) => esc(b.nom)).join(", ") + " — recharges bloquées pour ces boutiques (rubrique Crédit télécom).", "credit|" + crSansClot[0].code);
     const fgSeuil = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).seuilAtteint && !dotOuverte(b.code));
-    if (fgSeuil.length) add("warning", "🧊", "Frigo à réapprovisionner", fgSeuil.map((b) => esc(b.nom) + " (stock " + money0(valeurAchatStock(b.code)) + ")").join(", ") + " — crédit restant ≤ " + money0(db.settings.frigoSeuil) + " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter (rubrique Frigo).", "frigo-ops|" + fgSeuil[0].code);
+    if (fgSeuil.length) add("warning", "🧊", "Frigo à réapprovisionner", fgSeuil.map((b) => esc(b.nom) + " (" + stockFrigoTxt(b.code) + ")").join(", ") + " — crédit restant ≤ " + money0(db.settings.frigoSeuil) + " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter (rubrique Frigo).", "frigo-ops|" + fgSeuil[0].code);
     const crAValider = db.crVers.filter((v) => v.statut !== "Reçue");
     if (crAValider.length) add("warning", "📱", crAValider.length + " versement(s) de commission à valider", "Total " + money0(crAValider.reduce((a, v) => a + v.montant, 0)) + " (rubrique Crédit télécom).", "dashcom");
     // Bobines et remontées de fonds
@@ -2074,6 +2074,12 @@
   // Dernier prix d'achat unitaire d'un produit dans les courses du frigo d'une boutique (admin)
   // Valeur d'achat du stock frigo RÉELLEMENT disponible = Σ (quantité en stock × dernier prix d'achat unitaire).
   // (Le crédit de course restant contient aussi les frais de course — déplacement, sachet — qui ne sont pas de la marchandise.)
+  function stockFrigoTxt(bq) {
+    if (isAdmin()) return "stock " + money0(valeurAchatStock(bq));
+    const codes = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))];
+    const n = codes.reduce((a, c) => a + Math.max(0, stockFrigoOf(c, bq)), 0);
+    return n > 0 ? num(n) + " article" + (n > 1 ? "s" : "") + " en stock" : "stock vide";
+  }
   function valeurAchatStock(bq) {
     const codes = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))];
     return codes.reduce((a, c) => { const q = stockFrigoOf(c, bq); return a + (q > 0 ? q * (Number(dernierAchatFrigo(c, bq)) || 0) : 0); }, 0);
@@ -3806,7 +3812,7 @@
     // 🛒 Proposition d'achat pour l'admin et Edwige (Dashboard) : toutes les boutiques dont le frigo atteint le seuil
     if (me && (isAdmin() || canGererCom())) {
       const basP = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).restant <= db.settings.frigoSeuil);
-      if (basP.length) h += '<div class="alert-line">🛒 <span><b>Proposition d’achat</b> — frigo au seuil : ' + basP.map((b) => esc(b.nom) + " (stock " + money0(valeurAchatStock(b.code)) + ")").join(", ") + "</span>" +
+      if (basP.length) h += '<div class="alert-line">🛒 <span><b>Proposition d’achat</b> — frigo au seuil : ' + basP.map((b) => esc(b.nom) + " (" + stockFrigoTxt(b.code) + ")").join(", ") + "</span>" +
         basP.map((b) => '<button class="btn small success" data-prop-achat="' + esc(b.code) + '">📄 ' + esc(b.nom) + "</button>").join(" ") + "</div>";
     }
     // 🛒 Proposition d'achat : CC « Courses frigo » de la boutique, quand le stock du frigo atteint le seuil
@@ -3818,7 +3824,7 @@
     // 🧊 Seuil de réapprovisionnement atteint : alerte au gestionnaire du frigo (l'admin l'a dans le tableau de bord)
     if (me && !isAdmin() && canFrigoDotation()) {
       const bas = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).seuilAtteint && !dotOuverte(b.code));
-      if (bas.length) h += '<div class="alert-line">🧊 <span><b>Frigo à réapprovisionner</b> — ' + bas.map((b) => esc(b.nom) + " (stock " + money0(valeurAchatStock(b.code)) + ")").join(", ") +
+      if (bas.length) h += '<div class="alert-line">🧊 <span><b>Frigo à réapprovisionner</b> — ' + bas.map((b) => esc(b.nom) + " (" + stockFrigoTxt(b.code) + ")").join(", ") +
         " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter.</span>" + '<button class="btn small" data-view-link="frigo">Doter</button></div>';
     }
     // 💰 Dotation du frigo en attente de course (CC de la boutique)
@@ -3831,7 +3837,7 @@
     // Relance : à partir du 1er du mois (mois passés) ou dès que le gestionnaire demande le versement ; s'arrête quand c'est déclaré
     if (me && !isAdmin() && canCreditSaisie() && myBoutiqueCode()) {
       const du = comARelancer(myBoutiqueCode()), dem = demandeActive();
-      const gest = db.settings.ccList.filter((x) => x.actif && x.gereCom).map((x) => ccName(x.code)).join(" ou ");
+      const moiGest = canGererCom(), gest = db.settings.ccList.filter((x) => x.actif && x.gereCom && String(x.code) !== String(me.cc)).map((x) => ccName(x.code)).join(" ou ");
       const moisDu = addDays(premierDuMois(today()), -1).slice(0, 7);
       if (du > 0) h += '<div class="alert-line">📱 <span><b>Versement de la commission ' + (dem ? "" : "de " + esc(fmtMonth(moisDu + "-01")) + " ") + "pas encore fait : " + money0(du) + "</b>" +
         (dem ? " — demandée par " + esc(dem.demandeur || "le gestionnaire") + " le " + fmtDate(String(dem.createdAt).slice(0, 10)) : " (mois passés)") +
