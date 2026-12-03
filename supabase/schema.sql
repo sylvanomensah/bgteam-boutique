@@ -2037,3 +2037,25 @@ create table if not exists public.notif_vus (
 alter table public.notif_vus enable row level security;
 drop policy if exists notif_vus_own on public.notif_vus;
 create policy notif_vus_own on public.notif_vus for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- 1er Bet : du 1er au 3 du mois, le CC autorisé peut déclarer / corriger les surplus du mois passé (et du mois en cours avant aujourd'hui)
+create or replace function public.bet_jour_ok(d date) returns boolean
+language sql stable security definer set search_path = public as $f$
+  select (d = (now() at time zone 'Africa/Lome')::date - 1 and extract(hour from now() at time zone 'Africa/Lome') < 12)
+      or (extract(day from now() at time zone 'Africa/Lome') <= 3
+          and d >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date
+          and d < (now() at time zone 'Africa/Lome')::date)
+      or (d >= date '2026-11-01' and d <= date '2026-11-30' and d < (now() at time zone 'Africa/Lome')::date
+          and (now() at time zone 'Africa/Lome')::date <= date '2026-12-01');
+$f$;
+-- 1er Bet : enregistrement / correction du contrôle des GG du mois par le CC autorisé jusqu'au 3 du mois suivant
+drop policy if exists bet_update on public.bet_saisies;
+create policy bet_update on public.bet_saisies for update to authenticated
+  using (public.is_admin() or (public.is_member() and boutique = public.my_boutique() and coalesce((public.my_cc()).bet, false)
+         and (date >= (now() at time zone 'Africa/Lome')::date - 1
+              or (extract(day from now() at time zone 'Africa/Lome') <= 3
+                  and date >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date))))
+  with check (public.is_admin() or (public.is_member() and boutique = public.my_boutique() and coalesce((public.my_cc()).bet, false)
+         and (date >= (now() at time zone 'Africa/Lome')::date - 1
+              or (extract(day from now() at time zone 'Africa/Lome') <= 3
+                  and date >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date))));

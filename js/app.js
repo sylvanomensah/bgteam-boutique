@@ -5363,6 +5363,12 @@
       const j = []; for (let d = hier; d >= BET_RATTRAPAGE_MOIS + "-01"; d = addDays(d, -1)) j.push(d);
       return j;
     }
+    // Du 1er au 3 du mois : le CC peut déclarer ou corriger tous les jours du mois passé et ceux du mois en cours (avant aujourd'hui)
+    if (Number(today().slice(8, 10)) <= 3) {
+      const j = [], debut = addDays(premierDuMois(today()), -1).slice(0, 7) + "-01";
+      for (let d = hier; d >= debut; d = addDays(d, -1)) j.push(d);
+      return j;
+    }
     return isAdmin() || new Date().getHours() < 12 ? [hier] : [];
   }
   // Libellé d'une période de contrôle (date de fin = le 15 ou le dernier jour du mois)
@@ -5387,7 +5393,7 @@
     $("#bet-rem-save").disabled = !peut || !jours.length;
     const d = $("#bet-rem-date").value, deja = db.betRem.find((r) => r.boutique === bq && r.date === d);
     $("#bet-rem-info").innerHTML = !peut ? "Choisissez une boutique." : deja ? "✅ Surplus déjà déclaré pour le " + fmtDate(d) + " : <b>" + money0(deja.montant) + "</b> (par " + esc(deja.saisiPar || "—") + "). Une nouvelle déclaration le remplacera."
-      : "Déclarez chaque jour le surplus. Si vous étiez absent, vous pouvez rattraper la déclaration d'hier <b>demain matin avant midi</b>.";
+      : "Déclarez chaque jour le surplus. Si vous étiez absent, vous pouvez rattraper la déclaration d'hier <b>le lendemain matin avant midi</b>. Du <b>1er au 3</b> du mois, vous pouvez corriger tous les jours du mois passé.";
     const liste = db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois).sort((a, b) => b.date.localeCompare(a.date));
     $("#bet-rem-rows").innerHTML = liste.length ? liste.map((r) => {
       const canDel = isAdmin() || (r.createdBy === me.id && Date.now() - new Date(r.createdAt).getTime() < EDIT_WINDOW_MS);
@@ -5471,7 +5477,9 @@
     // Période de contrôle ouverte pour le CC : le jour même (15 ou fin de mois) et le lendemain toute la journée
     // (mise à jour des GG le 16, et le 1er du mois suivant pour la fin de mois)
     const hierB = addDays(today(), -1), mC = today().slice(0, 7), mH = hierB.slice(0, 7);
-    const pOuverte = [lastDayOfMonth(mC + "-01"), lastDayOfMonth(mH + "-01")].find((d) => d === today() || d === hierB) || null;
+    // contrôle du mois : le dernier jour du mois, puis jusqu'au 3 du mois suivant inclus
+    void mH; const finPrec = addDays(premierDuMois(today()), -1);
+    const pOuverte = lastDayOfMonth(mC + "-01") === today() ? today() : Number(today().slice(8, 10)) <= 3 ? finPrec : null;
     if (!isAdmin() && pOuverte && !betMoisChoisi) $("#bet-mois").value = pOuverte.slice(0, 7);
     const bq = sel.value, mois = $("#bet-mois").value;
     // Contrôle 1er Bet : du 1er au 15, puis du 1er à la fin du mois (30 ou 31, selon le mois)
@@ -5489,7 +5497,7 @@
     const moisCourant = today().slice(0, 7), p15c = moisCourant + "-15", pFinc = lastDayOfMonth(moisCourant + "-01");
     const prochain = pFinc;
     const deja = pOuverte && bq && bq !== "ALL" ? db.bet.find((r) => r.boutique === bq && r.date === pOuverte) : null;
-    $("#bet-ctrl-info").innerHTML = ctrlOuvert ? "📊 Enregistrez les GG du mois." : "🧮 Simulation · enregistrement le " + fmtDate(prochain) + ".";
+    $("#bet-ctrl-info").innerHTML = ctrlOuvert ? "📊 Enregistrez les GG du mois" + (pOuverte && pOuverte < today() ? " de " + fmtMonth(pOuverte) + " — possible jusqu'au " + fmtDate(today().slice(0, 7) + "-03") : "") + "." : "🧮 Simulation · enregistrement le " + fmtDate(prochain) + ".";
     $("#bet-titre").textContent = fmtMonth(mois + "-01");
     $("#bet-save").disabled = !bq || bq === "ALL" || !canBet();
     renderBetRem(bq, mois);
