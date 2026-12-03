@@ -405,7 +405,7 @@ tr.detail > td { padding: 4px 8px 14px 28px; background: var(--bg); white-space:
 /* Courses (achats au marché) */
 .sub-title { font-size: .95rem; margin: 16px 0 8px; color: var(--muted); }
 .course-lines input, .course-lines select { padding: 6px 8px; }
-.course-lines input[type=number] { width: 110px; text-align: right; }
+.course-lines input[type=number], .course-lines input.nb-fmt { width: 110px; text-align: right; }
 .course-lines td { vertical-align: middle; }
 .course-bottom { margin: 16px 0 8px; }
 .course-summary { background: var(--bg); border-radius: 10px; padding: 14px 16px; align-self: start; }
@@ -1515,3 +1515,6 @@ tr.lim-plus td { text-align: center; }
 .plat-menu { position: absolute; top: 100%; right: 0; z-index: 50; min-width: 220px; margin-top: 6px; background: #fff; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 6px; }
 .plat-menu .plat-item { display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; background: none; border-radius: 8px; color: #1e1b4b; font-weight: 700; text-decoration: none; cursor: pointer; font: inherit; }
 .plat-menu .plat-item:hover { background: #eef2ff; }
+
+/* Montants avec espaces : alignés à droite comme des chiffres */
+input.nb-fmt { font-variant-numeric: tabular-nums; }

@@ -14,6 +14,34 @@
     if (C.logo) document.querySelectorAll(".brand .logo").forEach((x) => { x.textContent = C.logo; });
     if (C.sousTitre) document.querySelectorAll(".brand small").forEach((x) => { x.textContent = C.sousTitre; });
   })();
+  // 💰 Montants lisibles : toutes les cases de nombres affichent des espaces entre les milliers (1 668 803)
+  // pendant la saisie. Le programme lit toujours le nombre sans espaces (propriété value redéfinie).
+  (function nombresAvecEspaces() {
+    const D = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    const brut = (t) => String(t == null ? "" : t).replace(/[\s  ]/g, "").replace(",", ".");
+    const fmt = (t) => {
+      const b = brut(t); if (b === "" || !/^-?\d*\.?\d*$/.test(b)) return b;
+      const neg = b.startsWith("-") ? "-" : "", [ent, dec] = b.replace("-", "").split(".");
+      return neg + ent.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (dec !== undefined ? "," + dec : "");
+    };
+    function equiper(el) {
+      if (el.dataset.nbFmt) return; el.dataset.nbFmt = "1";
+      el.type = "text"; el.inputMode = el.step && el.step !== "1" && el.step !== "any" ? "decimal" : "numeric"; el.classList.add("nb-fmt"); el.autocomplete = "off";
+      Object.defineProperty(el, "value", { configurable: true, get() { return brut(D.get.call(el)); }, set(v) { D.set.call(el, fmt(v)); } });
+      D.set.call(el, fmt(D.get.call(el)));
+      el.addEventListener("input", () => {
+        const avant = D.get.call(el), pos = el.selectionStart == null ? avant.length : el.selectionStart;
+        const chiffresAvant = avant.slice(0, pos).replace(/[^\d,.\-]/g, "").length;
+        const nouv = fmt(avant.replace(/[^\d,.\-\s]/g, "")); if (nouv === avant) return;
+        D.set.call(el, nouv);
+        let k = 0, p = 0; while (p < nouv.length && k < chiffresAvant) { if (/[\d,.\-]/.test(nouv[p])) k++; p++; }
+        try { el.setSelectionRange(p, p); } catch (e) {}
+      });
+    }
+    const tout = (root) => (root.querySelectorAll ? root.querySelectorAll('input[type="number"]') : []).forEach(equiper);
+    const go = () => { tout(document); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType !== 1) return; if (n.matches && n.matches('input[type="number"]')) equiper(n); tout(n); }))).observe(document.body, { childList: true, subtree: true }); };
+    if (document.body) go(); else document.addEventListener("DOMContentLoaded", go);
+  })();
   (function checkVersion() {
     const meta = document.querySelector('meta[name="app-version"]');
     const pageV = meta ? meta.content : APP_VERSION;
