@@ -5532,7 +5532,6 @@
     const slot = (n) => $("#bet-kpis [data-slot=\"" + n + "\"]");
     if (remOk) {
       slot("rdate").appendChild($("#bet-rem-date")); slot("rmontant").appendChild($("#bet-rem-montant")); slot("rsave").appendChild($("#bet-rem-save"));
-      $("#bet-rem-save").textContent = "Enregistrer";
       const ouvertR = betJoursRem().length > 0;
       $("#bet-rem-date").classList.toggle("hidden", !ouvertR); $("#bet-rem-montant").disabled = !ouvertR;
       if (!ouvertR) slot("rsave").insertAdjacentHTML("afterend", '<small class="surplus-cumul">🔒 Demain matin, avant midi.</small>');
@@ -5541,6 +5540,10 @@
       if ($("#bet-rem-montant").dataset.cle !== cle) { $("#bet-rem-montant").value = djR ? djR.montant : ""; $("#bet-rem-montant").dataset.cle = cle; }
       $("#bet-rem-montant").placeholder = djR ? "" : "Montant";
       $("#bet-rem-save").title = djR ? "Mettre à jour le surplus du " + fmtDate(dR) : "Déclarer le surplus du " + fmtDate(dR);
+      // jour déjà déclaré (✓) : le bouton devient « Modifier » ; du 1er au 3, tous les jours du mois passé sont modifiables
+      $("#bet-rem-save").textContent = djR ? "Modifier" : "Enregistrer";
+      if (djR && ouvertR) slot("rsave").insertAdjacentHTML("afterend", '<small class="surplus-cumul">✏ Déjà déclaré : ' + money0(djR.montant) + " par " + esc(djR.saisiPar || "—") + ". Changez le montant puis « Modifier »." +
+        (Number(today().slice(8, 10)) <= 3 ? " Correction possible jusqu'au " + fmtDate(today().slice(0, 7) + "-03") + "." : "") + "</small>");
     }
     if (saisieOk) {
       slot("rapide").appendChild($("#bet-rapide")); slot("zone").appendChild($("#bet-zone"));
