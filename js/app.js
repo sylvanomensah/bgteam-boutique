@@ -191,6 +191,7 @@
     let betSaisies = [], betRems = [];
     try { betRems = await fetchAll("bet_remontees", "date"); } catch (e) { betRems = []; }
     try { betSaisies = await fetchAll("bet_saisies", "date"); } catch (e) { betSaisies = []; }
+    let betObjs = []; try { betObjs = await fetchAll("bet_objectifs", "mois"); } catch (e) { betObjs = []; }
     // Corrections du stock frigo faites par l'admin (écart d'inventaire)
     let fgAjust = [];
     try { fgAjust = await fetchAll("frigo_ajustements", "created_at"); } catch (e) { fgAjust = []; }
@@ -265,6 +266,8 @@
       fgVentes: fgVentes.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant), cc: x.cc ? String(x.cc) : "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
       tresor: (tresorMvts || []).map((x) => ({ id: x.id, type: x.type, date: x.date, montant: Number(x.montant) || 0, categorie: x.categorie || "", libelle: x.libelle || "", saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
       betRem: (betRems || []).map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant) || 0, saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
+      betObj: (betObjs || []).map((x) => ({ id: x.id, boutique: x.boutique, mois: String(x.mois).slice(0, 7), objRapide: x.obj_rapide == null ? null : Number(x.obj_rapide), venteRapide: x.vente_rapide == null ? null : Number(x.vente_rapide),
+        objZone: x.obj_zone == null ? null : Number(x.obj_zone), miseZone: x.mise_zone == null ? null : Number(x.mise_zone), saisiPar: x.saisi_par || "" })),
       bet: (betSaisies || []).map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, rapide: Number(x.gg_rapide) || 0, zone: Number(x.gg_zone) || 0, fonds: Number(x.fonds) || 0, saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
       fgAjust: (fgAjust || []).map((x) => ({ id: x.id, boutique: x.boutique, code: x.code, qte: Number(x.qte) || 0, coutUnit: x.cout_unit == null ? null : Number(x.cout_unit), date: x.date, note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
       fgRetraits: fgRetraits.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant), note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
@@ -625,6 +628,7 @@
       .on("postgres_changes", { event: "*", schema: "public", table: "frigo_dotations" }, onChange)
       .on("postgres_changes", { event: "*", schema: "public", table: "frigo_ajustements" }, onChange)
       .on("postgres_changes", { event: "*", schema: "public", table: "bet_saisies" }, onChange)
+      .on("postgres_changes", { event: "*", schema: "public", table: "bet_objectifs" }, onChange)
       .on("postgres_changes", { event: "*", schema: "public", table: "bet_remontees" }, onChange)
       .on("postgres_changes", { event: "*", schema: "public", table: "tresor_mouvements" }, onChange)
       .subscribe((status) => { rtLive = status === "SUBSCRIBED"; if (currentView === "ventes") renderSalesHistory(); });
@@ -5498,6 +5502,60 @@
     const b = e.target.closest("[data-betrem-del]"); if (!b) return;
     if (confirm("Supprimer ce surplus ?")) act(async () => chk(await sb.from("bet_remontees").delete().eq("id", b.dataset.betremDel)), "Surplus supprimé.", b);
   });
+  // 📊 Situation des ventes (objectifs mensuels Rapide / Zone, %, rang) : admin, CC 01 (Nic) et CC 02 (Edwige)
+  const peutObjBet = () => peutExcelBet();
+  function lignesObjBet(mois) {
+    const fin = lastDayOfMonth(mois + "-01");
+    // objectifs : ceux du mois, sinon ceux du dernier mois saisi (repris automatiquement)
+    const dernier = (bq, k) => { const l = (db.betObj || []).filter((o) => o.boutique === bq && o.mois <= mois && o[k] != null).sort((a, b) => b.mois.localeCompare(a.mois)); return l.length ? l[0][k] : null; };
+    const rows = db.boutiques.filter((b) => b.actif !== false).map((b) => {
+      const o = (db.betObj || []).find((x) => x.boutique === b.code && x.mois === mois) || {};
+      const ctrl = (db.bet || []).filter((r) => r.boutique === b.code && r.date.slice(0, 7) === mois).sort((x, y) => y.date.localeCompare(x.date))[0];
+      const vr = o.venteRapide != null ? o.venteRapide : ctrl ? ctrl.rapide : null, mz = o.miseZone != null ? o.miseZone : ctrl ? ctrl.zone : null;
+      const or_ = o.objRapide != null ? o.objRapide : dernier(b.code, "objRapide"), oz = o.objZone != null ? o.objZone : dernier(b.code, "objZone");
+      return { b, or_, vr, oz, mz, auto: { vr: o.venteRapide == null && !!ctrl, mz: o.miseZone == null && !!ctrl, or_: o.objRapide == null && or_ != null, oz: o.objZone == null && oz != null },
+        pr: or_ > 0 && vr != null ? vr * 100 / or_ : null, pz: oz > 0 && mz != null ? mz * 100 / oz : null };
+    });
+    const rang = (k) => { const v = rows.filter((r) => r[k] != null).map((r) => r[k]).sort((a, b) => b - a); rows.forEach((r) => { r[k + "Rang"] = r[k] == null ? null : v.indexOf(r[k]) + 1; }); };
+    rang("pr"); rang("pz"); void fin;
+    return rows;
+  }
+  function renderBetObj() {
+    const ok = peutObjBet(); $("#bet-obj-card").classList.toggle("hidden", !ok); if (!ok) return;
+    const mois = $("#bet-mois").value || today().slice(0, 7), rows = lignesObjBet(mois);
+    $("#bet-obj-mois").textContent = fmtMonth(mois + "-01");
+    const inp = (r, k, v) => '<input type="number" min="0" step="any" class="inline-input' + (r.auto[k] ? " bo-auto" : "") + '" data-bo="' + k + '" data-bq="' + esc(r.b.code) + '" value="' + (v == null ? "" : v) + '"' + (r.auto[k] ? ' title="Repris automatiquement : modifiez si besoin"' : "") + ">";
+    const pc = (p) => p == null ? '<span class="muted">—</span>' : '<b class="' + (p >= 100 ? "pos" : p >= 50 ? "" : "neg") + '">' + p.toFixed(1).replace(".", ",") + " %</b>";
+    const rg = (n) => n == null ? "—" : n === 1 ? "🥇 1" : n === 2 ? "🥈 2" : n === 3 ? "🥉 3" : String(n);
+    $("#bet-obj-rows").innerHTML = rows.map((r) => "<tr><td><b>" + esc(r.b.nom) + "</b></td>" +
+      '<td class="num">' + inp(r, "or_", r.or_) + '</td><td class="num">' + inp(r, "vr", r.vr) + '</td><td class="num">' + pc(r.pr) + '</td><td class="num">' + rg(r.prRang) + "</td>" +
+      '<td class="num">' + inp(r, "oz", r.oz) + '</td><td class="num">' + inp(r, "mz", r.mz) + '</td><td class="num">' + pc(r.pz) + '</td><td class="num">' + rg(r.pzRang) + "</td></tr>").join("");
+    const S = (k) => sumBy(rows, (r) => r[k] || 0), tor = S("or_"), tvr = S("vr"), toz = S("oz"), tmz = S("mz");
+    $("#bet-obj-foot").innerHTML = '<tr class="total-row"><td><b>TOTAL</b></td><td class="num"><b>' + money0(tor) + '</b></td><td class="num"><b>' + money0(tvr) + '</b></td><td class="num">' + pc(tor > 0 ? tvr * 100 / tor : null) + "</td><td></td>" +
+      '<td class="num"><b>' + money0(toz) + '</b></td><td class="num"><b>' + money0(tmz) + '</b></td><td class="num">' + pc(toz > 0 ? tmz * 100 / toz : null) + "</td><td></td></tr>";
+  }
+  // recalcul en direct pendant la saisie (sans enregistrer)
+  $("#bet-obj-rows").addEventListener("change", (e) => {
+    const el = e.target.closest("[data-bo]"); if (!el) return;
+    const mois = $("#bet-mois").value || today().slice(0, 7), bq = el.dataset.bq;
+    const champ = { or_: "objRapide", vr: "venteRapide", oz: "objZone", mz: "miseZone" }[el.dataset.bo];
+    db.betObj = db.betObj || []; let o = db.betObj.find((x) => x.boutique === bq && x.mois === mois);
+    if (!o) { o = { boutique: bq, mois, objRapide: null, venteRapide: null, objZone: null, miseZone: null, nouveau: true }; db.betObj.push(o); }
+    o[champ] = el.value === "" ? null : Number(el.value); o.modifie = true;
+    renderBetObj();
+  });
+  $("#bet-obj-save").addEventListener("click", (e) => {
+    if (!peutObjBet()) return;
+    const mois = $("#bet-mois").value || today().slice(0, 7), rows = lignesObjBet(mois);
+    const data = rows.map((r) => ({ boutique: r.b.code, mois: mois + "-01", obj_rapide: r.or_, vente_rapide: r.vr, obj_zone: r.oz, mise_zone: r.mz, saisi_par: me.nom || me.email || "" }));
+    act(async () => chk(await sb.from("bet_objectifs").upsert(data, { onConflict: "boutique,mois" })), "Situation des ventes de " + fmtMonth(mois + "-01") + " enregistrée.", e.target);
+  });
+  $("#bet-obj-xls").addEventListener("click", () => {
+    const mois = $("#bet-mois").value || today().slice(0, 7), rows = lignesObjBet(mois), n = (v) => v == null ? "" : Math.round(v * 100) / 100;
+    const lignes = [["SITUATION DE VENTES — " + fmtMonth(mois + "-01").toUpperCase()], [], ["BOUTIQUES", "Objectif mensuel Rapide", "VENTE RAPIDE", "%", "Rang", "Objectif mensuel Zone", "MISE ZONE", "%", "Rang"]]
+      .concat(rows.map((r) => [r.b.nom, n(r.or_), n(r.vr), r.pr == null ? "" : n(r.pr), r.prRang || "", n(r.oz), n(r.mz), r.pz == null ? "" : n(r.pz), r.pzRang || ""]));
+    download("situation-ventes-" + mois + ".csv", "\ufeff" + toCsv(lignes), "text/csv;charset=utf-8");
+  });
   function renderBet() {
     const glob = isAdmin() || isGlobal(), sel = $("#bet-boutique"), cur = sel.value || (glob ? "ALL" : myBoutiqueCode());
     sel.innerHTML = (glob ? '<option value="ALL">Toutes les boutiques</option>' : "") + db.boutiques.filter((b) => glob || b.code === myBoutiqueCode()).map((b) => '<option value="' + esc(b.code) + '">' + esc(b.nom) + "</option>").join("");
@@ -5531,6 +5589,7 @@
     $("#bet-titre").textContent = fmtMonth(mois + "-01");
     $("#bet-save").disabled = !bq || bq === "ALL" || !canBet();
     renderBetRem(bq, mois);
+    try { renderBetObj(); } catch (er) { console.error(er); }
     // Total fond remonté = remontées déclarées du 1er à la fin de la période choisie (modifiable)
     if (bq && bq !== "ALL" && $("#bet-date").value && document.activeElement !== $("#bet-fonds") && $("#bet-fonds").dataset.auto !== "non") $("#bet-fonds").value = r2_(betRemPeriode(bq, $("#bet-date").value)) || "";
     betMajEcart();

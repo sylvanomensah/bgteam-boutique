@@ -2097,3 +2097,27 @@ begin
   update public.frigo_dotations set statut = 'Utilisée', course_id = v_id where id = v_dot.id;
   return v_id;
 end $$;
+
+-- 1er Bet : situation des ventes (objectifs mensuels Rapide / Zone) — admin, CC 01 (Nic) et CC 02 (Edwige)
+create table if not exists public.bet_objectifs (
+  id uuid primary key default gen_random_uuid(),
+  boutique text not null references public.boutiques(code) on update cascade on delete cascade,
+  mois date not null,
+  obj_rapide numeric, vente_rapide numeric, obj_zone numeric, mise_zone numeric,
+  saisi_par text not null default '',
+  updated_at timestamptz not null default now(),
+  unique (boutique, mois)
+);
+alter table public.bet_objectifs enable row level security;
+create or replace function public.peut_obj_bet() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_admin() or coalesce((public.my_cc()).code ~ '^0*[12]$', false);
+$$;
+drop policy if exists bet_obj_all on public.bet_objectifs;
+create policy bet_obj_all on public.bet_objectifs for all to authenticated using (public.peut_obj_bet()) with check (public.peut_obj_bet());
+grant select, insert, update, delete on public.bet_objectifs to authenticated;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'bet_objectifs') then
+    alter publication supabase_realtime add table public.bet_objectifs;
+  end if;
+end $$;

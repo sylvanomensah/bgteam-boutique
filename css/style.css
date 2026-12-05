@@ -1518,3 +1518,8 @@ tr.lim-plus td { text-align: center; }
 
 /* Montants avec espaces : alignés à droite comme des chiffres */
 input.nb-fmt { font-variant-numeric: tabular-nums; }
+
+/* Situation des ventes (1er Bet) */
+.bet-obj th.bo-r { background: #fff7e6; } .bet-obj th.bo-z { background: #e8f5ee; }
+.bet-obj .inline-input { width: 130px; text-align: right; }
+.bet-obj .inline-input.bo-auto { background: #f1f5ff; border-style: dashed; }
