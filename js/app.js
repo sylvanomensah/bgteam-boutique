@@ -4005,7 +4005,8 @@
       // la proposition d'achat apparaît quand la boutique a été DOTÉE (course à faire), et disparaît après la course
       const basP = boutiquesFrigo().filter((b) => dotOuverte(b.code));
       if (basP.length) h += '<div class="alert-line">🛒 <span><b>Proposition d’achat</b> — boutique dotée, course à faire : ' + basP.map((b) => esc(b.nom) + " (dotation " + money0(dotOuverte(b.code).montant) + " · " + stockFrigoTxt(b.code) + ")").join(", ") + "</span>" +
-        basP.map((b) => '<button class="btn small success" data-prop-achat="' + esc(b.code) + '">📄 ' + esc(b.nom) + "</button>").join(" ") + "</div>";
+        basP.map((b) => '<button class="btn small success" data-prop-achat="' + esc(b.code) + '">📄 ' + esc(b.nom) + "</button>" +
+          (canFrigoDotation() ? ' <button class="btn small" data-alert-go="frigo-course|' + esc(b.code) + '">🛒 Faire la course</button>' : "")).join(" ") + "</div>";
     }
     // 🛒 Proposition d'achat : CC « Courses frigo » de la boutique, quand le stock du frigo atteint le seuil
     if (me && !isAdmin() && !canGererCom() && canFrigoCourse() && enServiceMaintenant(me.cc) && myBoutiqueCode() && db.fgCourses.some((c) => c.boutique === myBoutiqueCode())) {
@@ -5287,7 +5288,7 @@
   const sumBy = (l, f) => l.reduce((a, x) => a + (Number(f(x)) || 0), 0);
   function canFrigoDotation() { if (isAdmin()) return true; const c = myCcRow(); return !!(c && c.actif && c.frigoDotation); }
   // Faire la course du frigo : CC coché « Courses frigo » (RH → Autorisations) dans sa boutique
-  function canFrigoCourse() { if (isAdmin()) return true; const c = myCcRow(); return !!(c && c.actif && c.entrees && myBoutiqueCode()); }
+  function canFrigoCourse() { if (isAdmin() || canFrigoDotation()) return true; const c = myCcRow(); return !!(c && c.actif && c.entrees && myBoutiqueCode()); }
   const fgGlobal = () => isGlobal() || canFrigoDotation();
   function canFrigo() { return isAdmin() || fgGlobal() || !!myBoutiqueCode(); }
   function frigoScope() {
@@ -5297,7 +5298,8 @@
   // Boutique pour la dotation (admin / CC désigné : celle du filtre)
   function dotBq() { if (!canFrigoDotation()) return ""; const f = $("#fg-boutique").value; return f && f !== "ALL" ? f : ""; }
   const dotOuverte = (bq) => db.fgDotations.find((d) => d.boutique === bq && d.statut === "Ouverte") || null;
-  function frigoBq() { return isAdmin() ? ($("#fg-boutique").value !== "ALL" ? $("#fg-boutique").value : "") : myBoutiqueCode(); }
+  // Boutique du frigo : admin et CC qui dote le frigo (ex. Edwige) = celle du filtre (toutes les boutiques) ; les autres CC = la leur
+  function frigoBq() { return isAdmin() || canFrigoDotation() ? ($("#fg-boutique").value !== "ALL" ? $("#fg-boutique").value : "") : myBoutiqueCode(); }
   const fgVenteLe = (bq, d) => db.fgVentes.find((v) => v.boutique === bq && v.date === d) || null;
   function fgHierManquant(bq) { const h = addDays(today(), -1); return !!bq && h >= FRIGO_DEBUT && db.fgCourses.some((c) => c.boutique === bq && c.date <= h) && !fgVenteLe(bq, h); }
   function fgCible(bq) { return fgHierManquant(bq) ? addDays(today(), -1) : today(); }
@@ -5467,9 +5469,9 @@
       "<p>Écart = Total fond remonté − (GG Rapide + GG Zone). Négatif = il manque de l'argent.</p>";
   }
   // 📊 Export Excel des surplus du mois : admin et CC 01 (Nic) seulement
-  const peutExcelBet = () => isAdmin() || (!!me && /^0*1$/.test(String(me.cc || "")));
+  const peutExcelBet = () => isAdmin() || (!!me && /^0*[12]$/.test(String(me.cc || "")));
   $("#bet-rem-xls").addEventListener("click", () => {
-    if (!peutExcelBet()) return toast("Export Excel réservé à l'administrateur et au CC 01.");
+    if (!peutExcelBet()) return toast("Export Excel réservé à l'administrateur et aux CC 01 et 02.");
     const bq = $("#bet-boutique").value, mois = $("#bet-mois").value;
     const liste = db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois).sort((a, b) => a.date.localeCompare(b.date) || boutiqueName(a.boutique).localeCompare(boutiqueName(b.boutique)));
     if (!liste.length) return toast("Aucun surplus à exporter pour ce mois.");

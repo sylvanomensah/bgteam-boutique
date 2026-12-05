@@ -2059,3 +2059,41 @@ create policy bet_update on public.bet_saisies for update to authenticated
          and (date >= (now() at time zone 'Africa/Lome')::date - 1
               or (extract(day from now() at time zone 'Africa/Lome') <= 3
                   and date >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date))));
+
+-- Course du frigo : aussi le CC qui dote le frigo (ex. Edwige), pour toutes les boutiques
+create or replace function public.frigo_ajouter_course(p_boutique text, p_date date, p_lignes jsonb, p_deplacement numeric, p_sachet numeric, p_autres numeric, p_autres_lib text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare v_id uuid; v_achats numeric := 0; v_vente numeric := 0; l jsonb; prof public.profiles%rowtype; v_dot public.frigo_dotations%rowtype; v_total numeric;
+begin
+  if not (public.is_admin() or public.can_frigo_dotation() or (public.is_member() and p_boutique = public.my_boutique() and coalesce((public.my_cc()).entrees, false))) then
+    raise exception 'Seuls l''administrateur et les CC autorisés « Courses frigo » de la boutique peuvent faire la course du frigo';
+  end if;
+  if not public.is_admin() then p_date := current_date; end if;
+  select * into v_dot from public.frigo_dotations where boutique = p_boutique and statut = 'Ouverte' for update;
+  if not found then raise exception 'Aucune dotation de crédit pour ce frigo : l''admin (ou le CC désigné) doit d''abord la fixer'; end if;
+  if jsonb_typeof(p_lignes) <> 'array' or jsonb_array_length(p_lignes) = 0 then raise exception 'Ajoutez au moins un produit'; end if;
+  for l in select * from jsonb_array_elements(p_lignes) loop
+    if coalesce((l->>'qte')::numeric, 0) <= 0 or coalesce((l->>'achat')::numeric, -1) < 0 or coalesce((l->>'vente')::numeric, -1) < 0 or coalesce(trim(l->>'nom'), '') = '' then
+      raise exception 'Ligne de produit incomplète';
+    end if;
+    v_achats := v_achats + (l->>'qte')::numeric * (l->>'achat')::numeric;
+    v_vente := v_vente + (l->>'qte')::numeric * (l->>'vente')::numeric;
+  end loop;
+  if v_vente <= 0 then raise exception 'La valeur de vente doit être positive'; end if;
+  v_achats := round(v_achats, 2); v_vente := round(v_vente, 2); -- prix unitaires = total ÷ quantité : on évite les décimales parasites
+  v_total := v_achats + greatest(coalesce(p_deplacement, 0), 0) + greatest(coalesce(p_sachet, 0), 0) + greatest(coalesce(p_autres, 0), 0);
+  if abs(v_total - v_dot.montant) > 0.5 then
+    raise exception 'La course (% F) doit être égale à la dotation de crédit (% F) : crédit non utilisé %', v_total, v_dot.montant, v_dot.montant - v_total;
+  end if;
+  select * into prof from public.profiles where id = auth.uid();
+  insert into public.frigo_courses (boutique, date, valeur_vente, montant_course, saisi_par)
+    values (p_boutique, coalesce(p_date, current_date), v_vente,
+            v_achats + greatest(coalesce(p_deplacement, 0), 0) + greatest(coalesce(p_sachet, 0), 0) + greatest(coalesce(p_autres, 0), 0),
+            coalesce(nullif(prof.nom, ''), prof.email, ''))
+    returning id into v_id;
+  insert into public.frigo_courses_details (course_id, lignes, total_achats, frais_deplacement, frais_sachet, frais_autres, frais_autres_lib, total_course)
+    values (v_id, p_lignes, v_achats, greatest(coalesce(p_deplacement, 0), 0), greatest(coalesce(p_sachet, 0), 0), greatest(coalesce(p_autres, 0), 0), coalesce(p_autres_lib, ''),
+            v_achats + greatest(coalesce(p_deplacement, 0), 0) + greatest(coalesce(p_sachet, 0), 0) + greatest(coalesce(p_autres, 0), 0));
+  update public.frigo_dotations set statut = 'Utilisée', course_id = v_id where id = v_dot.id;
+  return v_id;
+end $$;
