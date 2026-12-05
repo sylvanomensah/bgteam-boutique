@@ -2126,3 +2126,36 @@ end $$;
 alter table public.bet_objectifs add column if not exists obj_balance numeric;
 alter table public.bet_objectifs add column if not exists balance numeric;
 alter table public.bet_objectifs add column if not exists obj_zone_bal numeric;
+
+-- 1er Bet : les CC autorisés « 1er Bet » d'une boutique hors 1er Bet (ATILAMONOU) travaillent sur toutes les boutiques
+create or replace function public.bet_toutes() returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_global() or (coalesce((public.my_cc()).bet, false)
+    and exists (select 1 from public.boutiques b where b.code = public.my_boutique() and upper(b.nom) like '%ATILAMONOU%'));
+$$;
+drop policy if exists bet_select on public.bet_saisies;
+create policy bet_select on public.bet_saisies for select to authenticated
+  using (public.bet_toutes() or (public.is_member() and boutique = public.my_boutique()));
+drop policy if exists bet_insert on public.bet_saisies;
+create policy bet_insert on public.bet_saisies for insert to authenticated
+  with check (public.is_admin() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and date <= current_date));
+drop policy if exists bet_update on public.bet_saisies;
+create policy bet_update on public.bet_saisies for update to authenticated
+  using (public.is_admin() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false)
+         and (date >= (now() at time zone 'Africa/Lome')::date - 1
+              or (extract(day from now() at time zone 'Africa/Lome') <= 3
+                  and date >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date))))
+  with check (public.is_admin() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false)
+         and (date >= (now() at time zone 'Africa/Lome')::date - 1
+              or (extract(day from now() at time zone 'Africa/Lome') <= 3
+                  and date >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date))));
+drop policy if exists bet_rem_select on public.bet_remontees;
+create policy bet_rem_select on public.bet_remontees for select to authenticated
+  using (public.bet_toutes() or (public.is_member() and boutique = public.my_boutique()));
+drop policy if exists bet_rem_insert on public.bet_remontees;
+create policy bet_rem_insert on public.bet_remontees for insert to authenticated
+  with check (public.is_admin() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false) and public.bet_jour_ok(date)));
+drop policy if exists bet_rem_update on public.bet_remontees;
+create policy bet_rem_update on public.bet_remontees for update to authenticated
+  using (public.is_admin() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false) and public.bet_jour_ok(date)))
+  with check (public.is_admin() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false) and public.bet_jour_ok(date)));

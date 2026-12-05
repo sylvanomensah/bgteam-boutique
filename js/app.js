@@ -948,7 +948,7 @@
     if (view === "bobines") return bobinesDroit() !== "non";
     if (view === "credit") return canCreditSaisie() || isGlobal() || !!myBoutiqueCode(); // tous les CC voient le crédit de leur boutique
     if (view === "frigo") return canFrigo();
-    if (view === "bet") return isAdmin() || isGlobal() || canBet() || (!!myBoutiqueCode() && !betExclu(myBoutiqueCode())); // CC de la boutique : consultation des surplus déclarés
+    if (view === "bet") return isAdmin() || isGlobal() || canBet() || !!myBoutiqueCode(); // CC de la boutique : consultation des surplus déclarés
     return true;
   }
   function show(view) {
@@ -4050,7 +4050,7 @@
         " que le dépôt des commissions se fera le 1er et le 2 " + esc(moisProchainTxt()) + ".</span>" + '<button class="btn small" data-com-relance-go>Faire le rappel</button></div>';
     }
     // 🎲 1er Bet : remontée de fonds à déclarer (CC autorisé) — rattrapage d'hier le matin avant midi, rappel du jour le soir
-    if (me && !isAdmin() && canBet()) {
+    if (me && !isAdmin() && canBet() && !betExclu(myBoutiqueCode())) {
       const bqb = myBoutiqueCode(), hier = addDays(today(), -1), hh = new Date().getHours();
       const fait = (d) => (db.betRem || []).some((r) => r.boutique === bqb && r.date === d);
       if (hh < 12 && !fait(hier)) h += '<div class="alert-line">🎲 <span><b>Surplus 1er Bet d’hier non déclaré</b> — rattrapez-la ce matin, <b>avant midi</b>.</span><button class="btn small" data-alert-go="bet-declarer|' + esc(bqb) + '">Déclarer</button></div>';
@@ -5390,7 +5390,9 @@
   // ATILAMONOU ne fait pas partie du 1er Bet (exclue de tout : menu, tableaux, notifications, exports)
   function betExclu(code) { return /ATILAMONOU/i.test(String(boutiqueName(code) || "")); }
   const betBoutiques = () => db.boutiques.filter((b) => !betExclu(b.code));
-  function canBet() { if (isAdmin()) return true; const c = myCcRow(); return !!(c && c.actif && c.bet && myBoutiqueCode() && !betExclu(myBoutiqueCode())); }
+  // Les CC d'ATILAMONOU gardent l'accès au 1er Bet : ils travaillent sur les données des autres boutiques
+  function canBet() { if (isAdmin()) return true; const c = myCcRow(); return !!(c && c.actif && c.bet && myBoutiqueCode()); }
+  const betToutes = () => isAdmin() || isGlobal() || betExclu(myBoutiqueCode()); // voient toutes les boutiques du 1er Bet
   // Jours déclarables : aujourd'hui ; hier aussi jusqu'à midi (rattrapage le lendemain matin si le CC était absent)
   // Le surplus d'un jour se déclare TOUJOURS le lendemain matin, avant midi (l'admin : à toute heure)
   // Exception de démarrage (novembre 2026) : on peut déclarer tous les surplus du 1er à hier, à toute heure
@@ -5577,7 +5579,7 @@
     download((bal ? "situation-balances-" : "situation-ventes-") + mois + ".csv", "\ufeff" + toCsv(lignes), "text/csv;charset=utf-8");
   });
   function renderBet() {
-    const glob = isAdmin() || isGlobal(), sel = $("#bet-boutique"), cur = sel.value || (glob ? "ALL" : myBoutiqueCode());
+    const glob = betToutes(), sel = $("#bet-boutique"), cur = sel.value || (glob ? "ALL" : myBoutiqueCode());
     sel.innerHTML = (glob ? '<option value="ALL">Toutes les boutiques</option>' : "") + betBoutiques().filter((b) => glob || b.code === myBoutiqueCode()).map((b) => '<option value="' + esc(b.code) + '">' + esc(b.nom) + "</option>").join("");
     sel.value = [...sel.options].some((o) => o.value === cur) ? cur : sel.options[0] ? sel.options[0].value : "";
     sel.disabled = !glob;
