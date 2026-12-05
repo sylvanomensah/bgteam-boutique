@@ -4011,7 +4011,7 @@
       const basP = boutiquesFrigo().filter((b) => dotOuverte(b.code));
       if (basP.length) h += '<div class="alert-line">🛒 <span><b>Proposition d’achat</b> — boutique dotée, course à faire : ' + basP.map((b) => esc(b.nom) + " (dotation " + money0(dotOuverte(b.code).montant) + " · " + stockFrigoTxt(b.code) + ")").join(", ") + "</span>" +
         basP.map((b) => '<button class="btn small success" data-prop-achat="' + esc(b.code) + '">📄 ' + esc(b.nom) + "</button>" +
-          (canFrigoDotation() ? ' <button class="btn small" data-alert-go="frigo-course|' + esc(b.code) + '">🛒 Faire la course</button>' : "")).join(" ") + "</div>";
+          (canCourseToutes() ? ' <button class="btn small" data-alert-go="frigo-course|' + esc(b.code) + '">🛒 Faire la course</button>' : "")).join(" ") + "</div>";
     }
     // 🛒 Proposition d'achat : CC « Courses frigo » de la boutique, quand le stock du frigo atteint le seuil
     if (me && !isAdmin() && !canGererCom() && canFrigoCourse() && enServiceMaintenant(me.cc) && myBoutiqueCode() && db.fgCourses.some((c) => c.boutique === myBoutiqueCode())) {
@@ -5293,7 +5293,9 @@
   const sumBy = (l, f) => l.reduce((a, x) => a + (Number(f(x)) || 0), 0);
   function canFrigoDotation() { if (isAdmin()) return true; const c = myCcRow(); return !!(c && c.actif && c.frigoDotation); }
   // Faire la course du frigo : CC coché « Courses frigo » (RH → Autorisations) dans sa boutique
-  function canFrigoCourse() { if (isAdmin() || canFrigoDotation()) return true; const c = myCcRow(); return !!(c && c.actif && c.entrees && myBoutiqueCode()); }
+  // Courses frigo : case « Courses frigo » (RH) ; sa boutique, ou TOUTES les boutiques pour le CC qui dote le frigo / gère les commissions (ex. Edwige)
+  function canCourseToutes() { if (isAdmin()) return true; const c = myCcRow(); return !!(c && c.actif && c.entrees && (c.frigoDotation || c.gereCom)); }
+  function canFrigoCourse() { if (canCourseToutes()) return true; const c = myCcRow(); return !!(c && c.actif && c.entrees && myBoutiqueCode()); }
   const fgGlobal = () => isGlobal() || canFrigoDotation();
   function canFrigo() { return isAdmin() || fgGlobal() || !!myBoutiqueCode(); }
   function frigoScope() {
@@ -5304,7 +5306,7 @@
   function dotBq() { if (!canFrigoDotation()) return ""; const f = $("#fg-boutique").value; return f && f !== "ALL" ? f : ""; }
   const dotOuverte = (bq) => db.fgDotations.find((d) => d.boutique === bq && d.statut === "Ouverte") || null;
   // Boutique du frigo : admin et CC qui dote le frigo (ex. Edwige) = celle du filtre (toutes les boutiques) ; les autres CC = la leur
-  function frigoBq() { return isAdmin() || canFrigoDotation() ? ($("#fg-boutique").value !== "ALL" ? $("#fg-boutique").value : "") : myBoutiqueCode(); }
+  function frigoBq() { return isAdmin() || canFrigoDotation() || canCourseToutes() ? ($("#fg-boutique").value !== "ALL" ? $("#fg-boutique").value : "") : myBoutiqueCode(); }
   const fgVenteLe = (bq, d) => db.fgVentes.find((v) => v.boutique === bq && v.date === d) || null;
   function fgHierManquant(bq) { const h = addDays(today(), -1); return !!bq && h >= FRIGO_DEBUT && db.fgCourses.some((c) => c.boutique === bq && c.date <= h) && !fgVenteLe(bq, h); }
   function fgCible(bq) { return fgHierManquant(bq) ? addDays(today(), -1) : today(); }
@@ -6107,6 +6109,7 @@
   $("#fc-save").addEventListener("click", (e) => {
     const bq = frigoBq(), s = fcTotaux();
     if (!bq) return toast("Choisissez une boutique dans le filtre.");
+    if (!canCourseToutes() && bq !== myBoutiqueCode()) return toast("Vous pouvez faire la course du frigo de votre boutique seulement.");
     const dot = dotOuverte(bq);
     if (!dot) return toast("Aucune dotation de crédit pour ce frigo : l'admin (ou le CC désigné) doit d'abord la fixer.");
     if (!s.lignes.length) return toast("Ajoutez au moins un produit.");
