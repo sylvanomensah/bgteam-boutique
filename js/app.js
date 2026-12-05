@@ -267,7 +267,8 @@
       tresor: (tresorMvts || []).map((x) => ({ id: x.id, type: x.type, date: x.date, montant: Number(x.montant) || 0, categorie: x.categorie || "", libelle: x.libelle || "", saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
       betRem: (betRems || []).map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant) || 0, saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
       betObj: (betObjs || []).map((x) => ({ id: x.id, boutique: x.boutique, mois: String(x.mois).slice(0, 7), objRapide: x.obj_rapide == null ? null : Number(x.obj_rapide), venteRapide: x.vente_rapide == null ? null : Number(x.vente_rapide),
-        objZone: x.obj_zone == null ? null : Number(x.obj_zone), miseZone: x.mise_zone == null ? null : Number(x.mise_zone), saisiPar: x.saisi_par || "" })),
+        objZone: x.obj_zone == null ? null : Number(x.obj_zone), miseZone: x.mise_zone == null ? null : Number(x.mise_zone), saisiPar: x.saisi_par || "",
+        objBalance: x.obj_balance == null ? null : Number(x.obj_balance), balance: x.balance == null ? null : Number(x.balance), objZoneBal: x.obj_zone_bal == null ? null : Number(x.obj_zone_bal) })),
       bet: (betSaisies || []).map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, rapide: Number(x.gg_rapide) || 0, zone: Number(x.gg_zone) || 0, fonds: Number(x.fonds) || 0, saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
       fgAjust: (fgAjust || []).map((x) => ({ id: x.id, boutique: x.boutique, code: x.code, qte: Number(x.qte) || 0, coutUnit: x.cout_unit == null ? null : Number(x.cout_unit), date: x.date, note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
       fgRetraits: fgRetraits.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant), note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
@@ -5504,16 +5505,21 @@
   });
   // 📊 Situation des ventes (objectifs mensuels Rapide / Zone, %, rang) : admin, CC 01 (Nic) et CC 02 (Edwige)
   const peutObjBet = () => peutExcelBet();
-  function lignesObjBet(mois) {
-    const fin = lastDayOfMonth(mois + "-01");
+  let betObjTab = (() => { try { return localStorage.getItem("bet-obj-tab") || "balance"; } catch (e) { return "balance"; } })();
+  // Champs de chaque tableau : objectif rapide, valeur rapide, objectif zone (mise zone commune aux deux)
+  const BO_CHAMPS = { balance: { or_: "objBalance", vr: "balance", oz: "objZoneBal" }, vente: { or_: "objRapide", vr: "venteRapide", oz: "objZone" } };
+  function lignesObjBet(mois, tab) {
+    const fin = lastDayOfMonth(mois + "-01"), C = BO_CHAMPS[tab || betObjTab];
     // objectifs : ceux du mois, sinon ceux du dernier mois saisi (repris automatiquement)
     const dernier = (bq, k) => { const l = (db.betObj || []).filter((o) => o.boutique === bq && o.mois <= mois && o[k] != null).sort((a, b) => b.mois.localeCompare(a.mois)); return l.length ? l[0][k] : null; };
     const rows = db.boutiques.filter((b) => b.actif !== false).map((b) => {
       const o = (db.betObj || []).find((x) => x.boutique === b.code && x.mois === mois) || {};
       const ctrl = (db.bet || []).filter((r) => r.boutique === b.code && r.date.slice(0, 7) === mois).sort((x, y) => y.date.localeCompare(x.date))[0];
-      const vr = o.venteRapide != null ? o.venteRapide : ctrl ? ctrl.rapide : null, mz = o.miseZone != null ? o.miseZone : ctrl ? ctrl.zone : null;
-      const or_ = o.objRapide != null ? o.objRapide : dernier(b.code, "objRapide"), oz = o.objZone != null ? o.objZone : dernier(b.code, "objZone");
-      return { b, or_, vr, oz, mz, auto: { vr: o.venteRapide == null && !!ctrl, mz: o.miseZone == null && !!ctrl, or_: o.objRapide == null && or_ != null, oz: o.objZone == null && oz != null },
+      // BALANCE = GG Rapide du contrôle ; MISE ZONE = GG Zone (repris si la case est vide) ; la VENTE RAPIDE se saisit
+      const auto = C.vr === "balance";
+      const vr = o[C.vr] != null ? o[C.vr] : auto && ctrl ? ctrl.rapide : null, mz = o.miseZone != null ? o.miseZone : ctrl ? ctrl.zone : null;
+      const or_ = o[C.or_] != null ? o[C.or_] : dernier(b.code, C.or_), oz = o[C.oz] != null ? o[C.oz] : dernier(b.code, C.oz);
+      return { b, or_, vr, oz, mz, auto: { vr: o[C.vr] == null && auto && !!ctrl, mz: o.miseZone == null && !!ctrl, or_: o[C.or_] == null && or_ != null, oz: o[C.oz] == null && oz != null },
         pr: or_ > 0 && vr != null ? vr * 100 / or_ : null, pz: oz > 0 && mz != null ? mz * 100 / oz : null };
     });
     const rang = (k) => { const v = rows.filter((r) => r[k] != null).map((r) => r[k]).sort((a, b) => b - a); rows.forEach((r) => { r[k + "Rang"] = r[k] == null ? null : v.indexOf(r[k]) + 1; }); };
@@ -5524,9 +5530,16 @@
     const ok = peutObjBet(); $("#bet-obj-card").classList.toggle("hidden", !ok); if (!ok) return;
     const mois = $("#bet-mois").value || today().slice(0, 7), rows = lignesObjBet(mois);
     $("#bet-obj-mois").textContent = fmtMonth(mois + "-01");
+    const bal = betObjTab === "balance";
+    document.querySelectorAll("#bet-obj-onglets [data-bo-tab]").forEach((b) => b.classList.toggle("active", b.dataset.boTab === betObjTab));
+    $("#bet-obj-titre").textContent = bal ? "Situation de balance" : "Situation de vente";
+    $("#bet-obj-h2").textContent = bal ? "Balance" : "Vente Rapide";
+    $("#bet-obj-aide").innerHTML = bal ? "<b>Balance = GG Rapide</b> et <b>Mise Zone = GG Zone</b> du contrôle du mois (reprises automatiquement, cases bleutées). Saisissez les objectifs ; % et rang se calculent seuls."
+      : "Saisissez la <b>vente rapide</b> et les objectifs de chaque boutique. Mise Zone = GG Zone du contrôle (reprise automatiquement). % et rang se calculent seuls.";
     const inp = (r, k, v) => '<input type="number" min="0" step="any" class="inline-input' + (r.auto[k] ? " bo-auto" : "") + '" data-bo="' + k + '" data-bq="' + esc(r.b.code) + '" value="' + (v == null ? "" : v) + '"' + (r.auto[k] ? ' title="Repris automatiquement : modifiez si besoin"' : "") + ">";
-    const pc = (p) => p == null ? '<span class="muted">—</span>' : '<b class="' + (p >= 100 ? "pos" : p >= 50 ? "" : "neg") + '">' + p.toFixed(1).replace(".", ",") + " %</b>";
-    const rg = (n) => n == null ? "—" : n === 1 ? "🥇 1" : n === 2 ? "🥈 2" : n === 3 ? "🥉 3" : String(n);
+    const pc = (p) => p == null ? '<span class="muted">—</span>' : '<b class="' + (p >= 100 ? "pos" : p >= 50 ? "" : "neg") + '">' + Math.round(p) + " %</b>";
+    // rang en couleur comme dans le fichier : 1-2 vert, 3-4 bleu, 5 et plus rouge
+    const rg = (n) => n == null ? "—" : '<span class="bo-rang ' + (n <= 2 ? "v" : n <= 4 ? "b" : "r") + '">' + n + "</span>";
     $("#bet-obj-rows").innerHTML = rows.map((r) => "<tr><td><b>" + esc(r.b.nom) + "</b></td>" +
       '<td class="num">' + inp(r, "or_", r.or_) + '</td><td class="num">' + inp(r, "vr", r.vr) + '</td><td class="num">' + pc(r.pr) + '</td><td class="num">' + rg(r.prRang) + "</td>" +
       '<td class="num">' + inp(r, "oz", r.oz) + '</td><td class="num">' + inp(r, "mz", r.mz) + '</td><td class="num">' + pc(r.pz) + '</td><td class="num">' + rg(r.pzRang) + "</td></tr>").join("");
@@ -5534,27 +5547,31 @@
     $("#bet-obj-foot").innerHTML = '<tr class="total-row"><td><b>TOTAL</b></td><td class="num"><b>' + money0(tor) + '</b></td><td class="num"><b>' + money0(tvr) + '</b></td><td class="num">' + pc(tor > 0 ? tvr * 100 / tor : null) + "</td><td></td>" +
       '<td class="num"><b>' + money0(toz) + '</b></td><td class="num"><b>' + money0(tmz) + '</b></td><td class="num">' + pc(toz > 0 ? tmz * 100 / toz : null) + "</td><td></td></tr>";
   }
+  $("#bet-obj-onglets").addEventListener("click", (e) => { const b = e.target.closest("[data-bo-tab]"); if (!b) return; betObjTab = b.dataset.boTab; try { localStorage.setItem("bet-obj-tab", betObjTab); } catch (er) {} renderBetObj(); });
   // recalcul en direct pendant la saisie (sans enregistrer)
   $("#bet-obj-rows").addEventListener("change", (e) => {
     const el = e.target.closest("[data-bo]"); if (!el) return;
     const mois = $("#bet-mois").value || today().slice(0, 7), bq = el.dataset.bq;
-    const champ = { or_: "objRapide", vr: "venteRapide", oz: "objZone", mz: "miseZone" }[el.dataset.bo];
+    const champ = el.dataset.bo === "mz" ? "miseZone" : BO_CHAMPS[betObjTab][el.dataset.bo];
     db.betObj = db.betObj || []; let o = db.betObj.find((x) => x.boutique === bq && x.mois === mois);
-    if (!o) { o = { boutique: bq, mois, objRapide: null, venteRapide: null, objZone: null, miseZone: null, nouveau: true }; db.betObj.push(o); }
+    if (!o) { o = { boutique: bq, mois, objRapide: null, venteRapide: null, objZone: null, miseZone: null, objBalance: null, balance: null, objZoneBal: null, nouveau: true }; db.betObj.push(o); }
     o[champ] = el.value === "" ? null : Number(el.value); o.modifie = true;
     renderBetObj();
   });
   $("#bet-obj-save").addEventListener("click", (e) => {
     if (!peutObjBet()) return;
-    const mois = $("#bet-mois").value || today().slice(0, 7), rows = lignesObjBet(mois);
-    const data = rows.map((r) => ({ boutique: r.b.code, mois: mois + "-01", obj_rapide: r.or_, vente_rapide: r.vr, obj_zone: r.oz, mise_zone: r.mz, saisi_par: me.nom || me.email || "" }));
-    act(async () => chk(await sb.from("bet_objectifs").upsert(data, { onConflict: "boutique,mois" })), "Situation des ventes de " + fmtMonth(mois + "-01") + " enregistrée.", e.target);
+    const mois = $("#bet-mois").value || today().slice(0, 7), rb = lignesObjBet(mois, "balance"), rv = lignesObjBet(mois, "vente");
+    // les deux tableaux sont enregistrés ensemble
+    const data = rb.map((r, i) => ({ boutique: r.b.code, mois: mois + "-01", obj_balance: r.or_, balance: r.vr, obj_zone_bal: r.oz,
+      obj_rapide: rv[i].or_, vente_rapide: rv[i].vr, obj_zone: rv[i].oz, mise_zone: r.mz, saisi_par: me.nom || me.email || "" }));
+    act(async () => chk(await sb.from("bet_objectifs").upsert(data, { onConflict: "boutique,mois" })), "Situations de balance et de vente de " + fmtMonth(mois + "-01") + " enregistrée.", e.target);
   });
   $("#bet-obj-xls").addEventListener("click", () => {
     const mois = $("#bet-mois").value || today().slice(0, 7), rows = lignesObjBet(mois), n = (v) => v == null ? "" : Math.round(v * 100) / 100;
-    const lignes = [["SITUATION DE VENTES — " + fmtMonth(mois + "-01").toUpperCase()], [], ["BOUTIQUES", "Objectif mensuel Rapide", "VENTE RAPIDE", "%", "Rang", "Objectif mensuel Zone", "MISE ZONE", "%", "Rang"]]
+    const bal = betObjTab === "balance";
+    const lignes = [[(bal ? "SITUATION DE BALANCES — " : "SITUATION DE VENTES — ") + fmtMonth(mois + "-01").toUpperCase()], [], ["BOUTIQUES", "Objectif mensuel Rapide", bal ? "BALANCE" : "VENTE RAPIDE", "%", "Rang", "Objectif mensuel Zone", "MISE ZONE", "%", "Rang"]]
       .concat(rows.map((r) => [r.b.nom, n(r.or_), n(r.vr), r.pr == null ? "" : n(r.pr), r.prRang || "", n(r.oz), n(r.mz), r.pz == null ? "" : n(r.pz), r.pzRang || ""]));
-    download("situation-ventes-" + mois + ".csv", "\ufeff" + toCsv(lignes), "text/csv;charset=utf-8");
+    download((bal ? "situation-balances-" : "situation-ventes-") + mois + ".csv", "\ufeff" + toCsv(lignes), "text/csv;charset=utf-8");
   });
   function renderBet() {
     const glob = isAdmin() || isGlobal(), sel = $("#bet-boutique"), cur = sel.value || (glob ? "ALL" : myBoutiqueCode());

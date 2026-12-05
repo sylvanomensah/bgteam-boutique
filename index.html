@@ -1127,13 +1127,14 @@
       </div>
       <!-- Situation des ventes (objectifs Rapide / Zone) : admin, CC 01 (Nic) et CC 02 (Edwige) -->
       <div class="card hidden" id="bet-obj-card">
-        <div class="toolbar"><h2 style="margin-right:auto">📊 Situation des ventes — <span id="bet-obj-mois"></span></h2>
+        <div class="toolbar"><h2 style="margin-right:auto">📊 <span id="bet-obj-titre">Situation de balance</span> — <span id="bet-obj-mois"></span></h2>
+          <div class="seg" id="bet-obj-onglets"><button type="button" data-bo-tab="balance" class="active">⚖ Balance</button><button type="button" data-bo-tab="vente">🛒 Vente</button></div>
           <button class="btn small" id="bet-obj-xls">📊 Excel</button> <button class="btn small success" id="bet-obj-save">Enregistrer</button></div>
-        <p class="hint" style="margin:0 0 8px">Vente Rapide = <b>GG Rapide (balance)</b> et Mise Zone = <b>GG Zone</b> du contrôle du mois (reprises automatiquement si la case est vide). Saisissez les objectifs mensuels ; % et rang se calculent seuls.</p>
+        <p class="hint" style="margin:0 0 8px" id="bet-obj-aide"></p>
         <div class="table-wrap"><table class="table bet-obj">
           <thead>
-            <tr><th rowspan="2">Boutique</th><th colspan="4" class="bo-r">⚡ RAPIDE</th><th colspan="4" class="bo-z">🎯 ZONE</th></tr>
-            <tr><th class="num bo-r">Objectif mensuel</th><th class="num bo-r">Vente Rapide</th><th class="num bo-r">%</th><th class="num bo-r">Rang</th>
+            <tr><th rowspan="2">Boutique</th><th colspan="4" class="bo-r" id="bet-obj-h1">⚡ RAPIDE</th><th colspan="4" class="bo-z">🎯 ZONE</th></tr>
+            <tr><th class="num bo-r">Objectif mensuel</th><th class="num bo-r" id="bet-obj-h2">Balance</th><th class="num bo-r">%</th><th class="num bo-r">Rang</th>
                 <th class="num bo-z">Objectif mensuel</th><th class="num bo-z">Mise Zone</th><th class="num bo-z">%</th><th class="num bo-z">Rang</th></tr>
           </thead>
           <tbody id="bet-obj-rows"></tbody>

@@ -2121,3 +2121,8 @@ do $$ begin
     alter publication supabase_realtime add table public.bet_objectifs;
   end if;
 end $$;
+
+-- Situation de balance : objectif rapide (balance), balance (= GG Rapide), objectif zone propre à la balance
+alter table public.bet_objectifs add column if not exists obj_balance numeric;
+alter table public.bet_objectifs add column if not exists balance numeric;
+alter table public.bet_objectifs add column if not exists obj_zone_bal numeric;
