@@ -265,11 +265,11 @@
         qte: Number(x.qte) || 0, achat: x.achat == null ? null : Number(x.achat), transfert: !!x.transfert })),
       fgVentes: fgVentes.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant), cc: x.cc ? String(x.cc) : "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
       tresor: (tresorMvts || []).map((x) => ({ id: x.id, type: x.type, date: x.date, montant: Number(x.montant) || 0, categorie: x.categorie || "", libelle: x.libelle || "", saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
-      betRem: (betRems || []).map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant) || 0, saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
-      betObj: (betObjs || []).map((x) => ({ id: x.id, boutique: x.boutique, mois: String(x.mois).slice(0, 7), objRapide: x.obj_rapide == null ? null : Number(x.obj_rapide), venteRapide: x.vente_rapide == null ? null : Number(x.vente_rapide),
+      betRem: (betRems || []).filter((x) => !/ATILAMONOU/i.test(((boutiques || []).find((b) => b.code === x.boutique) || {}).nom || "")).map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant) || 0, saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
+      betObj: (betObjs || []).filter((x) => !/ATILAMONOU/i.test(((boutiques || []).find((b) => b.code === x.boutique) || {}).nom || "")).map((x) => ({ id: x.id, boutique: x.boutique, mois: String(x.mois).slice(0, 7), objRapide: x.obj_rapide == null ? null : Number(x.obj_rapide), venteRapide: x.vente_rapide == null ? null : Number(x.vente_rapide),
         objZone: x.obj_zone == null ? null : Number(x.obj_zone), miseZone: x.mise_zone == null ? null : Number(x.mise_zone), saisiPar: x.saisi_par || "",
         objBalance: x.obj_balance == null ? null : Number(x.obj_balance), balance: x.balance == null ? null : Number(x.balance), objZoneBal: x.obj_zone_bal == null ? null : Number(x.obj_zone_bal) })),
-      bet: (betSaisies || []).map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, rapide: Number(x.gg_rapide) || 0, zone: Number(x.gg_zone) || 0, fonds: Number(x.fonds) || 0, saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
+      bet: (betSaisies || []).filter((x) => !/ATILAMONOU/i.test(((boutiques || []).find((b) => b.code === x.boutique) || {}).nom || "")).map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, rapide: Number(x.gg_rapide) || 0, zone: Number(x.gg_zone) || 0, fonds: Number(x.fonds) || 0, saisiPar: x.saisi_par || "", createdBy: x.created_by, createdAt: x.created_at })),
       fgAjust: (fgAjust || []).map((x) => ({ id: x.id, boutique: x.boutique, code: x.code, qte: Number(x.qte) || 0, coutUnit: x.cout_unit == null ? null : Number(x.cout_unit), date: x.date, note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
       fgRetraits: fgRetraits.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant), note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
       crContacts: (crContacts || []).map((x) => ({ cc: String(x.cc), boutique: x.boutique || "", tel: x.telephone || "" })),
@@ -948,7 +948,7 @@
     if (view === "bobines") return bobinesDroit() !== "non";
     if (view === "credit") return canCreditSaisie() || isGlobal() || !!myBoutiqueCode(); // tous les CC voient le crédit de leur boutique
     if (view === "frigo") return canFrigo();
-    if (view === "bet") return isAdmin() || isGlobal() || canBet() || !!myBoutiqueCode(); // CC de la boutique : consultation des surplus déclarés
+    if (view === "bet") return isAdmin() || isGlobal() || canBet() || (!!myBoutiqueCode() && !betExclu(myBoutiqueCode())); // CC de la boutique : consultation des surplus déclarés
     return true;
   }
   function show(view) {
@@ -1674,7 +1674,7 @@
       const resteSem = ventesDeclarees(b.code, semPrec, weekEnd(semPrec)) - sumMontant(remonteesOf(b.code, semPrec));
       if (new Date().getDay() !== 1 && resteSem > 0.5) add(faire, "crit", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés : " + money0(resteSem), noms(ccs.filter((c) => c.entrees)), "fonds-remonter|" + b.code + "|" + semPrec);
       if (credit && jourMois > 2 && commissionInfo(b.code).duAncien > 0) add(faire, "crit", "Commission des mois passés non reversée : " + money0(commissionInfo(b.code).duAncien), noms(ccs.filter((c) => c.credit)), "com-boutique|" + b.code);
-      const betCcs = ccs.filter((c) => c.bet);
+      const betCcs = betExclu(b.code) ? [] : ccs.filter((c) => c.bet);
       if (betCcs.length && hh >= 12 && !(db.betRem || []).some((r) => r.boutique === b.code && r.date === hier)) add(faire, "warn", "Surplus 1er Bet d’hier non déclaré", noms(betCcs), "bet-declarer|" + b.code);
       const dot = frigo && dotOuverte(b.code);
       if (dot && Date.now() - new Date(dot.createdAt).getTime() > 24 * 3600 * 1000) add(faire, "warn", "Dotation du frigo (" + money0(dot.montant) + ") sans course depuis plus de 24 h", noms(ccs.filter((c) => c.entrees)), "frigo-course|" + b.code);
@@ -5387,7 +5387,10 @@
   $("#fg-rachat-jours").addEventListener("change", () => renderRachat(frigoScope()));
   // ---------- 1er Bet ----------
   // CC autorisé « 1er Bet » (RH → Autorisations) : déclare la remontée de fonds de chaque jour de sa boutique
-  function canBet() { if (isAdmin()) return true; const c = myCcRow(); return !!(c && c.actif && c.bet && myBoutiqueCode()); }
+  // ATILAMONOU ne fait pas partie du 1er Bet (exclue de tout : menu, tableaux, notifications, exports)
+  function betExclu(code) { return /ATILAMONOU/i.test(String(boutiqueName(code) || "")); }
+  const betBoutiques = () => db.boutiques.filter((b) => !betExclu(b.code));
+  function canBet() { if (isAdmin()) return true; const c = myCcRow(); return !!(c && c.actif && c.bet && myBoutiqueCode() && !betExclu(myBoutiqueCode())); }
   // Jours déclarables : aujourd'hui ; hier aussi jusqu'à midi (rattrapage le lendemain matin si le CC était absent)
   // Le surplus d'un jour se déclare TOUJOURS le lendemain matin, avant midi (l'admin : à toute heure)
   // Exception de démarrage (novembre 2026) : on peut déclarer tous les surplus du 1er à hier, à toute heure
@@ -5512,7 +5515,7 @@
     const fin = lastDayOfMonth(mois + "-01"), C = BO_CHAMPS[tab || betObjTab];
     // objectifs : ceux du mois, sinon ceux du dernier mois saisi (repris automatiquement)
     const dernier = (bq, k) => { const l = (db.betObj || []).filter((o) => o.boutique === bq && o.mois <= mois && o[k] != null).sort((a, b) => b.mois.localeCompare(a.mois)); return l.length ? l[0][k] : null; };
-    const rows = db.boutiques.filter((b) => b.actif !== false).map((b) => {
+    const rows = betBoutiques().filter((b) => b.actif !== false).map((b) => {
       const o = (db.betObj || []).find((x) => x.boutique === b.code && x.mois === mois) || {};
       const ctrl = (db.bet || []).filter((r) => r.boutique === b.code && r.date.slice(0, 7) === mois).sort((x, y) => y.date.localeCompare(x.date))[0];
       // BALANCE = GG Rapide du contrôle ; MISE ZONE = GG Zone (repris si la case est vide) ; la VENTE RAPIDE se saisit
@@ -5575,7 +5578,7 @@
   });
   function renderBet() {
     const glob = isAdmin() || isGlobal(), sel = $("#bet-boutique"), cur = sel.value || (glob ? "ALL" : myBoutiqueCode());
-    sel.innerHTML = (glob ? '<option value="ALL">Toutes les boutiques</option>' : "") + db.boutiques.filter((b) => glob || b.code === myBoutiqueCode()).map((b) => '<option value="' + esc(b.code) + '">' + esc(b.nom) + "</option>").join("");
+    sel.innerHTML = (glob ? '<option value="ALL">Toutes les boutiques</option>' : "") + betBoutiques().filter((b) => glob || b.code === myBoutiqueCode()).map((b) => '<option value="' + esc(b.code) + '">' + esc(b.nom) + "</option>").join("");
     sel.value = [...sel.options].some((o) => o.value === cur) ? cur : sel.options[0] ? sel.options[0].value : "";
     sel.disabled = !glob;
     if (!$("#bet-mois").value) $("#bet-mois").value = today().slice(0, 7);
@@ -5623,7 +5626,7 @@
     const enregOk = ctrlOuvert; // enregistrement (historique) : le 15/16 et en fin de mois / le 1er ; l'admin à tout moment
     const perK = $("#bet-date").value;
     // Hors contrôle : dernier contrôle du mois (fin de mois, sinon le 15) de chaque boutique
-    const derniers = (bq === "ALL" ? db.boutiques.map((b) => b.code) : [bq]).map((c) => db.bet.filter((r) => r.boutique === c && r.date.slice(0, 7) === mois).sort((a, b) => b.date.localeCompare(a.date))[0]).filter(Boolean);
+    const derniers = (bq === "ALL" ? betBoutiques().map((b) => b.code) : [bq]).map((c) => db.bet.filter((r) => r.boutique === c && r.date.slice(0, 7) === mois).sort((a, b) => b.date.localeCompare(a.date))[0]).filter(Boolean);
     const D = (f) => derniers.reduce((a, r) => a + f(r), 0), ecD = r2_(D(betEcart));
     const libP = saisieOk ? betPeriode(perK) : derniers.length === 1 ? betPeriode(derniers[0].date) : "dernier contrôle";
     const surplusP = saisieOk ? betRemPeriode(bq, perK) : sumBy(db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois), (r) => r.montant);
