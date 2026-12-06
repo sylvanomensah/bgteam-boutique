@@ -5607,7 +5607,13 @@
     $("#bet-obj-h2").textContent = bal ? "Balance" : "Vente Rapide";
     $("#bet-obj-aide").innerHTML = bal ? "<b>Balance = GG Rapide</b> du contrôle du mois (reprise automatiquement, case bleutée). Saisissez la <b>mise zone</b> et les objectifs ; % et rang se calculent seuls."
       : "Saisissez la <b>vente rapide</b>, la <b>mise zone</b> et les objectifs de chaque boutique. % et rang se calculent seuls.";
-    const inp = (r, k, v) => '<input type="number" min="0" step="any" class="inline-input' + (r.auto[k] ? " bo-auto" : "") + '" data-bo="' + k + '" data-bq="' + esc(r.b.code) + '" value="' + (v == null ? "" : v) + '"' + (r.auto[k] ? ' title="Repris automatiquement : modifiez si besoin"' : "") + ">";
+    // Balance reprise du GG Rapide : verrouillée, avec un crayon ✏ pour la modifier (admin, Nic, Edwige)
+    const inp = (r, k, v) => {
+      const verrou = bal && k === "vr" && v != null;
+      return '<span class="bo-cell"><input type="number" min="0" step="any" class="inline-input' + (r.auto[k] ? " bo-auto" : "") + '" data-bo="' + k + '" data-bq="' + esc(r.b.code) + '" value="' + (v == null ? "" : v) + '"' +
+        (verrou ? " readonly" : "") + (r.auto[k] ? ' title="Repris du GG Rapide du contrôle"' : "") + ">" +
+        (verrou ? '<button type="button" class="bo-edit" data-bo-edit title="Modifier la balance">✏</button>' : "") + "</span>";
+    };
     const pc = (p) => p == null ? '<span class="muted">—</span>' : '<b class="' + (p >= 100 ? "pos" : p >= 50 ? "" : "neg") + '">' + Math.round(p) + " %</b>";
     // rang en couleur comme dans le fichier : 1-2 vert, 3-4 bleu, 5 et plus rouge
     const rg = (n) => n == null ? "—" : '<span class="bo-rang ' + (n <= 2 ? "v" : n <= 4 ? "b" : "r") + '">' + n + "</span>";
@@ -5618,6 +5624,11 @@
     $("#bet-obj-foot").innerHTML = '<tr class="total-row"><td><b>TOTAL</b></td><td class="num"><b>' + money0(tor) + '</b></td><td class="num"><b>' + money0(tvr) + '</b></td><td class="num">' + pc(tor > 0 ? tvr * 100 / tor : null) + "</td><td></td>" +
       '<td class="num"><b>' + money0(toz) + '</b></td><td class="num"><b>' + money0(tmz) + '</b></td><td class="num">' + pc(toz > 0 ? tmz * 100 / toz : null) + "</td><td></td></tr>";
   }
+  $("#bet-obj-rows").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-bo-edit]"); if (!b) return;
+    const el = b.parentElement.querySelector("input"); el.readOnly = false; el.classList.remove("bo-auto"); el.focus(); try { el.select(); } catch (er) {}
+    b.remove(); toast("Modifiez la balance, puis cliquez sur « Enregistrer ».");
+  });
   $("#bet-obj-onglets").addEventListener("click", (e) => { const b = e.target.closest("[data-bo-tab]"); if (!b) return; betObjTab = b.dataset.boTab; try { localStorage.setItem("bet-obj-tab", betObjTab); } catch (er) {} renderBetObj(); });
   // recalcul en direct pendant la saisie (sans enregistrer)
   $("#bet-obj-rows").addEventListener("change", (e) => {

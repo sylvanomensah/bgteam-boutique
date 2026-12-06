@@ -1527,3 +1527,8 @@ input.nb-fmt { font-variant-numeric: tabular-nums; }
 .bo-rang { display: inline-block; min-width: 30px; padding: 3px 8px; border-radius: 6px; font-weight: 800; text-align: center; }
 .bo-rang.v { background: #5cff6a; color: #064e12; } .bo-rang.b { background: #bfe3f4; color: #0b3b57; } .bo-rang.r { background: #ff1f1f; color: #fff; }
 #bet-obj-onglets { margin-right: 8px; }
+
+.bo-cell { display: inline-flex; align-items: center; gap: 4px; }
+.bo-edit { border: 1px solid #c7d2fe; background: #eef2ff; border-radius: 6px; padding: 4px 6px; cursor: pointer; font-size: .9rem; line-height: 1; }
+.bo-edit:hover { background: #e0e7ff; }
+.bet-obj input[readonly] { cursor: default; }
