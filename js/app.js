@@ -4093,7 +4093,8 @@
     if (me && canFrigoDotation()) { // admin compris
       const bas = boutiquesFrigo().filter((b) => frigoInfo(b.code, today().slice(0, 7)).seuilAtteint && !dotOuverte(b.code));
       if (bas.length) h += '<div class="alert-line">🧊 <span><b>Frigo à réapprovisionner</b> — ' + bas.map((b) => esc(b.nom) + " (" + stockFrigoTxt(b.code) + ")").join(", ") +
-        " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter.</span>" + bas.map((b) => '<button class="btn small" data-alert-go="frigo-doter|' + esc(b.code) + '">Doter ' + (bas.length > 1 ? esc(b.nom) : "") + "</button>").join(" ") + "</div>";
+        " : nouvelle course de " + money0(DOTATION_STANDARD) + " à doter.</span>" + bas.map((b) => '<button class="btn small" data-alert-go="frigo-stock|' + esc(b.code) + '|tous">📦 Stock' + (bas.length > 1 ? " " + esc(b.nom) : "") + "</button> " +
+          '<button class="btn small" data-alert-go="frigo-doter|' + esc(b.code) + '">Doter ' + (bas.length > 1 ? esc(b.nom) : "") + "</button>").join(" ") + "</div>";
     }
     // 💰 Dotation du frigo en attente de course (CC de la boutique)
     if (me && !isAdmin() && myBoutiqueCode() && canFrigoCourse() && enServiceMaintenant(me.cc)) {
