@@ -5599,8 +5599,9 @@
   }
   function renderBetObj() {
     const ok = peutObjBet(); $("#bet-obj-card").classList.toggle("hidden", !ok); if (!ok) return;
-    const mois = $("#bet-mois").value || today().slice(0, 7), rows = lignesObjBet(mois);
-    $("#bet-obj-mois").textContent = fmtMonth(mois + "-01");
+    const mois = $("#bet-mois").value || today().slice(0, 7), fBq = $("#bet-boutique").value || "ALL";
+    const rows = lignesObjBet(mois).filter((r) => fBq === "ALL" || r.b.code === fBq);
+    $("#bet-obj-mois").textContent = fmtMonth(mois + "-01") + (fBq !== "ALL" ? " — " + boutiqueName(fBq) : "");
     const bal = betObjTab === "balance";
     document.querySelectorAll("#bet-obj-onglets [data-bo-tab]").forEach((b) => b.classList.toggle("active", b.dataset.boTab === betObjTab));
     $("#bet-obj-titre").textContent = bal ? "Situation de balance" : "Situation de vente";
@@ -5642,14 +5643,15 @@
   });
   $("#bet-obj-save").addEventListener("click", (e) => {
     if (!peutObjBet()) return;
-    const mois = $("#bet-mois").value || today().slice(0, 7), rb = lignesObjBet(mois, "balance"), rv = lignesObjBet(mois, "vente");
+    const mois = $("#bet-mois").value || today().slice(0, 7), fBq = $("#bet-boutique").value || "ALL";
+    const garde = (r) => fBq === "ALL" || r.b.code === fBq, rb = lignesObjBet(mois, "balance").filter(garde), rv = lignesObjBet(mois, "vente").filter(garde);
     // les deux tableaux sont enregistrés ensemble
     const data = rb.map((r, i) => ({ boutique: r.b.code, mois: mois + "-01", obj_balance: r.or_, balance: r.vr, obj_zone_bal: r.oz,
       obj_rapide: rv[i].or_, vente_rapide: rv[i].vr, obj_zone: rv[i].oz, mise_zone: r.mz, saisi_par: me.nom || me.email || "" }));
     act(async () => chk(await sb.from("bet_objectifs").upsert(data, { onConflict: "boutique,mois" })), "Situations de balance et de vente de " + fmtMonth(mois + "-01") + " enregistrée.", e.target);
   });
   $("#bet-obj-xls").addEventListener("click", () => {
-    const mois = $("#bet-mois").value || today().slice(0, 7), rows = lignesObjBet(mois), n = (v) => v == null ? "" : Math.round(v * 100) / 100;
+    const mois = $("#bet-mois").value || today().slice(0, 7), fBq = $("#bet-boutique").value || "ALL", rows = lignesObjBet(mois).filter((r) => fBq === "ALL" || r.b.code === fBq), n = (v) => v == null ? "" : Math.round(v * 100) / 100;
     const bal = betObjTab === "balance";
     const lignes = [[(bal ? "SITUATION DE BALANCES — " : "SITUATION DE VENTES — ") + fmtMonth(mois + "-01").toUpperCase()], [], ["BOUTIQUES", "Objectif mensuel Rapide", bal ? "BALANCE" : "VENTE RAPIDE", "%", "Rang", "Objectif mensuel Zone", "MISE ZONE", "%", "Rang"]]
       .concat(rows.map((r) => [r.b.nom, n(r.or_), n(r.vr), r.pr == null ? "" : n(r.pr), r.prRang || "", n(r.oz), n(r.mz), r.pz == null ? "" : n(r.pz), r.pzRang || ""]));
