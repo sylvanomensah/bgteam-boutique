@@ -1532,3 +1532,5 @@ input.nb-fmt { font-variant-numeric: tabular-nums; }
 .bo-edit { border: 1px solid #c7d2fe; background: #eef2ff; border-radius: 6px; padding: 4px 6px; cursor: pointer; font-size: .9rem; line-height: 1; }
 .bo-edit:hover { background: #e0e7ff; }
 .bet-obj input[readonly] { cursor: default; }
+
+.bet-obj .bo-bic { font-size: 16px; opacity: .8; }

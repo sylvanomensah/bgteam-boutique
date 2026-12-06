@@ -5612,7 +5612,7 @@
       const verrou = bal && k === "vr" && v != null;
       return '<span class="bo-cell"><input type="number" min="0" step="any" class="inline-input' + (r.auto[k] ? " bo-auto" : "") + '" data-bo="' + k + '" data-bq="' + esc(r.b.code) + '" value="' + (v == null ? "" : v) + '"' +
         (verrou ? " readonly" : "") + (r.auto[k] ? ' title="Repris du GG Rapide du contrôle"' : "") + ">" +
-        (verrou ? '<button type="button" class="bo-edit" data-bo-edit title="Modifier la balance">✏</button>' : "") + "</span>";
+        (verrou ? '<button type="button" class="btn-bic bo-bic" data-bo-edit title="Modifier la balance">✏️</button>' : "") + "</span>";
     };
     const pc = (p) => p == null ? '<span class="muted">—</span>' : '<b class="' + (p >= 100 ? "pos" : p >= 50 ? "" : "neg") + '">' + Math.round(p) + " %</b>";
     // rang en couleur comme dans le fichier : 1-2 vert, 3-4 bleu, 5 et plus rouge
