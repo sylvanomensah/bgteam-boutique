@@ -4659,6 +4659,17 @@
       comYas: s(yas, (x) => x.commission), comMoov: s(moov, (x) => x.commission), commission: s(a, (x) => x.commission) };
   }
   // Commission à reverser (toutes périodes) : baisse seulement quand l'admin valide le versement
+  function commissionEtatMois(bq, mois) {
+    const parMois = {}; db.crAchats.filter((x) => x.boutique === bq).forEach((x) => { const k = x.date.slice(0, 7); parMois[k] = (parMois[k] || 0) + (Number(x.commission) || 0); });
+    const vers = db.crVers.filter((v) => v.boutique === bq);
+    let recu = sumBy(vers.filter((v) => v.statut === "Reçue"), (v) => v.montant), att = sumBy(vers.filter((v) => v.statut !== "Reçue"), (v) => v.montant);
+    let res = { com: 0, verse: 0, attente: 0, reste: 0 };
+    Object.keys(parMois).sort().forEach((k) => {
+      const c = parMois[k], v = Math.min(c, recu); recu -= v; const a = Math.min(c - v, att); att -= a;
+      if (k === mois) res = { com: c, verse: v, attente: a, reste: Math.max(0, c - v - a) };
+    });
+    return res;
+  }
   function commissionInfo(bq) {
     const s = (l, f) => l.reduce((t, x) => t + f(x), 0);
     const com = db.crAchats.filter((x) => x.boutique === bq), vers = db.crVers.filter((x) => x.boutique === bq);
@@ -4879,6 +4890,17 @@
     // Solde à reverser = toute la commission pas encore reversée (mois passés + recharges du mois en cours) : il évolue à chaque recharge
     const soldeTout = (c) => Math.max(0, (c.total || 0) - (c.recu || 0));
     const parBq = codes.length > 1 ? codes.map((c) => ({ c, du: soldeTout(commissionInfo(c)), att: commissionInfo(c).attente || 0 })).filter((x) => x.du > 0 || x.att > 0).sort((a, b) => b.du - a.du) : [];
+    // Mois passé choisi dans le filtre : les données de CE mois (commission, versé, en attente, reste)
+    if (moisCom < today().slice(0, 7)) {
+      const et = codes.map((c) => ({ c, ...commissionEtatMois(c, moisCom) })), S = (k) => sumBy(et, (x) => x[k]);
+      $("#cv-solde").innerHTML = '<div class="com-big ' + (S("reste") > 0 ? "due" : "ok") + '"><span>Commission de ' + esc(fmtMonth(moisCom + "-01")) + (codes.length > 1 ? " — toutes les boutiques" : "") + "</span><b>" + money0(S("com")) + "</b>" +
+        "<small>reversé : " + money0(S("verse")) + (S("attente") ? " · en attente : " + money0(S("attente")) : "") + " · reste : " + money0(S("reste")) + "</small></div>" +
+        '<div class="info-row"><span>' + logoOp("YAS", true) + " commission de " + esc(fmtMonth(moisCom + "-01")) + "</span><b>" + money0(mAll.y) + "</b></div>" +
+        '<div class="info-row"><span>' + logoOp("MOOV", true) + " commission de " + esc(fmtMonth(moisCom + "-01")) + "</span><b>" + money0(mAll.m) + "</b></div>" +
+        (codes.length > 1 ? '<h3 class="sub-title" style="margin:12px 0 4px">Par boutique — ' + esc(fmtMonth(moisCom + "-01")) + "</h3>" +
+          et.filter((x) => x.com > 0).sort((a, b) => b.com - a.com).map((x) => '<div class="info-row"><span>' + esc(boutiqueName(x.c)) + " · " + money0(x.com) + "</span><b>" +
+            (x.reste <= 0 && !x.attente ? '<span class="badge ok">✓ reversé</span>' : x.reste <= 0 ? '<span class="badge warn">⏳ en attente</span>' : '<span class="neg">reste ' + money0(x.reste) + "</span>") + "</b></div>").join("") : "");
+    } else
     $("#cv-solde").innerHTML = '<div class="com-big ' + (soldeTout(ci) > 0 ? "due" : "ok") + '"><span>Solde à reverser à ce jour' + (codes.length > 1 ? " — toutes les boutiques" : "") + "</span><b>" + money0(soldeTout(ci)) + "</b>" +
       "<small>toutes les commissions pas encore reversées, y compris celles du mois en cours</small></div>" +
       (ci.attente ? '<div class="info-row"><span>dont versé, en attente de validation</span><span>' + money0(ci.attente) + "</span></div>" : "") + avanceTxt +
