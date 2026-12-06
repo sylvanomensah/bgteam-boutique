@@ -4858,11 +4858,7 @@
           OPS.map((op) => { const cr = creditRestant(b.code, op), nb = op === "YAS" ? m.nbYas : m.nbMoov;
             return '<div class="crr-op ' + op.toLowerCase() + '">' + logoOp(op) + '<div><span>Crédit restant</span><b>' + (cr.connu ? money0(cr.total) : "—") + "</b>" +
               (restreint ? "" : "<small>" + nb + " recharge" + (nb > 1 ? "s" : "") + " ce mois</small>") + "</div></div>"; }).join("") +
-          '<div class="crr-com' + (ci.du > 0 ? " due" : "") + '"><span>💰 Commission à reverser' +
-            // la commission du mois en cours n'est due que le 1er / 2 du mois prochain : on l'indique pour éviter la confusion
-            (ci.enCours ? '<small class="crr-encours">+ ' + money0(ci.enCours) + " de ce mois, à reverser le 1er ou le 2 " + esc(moisProchainTxt()) + "</small>" : "") +
-            (ci.attente ? '<small class="crr-encours">⏳ ' + money0(ci.attente) + " versé, en attente de confirmation</small>" : "") +
-            "</span><b>" + money0(ci.du || 0) + "</b></div></div>";
+          '<div class="crr-com' + (ci.du > 0 ? " due" : "") + '"><span>💰 Commission à reverser</span><b>' + money0(ci.du || 0) + "</b></div></div>";
       }).join("");
       $("#cr-table").innerHTML = scope.map((b) => {
         const cy = creditRestant(b.code, "YAS"), cm = creditRestant(b.code, "MOOV"), m = creditMois(b.code, mois), ci = commissionInfo(b.code);
