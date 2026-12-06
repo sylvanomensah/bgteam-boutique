@@ -4533,8 +4533,28 @@
         '</td><td class="num">' + (x.type === "Approvisionnement" ? "+" : "−") + num(x.qte) + "</td><td>" + esc(x.note) + "</td><td>" + esc(x.saisiPar || "—") + (x.cc ? '<span class="sub">' + esc(ccName(x.cc)) + "</span>" : "") +
         "</td><td>" + delBtn + "</td></tr>";
     }).join("") : '<tr><td colspan="7" class="empty">Aucun mouvement de bobines.</td></tr>';
+    // 3 dernières lignes ; une date choisie affiche tous les mouvements de ce jour
+    const dRech = $("#bb-hist-date").value;
+    limiter3("#bb-hist", dRech ? fmtDate(dRech) : "");
   }
   $("#bb-filtre").addEventListener("change", renderBobines);
+  $("#bb-hist-date").addEventListener("change", renderBobines);
+  // PDF de l'historique des bobines (boutique du filtre ; jour choisi, sinon tout l'historique)
+  $("#bb-hist-pdf").addEventListener("click", () => {
+    const f = $("#bb-filtre").value, dRech = $("#bb-hist-date").value;
+    const scope = (typeof bobinesScope === "function" ? bobinesScope() : db.boutiques);
+    const l = db.bobines.filter((x) => scope.some((b) => b.code === x.boutique) && (!f || x.boutique === f) && (!dRech || x.date === dRech))
+      .sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt)));
+    if (!l.length) return toast("Aucun mouvement de bobines à imprimer.");
+    const appro = sumBy(l.filter((x) => x.type === "Approvisionnement"), (x) => x.qte), util = sumBy(l.filter((x) => x.type !== "Approvisionnement"), (x) => x.qte);
+    const titre = "Historique des bobines — " + (f ? boutiqueName(f) : "toutes les boutiques") + (dRech ? " — " + fmtDate(dRech) : "");
+    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + esc(titre) + "</title><style>body{font-family:Arial}</style></head><body>" +
+      "<h1>🧻 " + esc(titre) + "</h1><p>Édité le " + fmtDate(today()) + " · " + l.length + " mouvement(s) · approvisionnées : <b>" + num(appro) + "</b> · utilisées : <b>" + num(util) + "</b></p>" +
+      "<table><thead><tr><th>Date</th><th>Boutique</th><th>Mouvement</th><th class=\"n\">Quantité</th><th>Note</th><th>Saisi par</th></tr></thead><tbody>" +
+      l.map((x) => "<tr><td>" + fmtDate(x.date) + "</td><td>" + esc(boutiqueName(x.boutique)) + "</td><td>" + (x.type === "Approvisionnement" ? "+ Approvisionnement" : "− Bobine utilisée") +
+        "</td><td class=\"n\">" + (x.type === "Approvisionnement" ? "+" : "−") + num(x.qte) + "</td><td>" + esc(x.note || "") + "</td><td>" + esc(x.saisiPar || "—") + (x.cc ? " (" + esc(ccName(x.cc)) + ")" : "") + "</td></tr>").join("") +
+      "</tbody></table></body></html>");
+  });
   let bobMoyPer = "jour", bobUtilPer = "mois"; // par défaut : utilisation moyenne par jour
   $("#bb-kpis").addEventListener("change", (e) => {
     if (e.target.id === "bb-moy-per") bobMoyPer = e.target.value;

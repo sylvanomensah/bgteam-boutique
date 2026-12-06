@@ -1094,7 +1094,9 @@
         <div class="actions"><button class="btn success" id="bb-save">Enregistrer l'approvisionnement</button></div>
       </div>
       <div class="card">
-        <h2 id="bb-hist-title">Historique</h2>
+        <div class="toolbar"><h2 id="bb-hist-title" style="margin-right:auto">Historique</h2>
+          <label class="cc-filter">Rechercher une date<input type="date" id="bb-hist-date"></label>
+          <button class="btn small" id="bb-hist-pdf" style="align-self:flex-end">📄 Télécharger en PDF</button></div>
         <div class="table-wrap"><table class="table">
           <thead><tr><th>Date</th><th>Boutique</th><th>Mouvement</th><th class="num">Quantité</th><th>Note</th><th>Saisi par</th><th></th></tr></thead>
           <tbody id="bb-hist"></tbody>
