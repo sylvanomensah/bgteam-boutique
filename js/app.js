@@ -5465,6 +5465,12 @@
   const BET_RATTRAPAGE_MOIS = "2026-11";
   function betJoursRem() {
     const hier = addDays(today(), -1);
+    // Admin, Nic (CC 01) et Edwige (CC 02) : tous les jours du mois choisi (jusqu'à hier) pour rattraper les surplus d'une boutique
+    if (isAdmin() || peutObjBet()) {
+      const m = ($("#bet-mois") && $("#bet-mois").value) || today().slice(0, 7), fin = lastDayOfMonth(m + "-01") < hier ? lastDayOfMonth(m + "-01") : hier;
+      const j = []; for (let d = fin; d >= m + "-01"; d = addDays(d, -1)) j.push(d);
+      return j;
+    }
     if (hier.slice(0, 7) === BET_RATTRAPAGE_MOIS || today().slice(0, 7) === BET_RATTRAPAGE_MOIS) {
       const j = []; for (let d = hier; d >= BET_RATTRAPAGE_MOIS + "-01"; d = addDays(d, -1)) j.push(d);
       return j;

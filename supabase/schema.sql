@@ -2239,3 +2239,12 @@ create policy bet_update on public.bet_saisies for update to authenticated
          and (date >= (now() at time zone 'Africa/Lome')::date - 1
               or (extract(day from now() at time zone 'Africa/Lome') <= 3
                   and date >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date))));
+
+-- 1er Bet : Nic (CC 01) et Edwige (CC 02) peuvent enregistrer les surplus antérieurs de toute boutique
+drop policy if exists bet_rem_insert on public.bet_remontees;
+create policy bet_rem_insert on public.bet_remontees for insert to authenticated
+  with check (public.is_admin() or public.peut_obj_bet() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false) and public.bet_jour_ok(date)));
+drop policy if exists bet_rem_update on public.bet_remontees;
+create policy bet_rem_update on public.bet_remontees for update to authenticated
+  using (public.is_admin() or public.peut_obj_bet() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false) and public.bet_jour_ok(date)))
+  with check (public.is_admin() or public.peut_obj_bet() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false) and public.bet_jour_ok(date)));
