@@ -4858,7 +4858,7 @@
           OPS.map((op) => { const cr = creditRestant(b.code, op), nb = op === "YAS" ? m.nbYas : m.nbMoov;
             return '<div class="crr-op ' + op.toLowerCase() + '">' + logoOp(op) + '<div><span>Crédit restant</span><b>' + (cr.connu ? money0(cr.total) : "—") + "</b>" +
               (restreint ? "" : "<small>" + nb + " recharge" + (nb > 1 ? "s" : "") + " ce mois</small>") + "</div></div>"; }).join("") +
-          '<div class="crr-com' + (ci.du > 0 ? " due" : "") + '"><span>💰 Commission à reverser</span><b>' + money0(ci.du || 0) + "</b></div></div>";
+          '<div class="crr-com' + (ci.du > 0 ? " due" : "") + '"><span>💰 Solde à reverser à ce jour</span><b>' + money0(ci.du || 0) + "</b></div></div>";
       }).join("");
       $("#cr-table").innerHTML = scope.map((b) => {
         const cy = creditRestant(b.code, "YAS"), cm = creditRestant(b.code, "MOOV"), m = creditMois(b.code, mois), ci = commissionInfo(b.code);
