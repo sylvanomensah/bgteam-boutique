@@ -5586,11 +5586,11 @@
     const rows = betBoutiques().filter((b) => b.actif !== false).map((b) => {
       const o = (db.betObj || []).find((x) => x.boutique === b.code && x.mois === mois) || {};
       const ctrl = (db.bet || []).filter((r) => r.boutique === b.code && r.date.slice(0, 7) === mois).sort((x, y) => y.date.localeCompare(x.date))[0];
-      // BALANCE = GG Rapide du contrôle ; MISE ZONE = GG Zone (repris si la case est vide) ; la VENTE RAPIDE se saisit
+      // BALANCE = GG Rapide du contrôle (repris si la case est vide) ; MISE ZONE et VENTE RAPIDE se saisissent
       const auto = C.vr === "balance";
-      const vr = o[C.vr] != null ? o[C.vr] : auto && ctrl ? ctrl.rapide : null, mz = o.miseZone != null ? o.miseZone : ctrl ? ctrl.zone : null;
+      const vr = o[C.vr] != null ? o[C.vr] : auto && ctrl ? ctrl.rapide : null, mz = o.miseZone != null ? o.miseZone : null; // la MISE ZONE se saisit (ce n'est pas le GG Zone)
       const or_ = o[C.or_] != null ? o[C.or_] : dernier(b.code, C.or_), oz = o[C.oz] != null ? o[C.oz] : dernier(b.code, C.oz);
-      return { b, or_, vr, oz, mz, auto: { vr: o[C.vr] == null && auto && !!ctrl, mz: o.miseZone == null && !!ctrl, or_: o[C.or_] == null && or_ != null, oz: o[C.oz] == null && oz != null },
+      return { b, or_, vr, oz, mz, auto: { vr: o[C.vr] == null && auto && !!ctrl, mz: false, or_: o[C.or_] == null && or_ != null, oz: o[C.oz] == null && oz != null },
         pr: or_ > 0 && vr != null ? vr * 100 / or_ : null, pz: oz > 0 && mz != null ? mz * 100 / oz : null };
     });
     const rang = (k) => { const v = rows.filter((r) => r[k] != null).map((r) => r[k]).sort((a, b) => b - a); rows.forEach((r) => { r[k + "Rang"] = r[k] == null ? null : v.indexOf(r[k]) + 1; }); };
@@ -5605,8 +5605,8 @@
     document.querySelectorAll("#bet-obj-onglets [data-bo-tab]").forEach((b) => b.classList.toggle("active", b.dataset.boTab === betObjTab));
     $("#bet-obj-titre").textContent = bal ? "Situation de balance" : "Situation de vente";
     $("#bet-obj-h2").textContent = bal ? "Balance" : "Vente Rapide";
-    $("#bet-obj-aide").innerHTML = bal ? "<b>Balance = GG Rapide</b> et <b>Mise Zone = GG Zone</b> du contrôle du mois (reprises automatiquement, cases bleutées). Saisissez les objectifs ; % et rang se calculent seuls."
-      : "Saisissez la <b>vente rapide</b> et les objectifs de chaque boutique. Mise Zone = GG Zone du contrôle (reprise automatiquement). % et rang se calculent seuls.";
+    $("#bet-obj-aide").innerHTML = bal ? "<b>Balance = GG Rapide</b> du contrôle du mois (reprise automatiquement, case bleutée). Saisissez la <b>mise zone</b> et les objectifs ; % et rang se calculent seuls."
+      : "Saisissez la <b>vente rapide</b>, la <b>mise zone</b> et les objectifs de chaque boutique. % et rang se calculent seuls.";
     const inp = (r, k, v) => '<input type="number" min="0" step="any" class="inline-input' + (r.auto[k] ? " bo-auto" : "") + '" data-bo="' + k + '" data-bq="' + esc(r.b.code) + '" value="' + (v == null ? "" : v) + '"' + (r.auto[k] ? ' title="Repris automatiquement : modifiez si besoin"' : "") + ">";
     const pc = (p) => p == null ? '<span class="muted">—</span>' : '<b class="' + (p >= 100 ? "pos" : p >= 50 ? "" : "neg") + '">' + Math.round(p) + " %</b>";
     // rang en couleur comme dans le fichier : 1-2 vert, 3-4 bleu, 5 et plus rouge
