@@ -1151,7 +1151,7 @@
     const dans = (d) => String(d || "").slice(0, 10) >= du;
     const parNom = (code, x) => !!nomsCc[code] && String(x.saisiPar || "").trim().toLowerCase() === nomsCc[code];
     function activite(code) {
-      const a = [], ajoute = (ico, mot, n) => { if (n) a.push('<span class="vis-act" title="' + esc(mot) + " : " + n + '">' + ico + (n > 1 ? "<sub>" + n + "</sub>" : "") + "</span>"); };
+      const a = [], ajoute = (ico, mot, n) => { void ico; if (n) a.push('<span class="vis-act">' + esc(mot.toLowerCase()) + (n > 1 ? " <b>" + n + "</b>" : "") + "</span>"); };
       ajoute("🧾", "Caisse", new Set(db.sales.filter((x) => String(x.cc) === code && dans(x.date)).map((x) => x.ticket || x.id)).size);
       ajoute("📱", "Recharge", db.crAchats.filter((x) => (x.cc === code || parNom(code, x)) && dans(x.date)).length);
       ajoute("🔍", "Contrôle", new Set(db.crSoldes.filter((x) => parNom(code, x) && dans(x.at || x.date)).map((x) => x.boutique + x.date)).size);
@@ -1161,7 +1161,7 @@
       ajoute("🧻", "Bobines", (db.bobines || []).filter((x) => (x.cc === code || parNom(code, x)) && dans(x.createdAt)).length);
       ajoute("🛒", "Course", (db.fgCourses || []).filter((x) => parNom(code, x) && dans(x.createdAt)).length);
       ajoute("🧊", "Dotation", (db.fgDotations || []).filter((x) => parNom(code, x) && dans(x.createdAt)).length);
-      return a.length ? a.join("") : '<span class="muted">👁 consultation</span>';
+      return a.length ? a.join('<span class="vis-sep"> · </span>') : '<span class="vis-act muted">consultation</span>';
     }
     const venus = cc.filter((x) => x.visites > 0), absents = cc.filter((x) => !x.visites);
     const bqCc = (code) => { const c = ccByCode(code); return c && c.boutique ? boutiqueName(c.boutique) : "—"; };
@@ -1173,7 +1173,7 @@
       // les CC pas venus : une seule ligne (tableau non saturé)
       (absents.length ? '<tr><td colspan="3"><span class="neg">❌ Pas venus (' + absents.length + ") :</span> <small>" + absents.map((x) => esc(ccName(x.cc).replace(/^CCs*/, ""))).join(", ") + "</small></td></tr>" : "") +
       (!venus.length && !absents.length ? '<tr><td colspan="3" class="empty">Aucune donnée.</td></tr>' : "") +
-      '</tbody><tfoot><tr><td colspan="3"><small class="muted">🧾 caisse · 📱 recharge · 🔍 contrôle · 💸 commission · 💰 fonds · 🎲 surplus · 🧻 bobines · 🛒 course · 🧊 dotation · 👁 consultation</small></td></tr></tfoot>';
+      '</tbody>';
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("#vis-per [data-vis]"); if (!b) return; visPer = Number(b.dataset.vis); renderVisites(); });
   function drawChart(id, config) {

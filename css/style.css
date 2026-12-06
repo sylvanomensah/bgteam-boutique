@@ -1544,3 +1544,8 @@ table.vis-table { min-width: 0 !important; width: 100%; table-layout: auto; }
 table.vis-table td, table.vis-table th { white-space: normal; padding: 6px 8px; }
 .vis-act { margin: 0 3px 0 0; padding: 2px 5px; font-size: .95rem; background: #f1f5ff; }
 .vis-act sub { font-size: .7rem; font-weight: 700; color: #3730a3; }
+
+/* Visites : activités en police fine, sur la ligne */
+table.vis-table .vis-act { display: inline; margin: 0; padding: 0; background: none; border-radius: 0; font-size: .74rem; font-weight: 400; color: #4b5563; white-space: nowrap; }
+table.vis-table .vis-act b { font-weight: 600; color: #3730a3; }
+table.vis-table .vis-sep { color: #c3c7d4; font-size: .74rem; }
