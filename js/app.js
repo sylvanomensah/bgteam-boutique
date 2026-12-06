@@ -384,10 +384,10 @@
     const larges = Math.max(0, ...[...page.querySelectorAll("table")].map((t) => (t.rows[0] ? t.rows[0].cells.length : 0)));
     const paysage = larges > 6;
     boite.style.width = (paysage ? 1100 : 760) + "px";
-    boite.insertAdjacentHTML("afterbegin", "<style>.pdf-page{font-family:Arial,Helvetica,sans-serif!important;font-size:11px!important;color:#111!important;background:#fff!important;padding:4px}" +
+    boite.insertAdjacentHTML("afterbegin", "<style>.pdf-page{font-family:Arial,Helvetica,sans-serif!important;font-size:11px!important;color:#111!important;background:#fff!important;padding:4px 10px 4px 4px;box-sizing:border-box}" +
       ".pdf-page h1{font-size:17px!important;margin:0 0 4px!important;color:#0b1230!important}.pdf-page h1::after,.pdf-page h2::before,.pdf-page h3::before{display:none!important}" +
       ".pdf-page h3,.pdf-page h2{font-size:13px!important;margin:14px 0 6px!important;color:#0b1230!important}.pdf-page p{margin:0 0 8px!important;color:#444!important;font-size:11px!important}" +
-      ".pdf-page table{width:100%!important;border-collapse:collapse!important;table-layout:auto!important;margin:0 0 10px!important;border:0!important;box-shadow:none!important;border-radius:0!important;display:table!important}" +
+      ".pdf-page table{width:98.5%!important;border-collapse:collapse!important;table-layout:auto!important;margin:0 0 10px!important;border:0!important;box-shadow:none!important;border-radius:0!important;display:table!important}" +
       ".pdf-page thead{display:table-header-group!important}.pdf-page tr{display:table-row!important;page-break-inside:avoid}" +
       ".pdf-page th,.pdf-page td{display:table-cell!important;border:1px solid #c9ccd6!important;padding:4px 6px!important;font-size:10.5px!important;background:#fff!important;color:#111!important;text-transform:none!important;letter-spacing:0!important;white-space:normal!important;position:static!important}" +
       ".pdf-page th{background:#eef1f8!important;font-weight:bold!important}.pdf-page tr[data-total] td{font-weight:bold!important;background:#eef2ff!important}" +
@@ -5678,8 +5678,9 @@
     $("#bet-date").value = pFin;
     // Contrôle des GG : le CC le fait le 15 (période du 1er au 15) et le dernier jour du mois (du 1er à la fin) ;
     // rattrapage possible le lendemain matin avant midi. L'admin peut saisir à tout moment.
-    const ctrlOuvert = isAdmin() || (!!pOuverte && mois === pOuverte.slice(0, 7));
-    if (!isAdmin() && pOuverte) $("#bet-date").value = pOuverte;
+    // Nic (CC 01) et Edwige (CC 02) : contrôle (ou rattrapage) d'une boutique à tout moment, pour le mois choisi
+    const ctrlOuvert = isAdmin() || peutObjBet() || (!!pOuverte && mois === pOuverte.slice(0, 7));
+    if (!isAdmin() && !peutObjBet() && pOuverte) $("#bet-date").value = pOuverte;
     $("#bet-date").disabled = !isAdmin();
     $("#bet-fonds").readOnly = !isAdmin(); // CC : total des surplus déclarés, calculé automatiquement
     if (!isAdmin()) $("#bet-fonds").dataset.auto = "";

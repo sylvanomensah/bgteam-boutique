@@ -2224,3 +2224,18 @@ begin
 end $$;
 revoke all on function public.noter_visite() from public, anon;
 grant execute on function public.noter_visite() to authenticated;
+
+-- 1er Bet : Nic (CC 01) et Edwige (CC 02) peuvent enregistrer / rattraper le contrôle des GG de toute boutique à tout moment
+drop policy if exists bet_insert on public.bet_saisies;
+create policy bet_insert on public.bet_saisies for insert to authenticated
+  with check (public.is_admin() or public.peut_obj_bet() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and date <= current_date));
+drop policy if exists bet_update on public.bet_saisies;
+create policy bet_update on public.bet_saisies for update to authenticated
+  using (public.is_admin() or public.peut_obj_bet() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false)
+         and (date >= (now() at time zone 'Africa/Lome')::date - 1
+              or (extract(day from now() at time zone 'Africa/Lome') <= 3
+                  and date >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date))))
+  with check (public.is_admin() or public.peut_obj_bet() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false)
+         and (date >= (now() at time zone 'Africa/Lome')::date - 1
+              or (extract(day from now() at time zone 'Africa/Lome') <= 3
+                  and date >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date))));
