@@ -1538,3 +1538,9 @@ input.nb-fmt { font-variant-numeric: tabular-nums; }
 /* Visites : activité des CC en mots courts */
 .vis-acts { white-space: normal; }
 .vis-act { display: inline-block; margin: 1px 2px; padding: 2px 7px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+
+/* Visites : tableau compact (pas de largeur minimale) */
+table.vis-table { min-width: 0 !important; width: 100%; table-layout: auto; }
+table.vis-table td, table.vis-table th { white-space: normal; padding: 6px 8px; }
+.vis-act { margin: 0 3px 0 0; padding: 2px 5px; font-size: .95rem; background: #f1f5ff; }
+.vis-act sub { font-size: .7rem; font-weight: 700; color: #3730a3; }

@@ -1151,7 +1151,7 @@
     const dans = (d) => String(d || "").slice(0, 10) >= du;
     const parNom = (code, x) => !!nomsCc[code] && String(x.saisiPar || "").trim().toLowerCase() === nomsCc[code];
     function activite(code) {
-      const a = [], ajoute = (ico, mot, n) => { if (n) a.push('<span class="vis-act" title="' + n + " " + esc(mot.toLowerCase()) + '">' + ico + " " + esc(mot) + (n > 1 ? " ×" + n : "") + "</span>"); };
+      const a = [], ajoute = (ico, mot, n) => { if (n) a.push('<span class="vis-act" title="' + esc(mot) + " : " + n + '">' + ico + (n > 1 ? "<sub>" + n + "</sub>" : "") + "</span>"); };
       ajoute("🧾", "Caisse", new Set(db.sales.filter((x) => String(x.cc) === code && dans(x.date)).map((x) => x.ticket || x.id)).size);
       ajoute("📱", "Recharge", db.crAchats.filter((x) => (x.cc === code || parNom(code, x)) && dans(x.date)).length);
       ajoute("🔍", "Contrôle", new Set(db.crSoldes.filter((x) => parNom(code, x) && dans(x.at || x.date)).map((x) => x.boutique + x.date)).size);
@@ -1161,16 +1161,19 @@
       ajoute("🧻", "Bobines", (db.bobines || []).filter((x) => (x.cc === code || parNom(code, x)) && dans(x.createdAt)).length);
       ajoute("🛒", "Course", (db.fgCourses || []).filter((x) => parNom(code, x) && dans(x.createdAt)).length);
       ajoute("🧊", "Dotation", (db.fgDotations || []).filter((x) => parNom(code, x) && dans(x.createdAt)).length);
-      return a.length ? a.join(" ") : '<span class="muted">consultation seulement</span>';
+      return a.length ? a.join("") : '<span class="muted">👁 consultation</span>';
     }
     const venus = cc.filter((x) => x.visites > 0), absents = cc.filter((x) => !x.visites);
     const bqCc = (code) => { const c = ccByCode(code); return c && c.boutique ? boutiqueName(c.boutique) : "—"; };
-    $("#tb-vis").innerHTML = '<thead><tr><th>CC</th><th class="num">Visites</th><th class="num">Jours</th><th>Dernière visite</th><th>Activité</th></tr></thead><tbody>' +
-      venus.map((x) => "<tr><td><b>" + esc(ccName(x.cc)) + '</b><small class="sub">' + esc(bqCc(x.cc)) + '</small></td><td class="num">' + x.visites + '</td><td class="num">' + x.jours.size + "</td><td>" +
-        new Date(x.derniere).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + '</td><td class="vis-acts">' + activite(x.cc) + "</td></tr>").join("") +
+    // tableau compact : 3 colonnes ; activité en icônes (détail au survol), légende en dessous
+    $("#tb-vis").classList.add("vis-table");
+    $("#tb-vis").innerHTML = '<thead><tr><th>CC</th><th>Visites</th><th>Activité</th></tr></thead><tbody>' +
+      venus.map((x) => "<tr><td><b>" + esc(ccName(x.cc)) + '</b><small class="sub">' + esc(bqCc(x.cc)) + "</small></td><td><b>" + x.visites + '</b> <small class="muted">· ' + x.jours.size + " j</small>" +
+        '<small class="sub">' + new Date(x.derniere).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + '</small></td><td class="vis-acts">' + activite(x.cc) + "</td></tr>").join("") +
       // les CC pas venus : une seule ligne (tableau non saturé)
-      (absents.length ? '<tr><td colspan="5"><span class="neg">❌ Pas venus sur la période (' + absents.length + ") :</span> " + absents.map((x) => esc(ccName(x.cc)) + ' <small class="muted">(' + esc(bqCc(x.cc)) + ")</small>").join(", ") + "</td></tr>" : "") +
-      (!venus.length && !absents.length ? '<tr><td colspan="5" class="empty">Aucune donnée.</td></tr>' : "") + "</tbody>";
+      (absents.length ? '<tr><td colspan="3"><span class="neg">❌ Pas venus (' + absents.length + ") :</span> <small>" + absents.map((x) => esc(ccName(x.cc).replace(/^CCs*/, ""))).join(", ") + "</small></td></tr>" : "") +
+      (!venus.length && !absents.length ? '<tr><td colspan="3" class="empty">Aucune donnée.</td></tr>' : "") +
+      '</tbody><tfoot><tr><td colspan="3"><small class="muted">🧾 caisse · 📱 recharge · 🔍 contrôle · 💸 commission · 💰 fonds · 🎲 surplus · 🧻 bobines · 🛒 course · 🧊 dotation · 👁 consultation</small></td></tr></tfoot>';
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("#vis-per [data-vis]"); if (!b) return; visPer = Number(b.dataset.vis); renderVisites(); });
   function drawChart(id, config) {
