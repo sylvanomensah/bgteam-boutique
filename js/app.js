@@ -5775,13 +5775,14 @@
   $("#bet-hist-pdf").addEventListener("click", () => {
     const l = betHistLignes(), sans = betSansCtrl(l); if (!l.length && !sans.length) return toast("Aucun contrôle à télécharger.");
     const mois = $("#bet-mois").value, bq = $("#bet-boutique").value, T = (f) => sumBy(l, f);
-    const titre = "1er Bet — Historique des contrôles — " + fmtMonth(mois + "-01") + (bq !== "ALL" ? " — " + boutiqueName(bq) : "");
+    const titre = (db.settings.nom || "BGTeam") + " — 1er Bet — Historique des contrôles — " + fmtMonth(mois + "-01") + (bq !== "ALL" ? " — " + boutiqueName(bq) : "");
     // écart en couleur (vert positif, rouge négatif) — styles en ligne pour le PDF
     const ec = (v) => '<span style="color:' + (v > 0.5 ? "#15803d" : v < -0.5 ? "#dc2626" : "#111") + ';font-weight:700">' + (v > 0 ? "+" : v < 0 ? "−" : "") + money0(Math.abs(v)) + "</span>";
     const T6 = "------";
-    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + esc(titre) + "</title><style>body{font-family:Arial}</style></head><body>" +
+    // tableau fermé : largeur un peu réduite pour que la bordure de droite tienne dans la page
+    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + esc(titre) + "</title><style>body{font-family:Arial}table{width:97%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #c9ccd6;padding:6px 8px}</style></head><body>" +
       "<h1>" + esc(titre) + "</h1><p>Édité le " + fmtDate(today()) + " · " + l.length + " contrôle(s)</p>" +
-      "<table><thead><tr><th>Période</th><th>Boutique</th><th class=\"n\">GG Rapide</th><th class=\"n\">GG Zone</th><th class=\"n\">Total fond remonté</th><th class=\"n\">Écart</th><th>Saisi par</th></tr></thead><tbody>" +
+      "<table style=\"width:97%;border-collapse:collapse;border:1px solid #c9ccd6\"><thead><tr><th>Période</th><th>Boutique</th><th class=\"n\">GG Rapide</th><th class=\"n\">GG Zone</th><th class=\"n\">Total fond remonté</th><th class=\"n\">Écart</th><th>Saisi par</th></tr></thead><tbody>" +
       l.map((r) => "<tr><td>" + esc(betPeriode(r.date)) + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.rapide) + "</td><td class=\"n\">" + money0(r.zone) +
         "</td><td class=\"n\"><b>" + money0(r.fonds) + "</b></td><td class=\"n\">" + ec(betEcart(r)) + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
       sans.map((b) => "<tr><td>" + esc(betPeriode(lastDayOfMonth(mois + "-01"))) + "</td><td>" + esc(b.nom) + '</td><td class="n">' + T6 + '</td><td class="n">' + T6 + '</td><td class="n">' + T6 + '</td><td class="n">' + T6 + '</td><td style="color:#dc2626">contrôle non fait</td></tr>').join("") +
