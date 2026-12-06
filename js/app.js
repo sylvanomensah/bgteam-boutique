@@ -166,43 +166,41 @@
       fetchAll("credit_soldes", "date"),
       fetchAll("credit_ventes", "date")
     ]);
-    const crAjust = await fetchAll("credit_ajustements", "created_at");
-    // Demandes de versement des commissions (gestionnaire des commissions) ; table absente = aucune demande
-    const crDemandes = await fetchAll("credit_demandes", "created_at").catch(() => []);
-    // Visites de l'application (admin seulement : la base ne renvoie rien aux CC)
-    const visites = isAdmin() ? await fetchAll("visites", "jour").catch(() => []) : [];
-    // Contacts des CC « Contrôle Crédit » (téléphone de la fiche RH) : la base ne répond qu'à l'admin et au gestionnaire des commissions
-    const crContacts = await sb.rpc("contacts_credit").then((r) => (r.error ? [] : r.data || []), () => []);
-    const bbContacts = await sb.rpc("contacts_bobines").then((r) => (r.error ? [] : r.data || []), () => []);
-    const notifVu = await sb.from("notif_vus").select("vu_le").maybeSingle().then((r) => (r.error || !r.data ? "" : r.data.vu_le), () => "");
-    // Frigo : courses et ventes visibles par la boutique ; détail des courses (prix d'achat) et retraits : admin
-    const [fgCourses, fgDetails, fgVentes, fgRetraits, fgDotations] = await Promise.all([
+    // ⚡ Démarrage plus rapide : toutes les autres données sont chargées EN MÊME TEMPS (avant : une requête après l'autre).
+    // Chaque source garde son repli (table absente ou non autorisée = liste vide).
+    const vide = () => [], rpcListe = (nom) => sb.rpc(nom).then((r) => (r.error ? [] : r.data || []), () => []);
+    const [crAjust, crDemandes, visites, crContacts, bbContacts, notifVu, fgCourses, fgDetails, fgVentes, fgRetraits, fgDotations,
+      fgSorties, tresorMvts, betRems, betSaisies, betObjs, fgAjust, fgLignes, anniv] = await Promise.all([
+      fetchAll("credit_ajustements", "created_at"),
+      // Demandes de versement des commissions (gestionnaire des commissions) ; table absente = aucune demande
+      fetchAll("credit_demandes", "created_at").catch(vide),
+      // Visites de l'application (admin seulement : la base ne renvoie rien aux CC)
+      isAdmin() ? fetchAll("visites", "jour").catch(vide) : Promise.resolve([]),
+      // Contacts des CC « Contrôle Crédit » / « Bobines » (téléphone de la fiche RH)
+      rpcListe("contacts_credit"),
+      rpcListe("contacts_bobines"),
+      sb.from("notif_vus").select("vu_le").maybeSingle().then((r) => (r.error || !r.data ? "" : r.data.vu_le), () => ""),
+      // Frigo : courses et ventes visibles par la boutique ; détail des courses (prix d'achat) et retraits : admin
       fetchAll("frigo_courses", "created_at"),
       isAdmin() ? fetchAll("frigo_courses_details", "course_id") : Promise.resolve([]),
       fetchAll("frigo_ventes", "date"),
       isAdmin() ? fetchAll("frigo_retraits", "created_at") : Promise.resolve([]),
-      fetchAll("frigo_dotations", "created_at")
+      fetchAll("frigo_dotations", "created_at"),
+      // Ventes en caisse des produits du frigo (calculées par la base : prix d'achat de la dernière course)
+      sb.rpc("frigo_sorties").then((r) => chk(r) || [], vide),
+      fetchAll("tresor_mouvements", "date").catch(vide), // la base ne renvoie rien aux autres CC
+      // 1er Bet : surplus, saisies (GG Rapide, GG Zone, total des fonds remontés), objectifs
+      fetchAll("bet_remontees", "date").catch(vide),
+      fetchAll("bet_saisies", "date").catch(vide),
+      fetchAll("bet_objectifs", "mois").catch(vide),
+      // Corrections du stock frigo faites par l'admin (écart d'inventaire)
+      fetchAll("frigo_ajustements", "created_at").catch(vide),
+      // Stock frigo : lignes des courses (quantités ; prix d'achat selon les droits)
+      sb.rpc("frigo_stock_lignes").then((r) => chk(r) || [], vide),
+      // Anniversaires du jour (sans date ni âge) : pour les notifications
+      sb.rpc("anniversaires_du_jour").then((r) => chk(r) || [], vide)
     ]);
-    // Ventes en caisse des produits du frigo (calculées par la base : prix d'achat de la dernière course)
-    let fgSorties = [];
-    try { fgSorties = chk(await sb.rpc("frigo_sorties")) || []; } catch (e) { fgSorties = []; }
-    // Stock frigo : lignes des courses (quantités ; prix d'achat pour l'admin)
-    // 1er Bet : saisies (GG Rapide, GG Zone, total des fonds remontés)
-    let tresorMvts = [];
-    try { tresorMvts = await fetchAll("tresor_mouvements", "date"); } catch (e) { tresorMvts = []; } // la base ne renvoie rien aux autres CC
-    let betSaisies = [], betRems = [];
-    try { betRems = await fetchAll("bet_remontees", "date"); } catch (e) { betRems = []; }
-    try { betSaisies = await fetchAll("bet_saisies", "date"); } catch (e) { betSaisies = []; }
-    let betObjs = []; try { betObjs = await fetchAll("bet_objectifs", "mois"); } catch (e) { betObjs = []; }
-    // Corrections du stock frigo faites par l'admin (écart d'inventaire)
-    let fgAjust = [];
-    try { fgAjust = await fetchAll("frigo_ajustements", "created_at"); } catch (e) { fgAjust = []; }
-    let fgLignes = [];
-    try { fgLignes = chk(await sb.rpc("frigo_stock_lignes")) || []; } catch (e) { fgLignes = []; }
     const st = chk(settingsRes) || {};
-    // Anniversaires du jour (sans date ni âge) : pour les notifications
-    let anniv = [];
-    try { anniv = chk(await sb.rpc("anniversaires_du_jour")) || []; } catch (e) { anniv = []; }
     const pa = {}, cmp = {};
     costs.forEach((c) => { pa[c.code] = Number(c.pa); cmp[c.code] = c.cmp == null ? Number(c.pa) : Number(c.cmp); });
     db = {
@@ -593,14 +591,17 @@
     try { await reload(); if (currentView) render(currentView); } catch (e) { /* hors ligne : on réessaiera */ }
   }
   // Temps réel : une vente, une entrée ou une course enregistrée ailleurs met à jour cet écran.
-  let rtChannel = null, rtTimer = null, rtLive = false;
+  let rtChannel = null, rtTimer = null, rtLive = false, rtEnAttente = false;
   const RT_VIEWS = ["ventes", "dashboard", "stats", "facture", "rh", "compte", "fonds", "credit", "frigo", "bobines"];
   function startRealtime() {
     if (rtChannel || !sb) return;
+    if (!window.__rtVis) { window.__rtVis = true; document.addEventListener("visibilitychange", () => { if (!document.hidden && rtEnAttente) { rtEnAttente = false; onChange(); } }); }
     const onChange = () => {
       clearTimeout(rtTimer);
       rtTimer = setTimeout(async () => {
         if (!me || document.querySelector("dialog[open]")) return;
+        // ⚡ application en arrière-plan : on ne recharge pas maintenant, mais au retour sur l'écran (économie de données et de batterie)
+        if (document.hidden) { rtEnAttente = true; return; }
         try {
           await reload();
           // pas de rafraîchissement pendant une saisie (ex. ligne de course du frigo)
