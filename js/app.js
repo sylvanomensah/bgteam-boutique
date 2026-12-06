@@ -5758,6 +5758,34 @@
   $("#bet-mois").addEventListener("change", () => { betMoisChoisi = true; });
   ["#bet-boutique", "#bet-mois"].forEach((id) => $(id).addEventListener("change", renderBet));
   $("#bet-q").addEventListener("input", renderBet);
+  // 📄 / 📊 Historique des contrôles : lignes affichées (boutique, mois et période recherchée)
+  function betHistLignes() {
+    const bq = $("#bet-boutique").value, mois = $("#bet-mois").value, q = ($("#bet-q").value || "").trim().toLowerCase();
+    return db.bet.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois && !betExclu(r.boutique))
+      .filter((r) => !q || (betPeriode(r.date) + " " + boutiqueName(r.boutique) + " " + (r.saisiPar || "")).toLowerCase().includes(q))
+      .sort((a, b) => b.date.localeCompare(a.date) || boutiqueName(a.boutique).localeCompare(boutiqueName(b.boutique)));
+  }
+  $("#bet-hist-pdf").addEventListener("click", () => {
+    const l = betHistLignes(); if (!l.length) return toast("Aucun contrôle à télécharger.");
+    const mois = $("#bet-mois").value, bq = $("#bet-boutique").value, T = (f) => sumBy(l, f);
+    const titre = "1er Bet — Historique des contrôles — " + fmtMonth(mois + "-01") + (bq !== "ALL" ? " — " + boutiqueName(bq) : "");
+    const ec = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + money0(Math.abs(v));
+    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + esc(titre) + "</title><style>body{font-family:Arial}</style></head><body>" +
+      "<h1>" + esc(titre) + "</h1><p>Édité le " + fmtDate(today()) + " · " + l.length + " contrôle(s)</p>" +
+      "<table><thead><tr><th>Période</th><th>Boutique</th><th class=\"n\">GG Rapide</th><th class=\"n\">GG Zone</th><th class=\"n\">Total fond remonté</th><th class=\"n\">Écart</th><th>Saisi par</th></tr></thead><tbody>" +
+      l.map((r) => "<tr><td>" + esc(betPeriode(r.date)) + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.rapide) + "</td><td class=\"n\">" + money0(r.zone) +
+        "</td><td class=\"n\"><b>" + money0(r.fonds) + "</b></td><td class=\"n\"><b>" + ec(betEcart(r)) + "</b></td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
+      "</tbody><tfoot><tr><td colspan=\"2\">TOTAL DU MOIS</td><td class=\"n\">" + money0(T((r) => r.rapide)) + "</td><td class=\"n\">" + money0(T((r) => r.zone)) + "</td><td class=\"n\">" + money0(T((r) => r.fonds)) +
+      "</td><td class=\"n\">" + ec(r2_(T(betEcart))) + "</td><td></td></tr></tfoot></table></body></html>");
+  });
+  $("#bet-hist-xls").addEventListener("click", () => {
+    const l = betHistLignes(); if (!l.length) return toast("Aucun contrôle à télécharger.");
+    const mois = $("#bet-mois").value, T = (f) => sumBy(l, f);
+    const lignes = [["1er Bet — Historique des contrôles — " + fmtMonth(mois + "-01")], [], ["Période", "Boutique", "GG Rapide", "GG Zone", "Total fond remonté", "Écart", "Saisi par"]]
+      .concat(l.map((r) => [betPeriode(r.date), boutiqueName(r.boutique), r.rapide, r.zone, r.fonds, r2_(betEcart(r)), r.saisiPar || ""]))
+      .concat([["TOTAL DU MOIS", "", T((r) => r.rapide), T((r) => r.zone), T((r) => r.fonds), r2_(T(betEcart)), ""]]);
+    download("controles-1erbet-" + mois + ".csv", "﻿" + toCsv(lignes), "text/csv;charset=utf-8");
+  });
   $("#bet-save").addEventListener("click", (e) => {
     const bq = $("#bet-boutique").value, d = $("#bet-date").value;
     if (!bq || bq === "ALL") return toast("Choisissez une boutique.");
