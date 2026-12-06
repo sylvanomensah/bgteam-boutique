@@ -5529,9 +5529,9 @@
       "<style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#555}table{width:100%;border-collapse:collapse;font-size:13px}" +
       "th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}th{background:#f1f3f9}td.n,th.n{text-align:right}tfoot td{font-weight:bold;background:#eef2ff}</style></head><body>" +
       "<h1>" + esc(db.settings.nom || "BGTeam") + " — Surplus 1er Bet</h1><p>" + esc(lib) + " · " + esc(fmtMonth(mois + "-01")) + " · imprimé le " + fmtDate(today()) + " par " + esc(me.nom || me.email || "") + "</p>" +
-      "<table><thead><tr><th>Jour</th><th>Boutique</th><th class=\"n\">Surplus</th><th>Déclaré par</th></tr></thead><tbody>" +
-      liste.filter((r) => r.montant > 0).map((r) => "<tr><td>" + esc(jourLong(r.date)) + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.montant) + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
-      "</tbody><tfoot><tr><td colspan=\"2\">TOTAL (" + liste.filter((r) => r.montant > 0).length + " jour(s) avec surplus)</td><td class=\"n\">" + money0(total) + "</td><td></td></tr></tfoot></table>" +
+      "<table><thead><tr><th>Jour</th><th>Heure de déclaration</th><th>Boutique</th><th class=\"n\">Surplus</th><th>Déclaré par</th></tr></thead><tbody>" +
+      liste.filter((r) => r.montant > 0).map((r) => "<tr><td>" + esc(jourLong(r.date)) + "</td><td>" + (r.createdAt ? new Date(r.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(" ", " à ") : "—") + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.montant) + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
+      "</tbody><tfoot><tr><td colspan=\"3\">TOTAL (" + liste.filter((r) => r.montant > 0).length + " jour(s) avec surplus)</td><td class=\"n\">" + money0(total) + "</td><td></td></tr></tfoot></table>" +
       pdfControleGG(bq, mois) + "<script>window.onload=function(){window.print();}</script></body></html>");
   });
   // Contrôle définitif des GG du mois (enregistré en fin de mois) ajouté au PDF des surplus
