@@ -4858,14 +4858,14 @@
           OPS.map((op) => { const cr = creditRestant(b.code, op), nb = op === "YAS" ? m.nbYas : m.nbMoov;
             return '<div class="crr-op ' + op.toLowerCase() + '">' + logoOp(op) + '<div><span>Crédit restant</span><b>' + (cr.connu ? money0(cr.total) : "—") + "</b>" +
               (restreint ? "" : "<small>" + nb + " recharge" + (nb > 1 ? "s" : "") + " ce mois</small>") + "</div></div>"; }).join("") +
-          '<div class="crr-com' + (ci.du > 0 ? " due" : "") + '"><span>💰 Commission à reverser</span><b>' + money0(ci.du || 0) + "</b></div></div>";
+          '<div class="crr-com' + (Math.max(0, ci.total - ci.recu) > 0 ? " due" : "") + '"><span>💰 Commission à reverser</span><b>' + money0(Math.max(0, ci.total - ci.recu)) + "</b></div></div>";
       }).join("");
       $("#cr-table").innerHTML = scope.map((b) => {
         const cy = creditRestant(b.code, "YAS"), cm = creditRestant(b.code, "MOOV"), m = creditMois(b.code, mois), ci = commissionInfo(b.code);
         const etat = venteFaite(b.code, t) ? '<span class="badge ok">✓ fait</span>' : hierManquant(b.code) ? '<span class="badge warn">⚠ hier manquant</span>' : '<span class="badge">pas encore</span>';
         return '<tr class="cliquable" data-go-filtre="#cr-boutique" data-go-bq="' + esc(b.code) + '" title="Ouvrir ' + esc(b.nom) + '"><td><b>' + esc(b.nom) + '</b></td><td class="num">' + (cy.connu ? money0(cy.total) : "—") + '</td><td class="num">' + (cm.connu ? money0(cm.total) : "—") +
           '</td><td class="num cr-det">' + logoOp("YAS", true) + " " + m.nbYas + " &nbsp; " + logoOp("MOOV", true) + " " + m.nbMoov +
-          '</td><td class="num">' + (ci.du > 0 ? "<b>" + money0(ci.du) + "</b>" : '<span class="pos">0</span>') + '</td><td class="cr-det">' + etat + "</td></tr>";
+          '</td><td class="num">' + (Math.max(0, ci.total - ci.recu) > 0 ? "<b>" + money0(Math.max(0, ci.total - ci.recu)) + "</b>" : '<span class="pos">0</span>') + '</td><td class="cr-det">' + etat + "</td></tr>";
       }).join("");
     }
 
