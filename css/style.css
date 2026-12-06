@@ -1534,3 +1534,7 @@ input.nb-fmt { font-variant-numeric: tabular-nums; }
 .bet-obj input[readonly] { cursor: default; }
 
 .bet-obj .bo-bic { font-size: 16px; opacity: .8; }
+
+/* Visites : activité des CC en mots courts */
+.vis-acts { white-space: normal; }
+.vis-act { display: inline-block; margin: 1px 2px; padding: 2px 7px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: .78rem; font-weight: 600; white-space: nowrap; }

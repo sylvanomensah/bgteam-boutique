@@ -1146,9 +1146,31 @@
       options: baseOptions({ plugins: { legend: { display: false }, tooltip: { callbacks: { title: (c) => jourLong(jours[c[0].dataIndex]), label: (c) => c.parsed.y + " CC : " + l.filter((v) => v.jour === jours[c.dataIndex]).map((v) => ccName(v.cc)).join(", ") } } },
         scales: { y: { beginAtZero: true, grid: { color: CH.grid, drawTicks: false }, border: { display: false }, ticks: { color: CH.muted, precision: 0 } }, x: { grid: { display: false }, border: { color: CH.axis }, ticks: { color: CH.muted } } } })
     });
-    $("#tb-vis").innerHTML = '<thead><tr><th>CC</th><th class="num">Visites</th><th class="num">Jours de présence</th><th>Dernière visite</th></tr></thead><tbody>' +
-      cc.map((x) => "<tr><td>" + esc(ccName(x.cc)) + '</td><td class="num">' + x.visites + '</td><td class="num">' + x.jours.size + "</td><td>" +
-        (x.derniere ? new Date(x.derniere).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : '<span class="neg">aucune sur la période</span>') + "</td></tr>").join("") + "</tbody>";
+    // Activité de chaque CC sur la période : un mot par type d'action (nombre au survol)
+    const nomsCc = {}; (db.visites || []).forEach((v) => { if (v.cc && v.nom) nomsCc[v.cc] = String(v.nom).trim().toLowerCase(); });
+    const dans = (d) => String(d || "").slice(0, 10) >= du;
+    const parNom = (code, x) => !!nomsCc[code] && String(x.saisiPar || "").trim().toLowerCase() === nomsCc[code];
+    function activite(code) {
+      const a = [], ajoute = (ico, mot, n) => { if (n) a.push('<span class="vis-act" title="' + n + " " + esc(mot.toLowerCase()) + '">' + ico + " " + esc(mot) + (n > 1 ? " ×" + n : "") + "</span>"); };
+      ajoute("🧾", "Caisse", new Set(db.sales.filter((x) => String(x.cc) === code && dans(x.date)).map((x) => x.ticket || x.id)).size);
+      ajoute("📱", "Recharge", db.crAchats.filter((x) => (x.cc === code || parNom(code, x)) && dans(x.date)).length);
+      ajoute("🔍", "Contrôle", new Set(db.crSoldes.filter((x) => parNom(code, x) && dans(x.at || x.date)).map((x) => x.boutique + x.date)).size);
+      ajoute("💸", "Commission", db.crVers.filter((x) => (x.cc === code || parNom(code, x)) && dans(x.createdAt)).length);
+      ajoute("💰", "Fonds", db.remontees.filter((x) => (x.cc === code || parNom(code, x)) && dans(x.createdAt)).length);
+      ajoute("🎲", "Surplus", (db.betRem || []).filter((x) => parNom(code, x) && dans(x.createdAt)).length);
+      ajoute("🧻", "Bobines", (db.bobines || []).filter((x) => (x.cc === code || parNom(code, x)) && dans(x.createdAt)).length);
+      ajoute("🛒", "Course", (db.fgCourses || []).filter((x) => parNom(code, x) && dans(x.createdAt)).length);
+      ajoute("🧊", "Dotation", (db.fgDotations || []).filter((x) => parNom(code, x) && dans(x.createdAt)).length);
+      return a.length ? a.join(" ") : '<span class="muted">consultation seulement</span>';
+    }
+    const venus = cc.filter((x) => x.visites > 0), absents = cc.filter((x) => !x.visites);
+    const bqCc = (code) => { const c = ccByCode(code); return c && c.boutique ? boutiqueName(c.boutique) : "—"; };
+    $("#tb-vis").innerHTML = '<thead><tr><th>CC</th><th class="num">Visites</th><th class="num">Jours</th><th>Dernière visite</th><th>Activité</th></tr></thead><tbody>' +
+      venus.map((x) => "<tr><td><b>" + esc(ccName(x.cc)) + '</b><small class="sub">' + esc(bqCc(x.cc)) + '</small></td><td class="num">' + x.visites + '</td><td class="num">' + x.jours.size + "</td><td>" +
+        new Date(x.derniere).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + '</td><td class="vis-acts">' + activite(x.cc) + "</td></tr>").join("") +
+      // les CC pas venus : une seule ligne (tableau non saturé)
+      (absents.length ? '<tr><td colspan="5"><span class="neg">❌ Pas venus sur la période (' + absents.length + ") :</span> " + absents.map((x) => esc(ccName(x.cc)) + ' <small class="muted">(' + esc(bqCc(x.cc)) + ")</small>").join(", ") + "</td></tr>" : "") +
+      (!venus.length && !absents.length ? '<tr><td colspan="5" class="empty">Aucune donnée.</td></tr>' : "") + "</tbody>";
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("#vis-per [data-vis]"); if (!b) return; visPer = Number(b.dataset.vis); renderVisites(); });
   function drawChart(id, config) {
