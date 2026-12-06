@@ -5551,7 +5551,7 @@
     const bq = $("#bet-boutique").value, mois = $("#bet-mois").value;
     const liste = db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois).sort((a, b) => a.date.localeCompare(b.date) || boutiqueName(a.boutique).localeCompare(boutiqueName(b.boutique)));
     if (!liste.length) return toast("Aucun surplus à exporter pour ce mois.");
-    const lignes = [["Jour", "Date", "Boutique", "Surplus (FCFA)", "Déclaré par", "Déclaré le"]].concat(liste.map((r) => [jourLong(r.date).split(" ")[0], fmtDate(r.date), boutiqueName(r.boutique), r.montant, r.saisiPar || "", new Date(r.createdAt).toLocaleString("fr-FR")]));
+    const lignes = [["Jour", "Date", "Boutique", "Surplus (FCFA)", "Déclaré par", "Déclaré le"]].concat(liste.map((r) => [jourLong(r.date).split(" ")[0], '="' + fmtDate(r.date) + '"', boutiqueName(r.boutique), r.montant, r.saisiPar || "", new Date(r.createdAt).toLocaleString("fr-FR")]));
     lignes.push(["TOTAL", liste.length + " jour(s)", bq === "ALL" ? "Toutes les boutiques" : boutiqueName(bq), sumBy(liste, (r) => r.montant), "", ""]);
     download("surplus-1erbet-" + (bq === "ALL" ? "toutes" : boutiqueName(bq).replace(/\W+/g, "-")) + "-" + mois + ".csv", "﻿" + toCsv(lignes), "text/csv;charset=utf-8");
   });
