@@ -2198,3 +2198,29 @@ begin
   update public.frigo_dotations set statut = 'Utilisée', course_id = v_id where id = v_dot.id;
   return v_id;
 end $$;
+
+-- 👀 Visites de l'application : une ligne par utilisateur et par jour (nombre de visites, première et dernière)
+create table if not exists public.visites (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  jour date not null default (now() at time zone 'Africa/Lome')::date,
+  cc text, nom text not null default '',
+  nb int not null default 1,
+  premiere timestamptz not null default now(),
+  derniere timestamptz not null default now(),
+  primary key (user_id, jour)
+);
+alter table public.visites enable row level security;
+drop policy if exists visites_admin on public.visites;
+create policy visites_admin on public.visites for select to authenticated using (public.is_admin());
+grant select on public.visites to authenticated;
+create or replace function public.noter_visite() returns void
+language plpgsql security definer set search_path = public as $$
+declare p public.profiles%rowtype;
+begin
+  select * into p from public.profiles where id = auth.uid();
+  if not found then return; end if;
+  insert into public.visites (user_id, jour, cc, nom) values (auth.uid(), (now() at time zone 'Africa/Lome')::date, p.cc, coalesce(nullif(p.nom, ''), p.email, ''))
+  on conflict (user_id, jour) do update set nb = public.visites.nb + 1, derniere = now(), cc = excluded.cc, nom = excluded.nom;
+end $$;
+revoke all on function public.noter_visite() from public, anon;
+grant execute on function public.noter_visite() to authenticated;

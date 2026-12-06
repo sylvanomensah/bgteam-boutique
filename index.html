@@ -184,6 +184,17 @@
         </div>
       </div>
 
+      <!-- 👀 Visites de l'application par les CC (admin) -->
+      <div class="card admin-only" id="vis-card">
+        <div class="toolbar"><h2 style="margin-right:auto">👀 Visites de l'application par les CC</h2>
+          <div class="seg" id="vis-per"><button type="button" data-vis="7" class="active">7 jours</button><button type="button" data-vis="30">30 jours</button></div></div>
+        <div class="grid2">
+          <div><h3 class="sub-title">Visites par CC</h3><div class="chart-box tall"><canvas id="ch-vis-cc"></canvas></div></div>
+          <div><h3 class="sub-title">CC connectés par jour</h3><div class="chart-box tall"><canvas id="ch-vis-jour"></canvas></div></div>
+        </div>
+        <details class="data-table"><summary>Voir les données</summary><div class="table-wrap"><table class="table" id="tb-vis"></table></div></details>
+      </div>
+
       <div class="card">
         <h2>Résultat par boutique <span class="muted" id="tb-bq-period"></span></h2>
         <div class="table-wrap"><table class="table" id="tb-bq-table"></table></div>

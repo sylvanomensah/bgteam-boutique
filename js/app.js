@@ -169,6 +169,8 @@
     const crAjust = await fetchAll("credit_ajustements", "created_at");
     // Demandes de versement des commissions (gestionnaire des commissions) ; table absente = aucune demande
     const crDemandes = await fetchAll("credit_demandes", "created_at").catch(() => []);
+    // Visites de l'application (admin seulement : la base ne renvoie rien aux CC)
+    const visites = isAdmin() ? await fetchAll("visites", "jour").catch(() => []) : [];
     // Contacts des CC « Contrôle Crédit » (téléphone de la fiche RH) : la base ne répond qu'à l'admin et au gestionnaire des commissions
     const crContacts = await sb.rpc("contacts_credit").then((r) => (r.error ? [] : r.data || []), () => []);
     const bbContacts = await sb.rpc("contacts_bobines").then((r) => (r.error ? [] : r.data || []), () => []);
@@ -275,6 +277,7 @@
       crContacts: (crContacts || []).map((x) => ({ cc: String(x.cc), boutique: x.boutique || "", tel: x.telephone || "" })),
       bbContacts: (bbContacts || []).map((x) => ({ cc: String(x.cc), tel: x.telephone || "" })),
       notifVu: notifVu || "",
+      visites: (visites || []).map((v) => ({ userId: v.user_id, cc: v.cc ? String(v.cc) : "", nom: v.nom || "", jour: v.jour, nb: Number(v.nb) || 1, premiere: v.premiere, derniere: v.derniere })),
       crDemandes: (crDemandes || []).map((x) => ({ id: x.id, createdAt: x.created_at, demandeur: x.demandeur || "" })),
       crAjust: crAjust.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, op: x.operateur, montant: Number(x.montant), note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
       crVentes: crVentes.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, op: x.operateur, montant: Number(x.montant), cc: x.cc ? String(x.cc) : "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
@@ -578,6 +581,7 @@
       if (!canView(start)) { try { start = localStorage.getItem("menu-" + me.id) || ""; } catch (e) { start = ""; } }
       show(canView(start) ? start : isAdmin() ? "dashboard" : "caisse");
       startRealtime();
+      noterVisite(); // 👀 visite enregistrée (tableau de bord de l'admin)
     } catch (e) {
       console.error(e);
       $("#loading-msg").innerHTML = esc(errMsg(e)) + '<br><br><button class="btn" onclick="location.reload()">Réessayer</button>';
@@ -1108,6 +1112,45 @@
       }
     }, extra || {});
   }
+  let derniereVisite = 0;
+  function noterVisite() {
+    if (!me || Date.now() - derniereVisite < 30 * 60 * 1000) return;
+    derniereVisite = Date.now();
+    sb.rpc("noter_visite").then(() => {}, () => {});
+  }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") noterVisite(); });
+  let visPer = 7;
+  function renderVisites() {
+    if (!isAdmin() || !$("#vis-card")) return;
+    const du = addDays(today(), -(visPer - 1));
+    const l = (db.visites || []).filter((v) => v.jour >= du && v.cc); // les CC seulement (pas l'admin)
+    document.querySelectorAll("#vis-per [data-vis]").forEach((b) => b.classList.toggle("active", Number(b.dataset.vis) === visPer));
+    // par CC : nombre de visites et de jours de présence
+    const parCc = {};
+    l.forEach((v) => { const p = parCc[v.cc] || (parCc[v.cc] = { cc: v.cc, visites: 0, jours: new Set(), derniere: "" }); p.visites += v.nb; p.jours.add(v.jour); if (String(v.derniere) > p.derniere) p.derniere = String(v.derniere); });
+    const actifs = db.settings.ccList.filter((c) => c.actif).map((c) => String(c.code));
+    actifs.forEach((c) => { if (!parCc[c]) parCc[c] = { cc: c, visites: 0, jours: new Set(), derniere: "" }; });
+    const cc = Object.values(parCc).sort((a, b) => b.visites - a.visites || ccName(a.cc).localeCompare(ccName(b.cc)));
+    drawChart("ch-vis-cc", {
+      type: "bar",
+      data: { labels: cc.map((x) => ccName(x.cc)), datasets: [{ label: "Visites", data: cc.map((x) => x.visites), backgroundColor: cc.map((x) => x.visites ? CH.blue : CH.orange), borderRadius: 4, borderSkipped: "start", maxBarThickness: 22 }] },
+      options: baseOptions({ indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => c.parsed.x + " visite(s) · " + cc[c.dataIndex].jours.size + " jour(s)" } } },
+        scales: { x: { beginAtZero: true, grid: { color: CH.grid, drawTicks: false }, border: { display: false }, ticks: { color: CH.muted, precision: 0 } }, y: { grid: { display: false }, border: { color: CH.axis }, ticks: { color: CH.ink } } } })
+    });
+    // par jour : nombre de CC différents connectés
+    const jours = []; for (let d = du; d <= today(); d = addDays(d, 1)) jours.push(d);
+    const nbJour = jours.map((d) => new Set(l.filter((v) => v.jour === d).map((v) => v.cc)).size);
+    drawChart("ch-vis-jour", {
+      type: "bar",
+      data: { labels: jours.map((d) => fmtDate(d).slice(0, 5)), datasets: [{ label: "CC connectés", data: nbJour, backgroundColor: CH.blue, borderRadius: 4, borderSkipped: "start", maxBarThickness: 26 }] },
+      options: baseOptions({ plugins: { legend: { display: false }, tooltip: { callbacks: { title: (c) => jourLong(jours[c[0].dataIndex]), label: (c) => c.parsed.y + " CC : " + l.filter((v) => v.jour === jours[c.dataIndex]).map((v) => ccName(v.cc)).join(", ") } } },
+        scales: { y: { beginAtZero: true, grid: { color: CH.grid, drawTicks: false }, border: { display: false }, ticks: { color: CH.muted, precision: 0 } }, x: { grid: { display: false }, border: { color: CH.axis }, ticks: { color: CH.muted } } } })
+    });
+    $("#tb-vis").innerHTML = '<thead><tr><th>CC</th><th class="num">Visites</th><th class="num">Jours de présence</th><th>Dernière visite</th></tr></thead><tbody>' +
+      cc.map((x) => "<tr><td>" + esc(ccName(x.cc)) + '</td><td class="num">' + x.visites + '</td><td class="num">' + x.jours.size + "</td><td>" +
+        (x.derniere ? new Date(x.derniere).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : '<span class="neg">aucune sur la période</span>') + "</td></tr>").join("") + "</tbody>";
+  }
+  document.addEventListener("click", (e) => { const b = e.target.closest("#vis-per [data-vis]"); if (!b) return; visPer = Number(b.dataset.vis); renderVisites(); });
   function drawChart(id, config) {
     if (charts[id]) { charts[id].destroy(); delete charts[id]; }
     const el = document.getElementById(id);
@@ -1723,6 +1766,7 @@
     return { html, total: blocs.reduce((a, x) => a + x.n, 0) + moi.length };
   }
   function renderDashboard() {
+    try { renderVisites(); } catch (er) { console.error(er); }
     renderDashCom();
     if (dashFgPage) { renderDashFg(); return; }
     if (!isAdmin()) return; // gestionnaire des commissions : seulement le cadre des commissions
