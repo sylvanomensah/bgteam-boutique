@@ -1151,7 +1151,7 @@
     const dans = (d) => String(d || "").slice(0, 10) >= du;
     const parNom = (code, x) => !!nomsCc[code] && String(x.saisiPar || "").trim().toLowerCase() === nomsCc[code];
     function activite(code) {
-      const a = [], ajoute = (ico, mot, n) => { void ico; if (n) a.push('<span class="vis-act">' + esc(mot.toLowerCase()) + (n > 1 ? " <b>" + n + "</b>" : "") + "</span>"); };
+      const a = [], ajoute = (ico, mot, n) => { void ico; if (n) a.push('<span class="vis-act">' + esc(mot.toLowerCase()) + "</span>"); };
       ajoute("🧾", "Caisse", new Set(db.sales.filter((x) => String(x.cc) === code && dans(x.date)).map((x) => x.ticket || x.id)).size);
       ajoute("📱", "Recharge", db.crAchats.filter((x) => (x.cc === code || parNom(code, x)) && dans(x.date)).length);
       ajoute("🔍", "Contrôle", new Set(db.crSoldes.filter((x) => parNom(code, x) && dans(x.at || x.date)).map((x) => x.boutique + x.date)).size);
