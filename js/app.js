@@ -3805,7 +3805,11 @@
     // Remontées du mois
     const rems = db.remontees.filter((r) => codes.includes(r.boutique) && r.semaine >= du && r.semaine <= au) // une semaine appartient au mois de son lundi (comme le rapprochement)
       .sort((a, b) => b.semaine.localeCompare(a.semaine) || String(b.createdAt).localeCompare(String(a.createdAt)));
-    $("#fd-rem").innerHTML = rems.length ? rems.map((r) => {
+    // Liste affichée : remontées du mois + celles EN ATTENTE de validation, quel que soit leur mois
+    // (ex. semaine du 30/11 remontée début décembre : visible et validable avec le filtre sur décembre)
+    const remsAff = db.remontees.filter((r) => codes.includes(r.boutique) && ((r.semaine >= du && r.semaine <= au) || r.statut !== "Reçue"))
+      .sort((a, b) => (a.statut === "Reçue") - (b.statut === "Reçue") || b.semaine.localeCompare(a.semaine) || String(b.createdAt).localeCompare(String(a.createdAt)));
+    $("#fd-rem").innerHTML = remsAff.length ? remsAff.map((r) => {
       const canDel = admin || (r.createdBy === me.id && r.statut === "Déclarée" && Date.now() - new Date(r.createdAt).getTime() < EDIT_WINDOW_MS);
       return "<tr><td>" + fmtDate(r.semaine) + " → " + fmtDate(weekEnd(r.semaine)) + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td>" + (r.cc ? esc(ccName(r.cc)) : "Admin") +
         '</td><td class="num"><b>' + money0(r.montant) + "</b></td><td>" + esc(r.mode) + (r.note ? '<span class="sub">' + esc(r.note) + "</span>" : "") +
@@ -3825,7 +3829,7 @@
     }).join("") : '<tr><td colspan="8" class="empty">Aucune remontée sur ce mois.</td></tr>';
     // Cadre masqué tant qu'il n'y a aucune remontée ce mois-ci (il réapparaît dès qu'une remontée est à voir ou à valider)
     // Cadre retiré (l'historique est dans « Remonter les fonds ») : il ne s'affiche que lorsqu'une remontée attend VOTRE validation
-    const aValiderIci = rems.filter((r) => r.statut !== "Reçue" && canValiderRem(r.boutique));
+    const aValiderIci = remsAff.filter((r) => r.statut !== "Reçue" && canValiderRem(r.boutique));
     $("#fd-rem-card").classList.toggle("hidden", !aValiderIci.length);
     listeSemaines("#fd-rem", "#fd-rem-sem");
     // Total des fonds remontés par semaine (la semaine choisie dans la recherche, sinon chaque semaine du mois)
