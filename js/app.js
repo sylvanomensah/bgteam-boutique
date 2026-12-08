@@ -3795,7 +3795,7 @@
     // Rapprochement : visible seulement par l'admin et Edwige (gestionnaire des commissions / Dashboard)
     $("#fd-match-card").classList.toggle("hidden", !(isAdmin() || canGererCom()));
     listeSemaines("#fd-match", "#fd-match-sem");
-    limiter3("#fd-match", $("#fd-match-q").value);
+    limiter3("#fd-match", $("#fd-match-q").value, true);
     // Total du mois, semaine en cours comprise : un montant remonté sur une autre semaine est quand même compensé
     const totV = rows.reduce((a, x) => a + x.v, 0), totR = rows.reduce((a, x) => a + x.r, 0), totE = totR - totV;
     $("#fd-match-foot").innerHTML = rows.length ? "<tr><td colspan=2>TOTAL DU MOIS</td><td class=\"num\">" + money0(totV) + '</td><td class="num">' + money0(totR) +
@@ -3841,7 +3841,7 @@
       return '<tr class="total-row"><td colspan="3"><b>TOTAL semaine du ' + fmtDate(w) + " au " + fmtDate(weekEnd(w)) + "</b> (" + l.length + " remontée" + (l.length > 1 ? "s" : "") + ')</td><td class="num"><b>' + money0(ok + att) + "</b></td><td colspan=\"4\">" +
         '<span class="badge ok">✓ Validé ' + money0(ok) + "</span>" + (att > 0.5 ? ' <span class="badge warn">⏳ En attente ' + money0(att) + "</span>" : "") + "</td></tr>";
     }).join("");
-    limiter3("#fd-rem", $("#fd-rem-q").value);
+    limiter3("#fd-rem", $("#fd-rem-q").value, true);
 
     // KPI
     const vMois = scope.reduce((a, b) => a + ventesDeclarees(b.code, du, au), 0);
@@ -6698,13 +6698,13 @@
       sel.value = cur;
     }
   }
-  function limiter3(tbodySel, q) {
+  function limiter3(tbodySel, q, tout) {
     const tb = $(tbodySel); if (!tb) return;
     const groupes = [];
     [...tb.children].forEach((tr) => { if (tr.classList.contains("fr-course-detail") && groupes.length) groupes[groupes.length - 1].push(tr); else groupes.push([tr]); });
     const vrais = groupes.filter((g) => !g[0].querySelector("td.empty"));
     const qq = (q || "").trim().toLowerCase();
-    const garde = qq ? vrais.filter((g) => g[0].textContent.toLowerCase().includes(qq)) : vrais.slice(0, 3);
+    const garde = qq ? vrais.filter((g) => g[0].textContent.toLowerCase().includes(qq)) : tout ? vrais : vrais.slice(0, 3);
     vrais.forEach((g) => g.forEach((tr) => tr.classList.toggle("hidden", !garde.includes(g))));
     const reste = vrais.length - garde.length, cols = (tb.closest("table").querySelector("thead tr") || { children: [1] }).children.length;
     if (!qq && reste > 0) tb.insertAdjacentHTML("beforeend", '<tr class="fr-plus"><td colspan="' + cols + '" class="muted">… ' + reste + " autre" + (reste > 1 ? "s" : "") + " ligne" + (reste > 1 ? "s" : "") + " : utilisez la recherche ci-dessus.</td></tr>");
