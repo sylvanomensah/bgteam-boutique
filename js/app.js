@@ -5580,16 +5580,23 @@
   // Total des remontées déclarées du 1er du mois à la fin de la période (pour le contrôle)
   const betRemPeriode = (bq, fin) => sumBy(db.betRem.filter((r) => r.boutique === bq && r.date >= fin.slice(0, 8) + "01" && r.date <= fin), (r) => r.montant);
   // 🖨 Historique des surplus du mois et total : impression / PDF (CC autorisés 1er Bet et admin)
+  // Période des surplus à télécharger : « Du » / « Au » choisis, sinon le mois sélectionné
+  function betRemPeriodeChoisie(mois) {
+    let du = $("#bet-rem-du").value || mois + "-01", au = $("#bet-rem-au").value || lastDayOfMonth(mois + "-01");
+    if (du > au) [du, au] = [au, du];
+    const perso = !!($("#bet-rem-du").value || $("#bet-rem-au").value);
+    return { du, au, perso, lib: perso ? "du " + fmtDate(du) + " au " + fmtDate(au) : fmtMonth(mois + "-01") };
+  }
   $("#bet-rem-pdf").addEventListener("click", () => {
     if (!canBet() && !isGlobal()) return toast("Vous n'êtes pas autorisé au menu 1er Bet.");
     const bq = $("#bet-boutique").value, mois = $("#bet-mois").value;
-    const liste = db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois).sort((a, b) => a.date.localeCompare(b.date) || boutiqueName(a.boutique).localeCompare(boutiqueName(b.boutique)));
-    if (!liste.length) return toast("Aucun surplus à imprimer pour ce mois.");
+    const per = betRemPeriodeChoisie(mois), liste = db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date >= per.du && r.date <= per.au).sort((a, b) => a.date.localeCompare(b.date) || boutiqueName(a.boutique).localeCompare(boutiqueName(b.boutique)));
+    if (!liste.length) return toast("Aucun surplus à imprimer sur cette période.");
     const total = sumBy(liste, (r) => r.montant), lib = bq === "ALL" ? "Toutes les boutiques" : boutiqueName(bq);
-    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Surplus 1er Bet — " + esc(lib) + " — " + esc(fmtMonth(mois + "-01")) + "</title>" +
+    pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Surplus 1er Bet — " + esc(lib) + " — " + esc(per.lib) + "</title>" +
       "<style>body{font-family:Arial,sans-serif;margin:24px;color:#111}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#555}table{width:100%;border-collapse:collapse;font-size:13px}" +
       "th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}th{background:#f1f3f9}td.n,th.n{text-align:right}tfoot td{font-weight:bold;background:#eef2ff}</style></head><body>" +
-      "<h1>" + esc(db.settings.nom || "BGTeam") + " — Surplus 1er Bet</h1><p>" + esc(lib) + " · " + esc(fmtMonth(mois + "-01")) + " · imprimé le " + fmtDate(today()) + " par " + esc(me.nom || me.email || "") + "</p>" +
+      "<h1>" + esc(db.settings.nom || "BGTeam") + " — Surplus 1er Bet</h1><p>" + esc(lib) + " · " + esc(per.lib) + " · imprimé le " + fmtDate(today()) + " par " + esc(me.nom || me.email || "") + "</p>" +
       "<table><thead><tr><th>Jour</th><th>Heure de déclaration</th><th>Boutique</th><th class=\"n\">Surplus</th><th>Déclaré par</th></tr></thead><tbody>" +
       liste.filter((r) => r.montant > 0).map((r) => "<tr><td>" + esc(jourLong(r.date)) + "</td><td>" + (r.createdAt ? new Date(r.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(" ", " à ") : "—") + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.montant) + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
       "</tbody><tfoot><tr><td colspan=\"3\">TOTAL (" + liste.filter((r) => r.montant > 0).length + " jour(s) avec surplus)</td><td class=\"n\">" + money0(total) + "</td><td></td></tr></tfoot></table>" +
@@ -5610,11 +5617,11 @@
   $("#bet-rem-xls").addEventListener("click", () => {
     if (!peutExcelBet()) return toast("Export Excel réservé à l'administrateur et aux CC 01 et 02.");
     const bq = $("#bet-boutique").value, mois = $("#bet-mois").value;
-    const liste = db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois).sort((a, b) => a.date.localeCompare(b.date) || boutiqueName(a.boutique).localeCompare(boutiqueName(b.boutique)));
-    if (!liste.length) return toast("Aucun surplus à exporter pour ce mois.");
+    const per = betRemPeriodeChoisie(mois), liste = db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date >= per.du && r.date <= per.au).sort((a, b) => a.date.localeCompare(b.date) || boutiqueName(a.boutique).localeCompare(boutiqueName(b.boutique)));
+    if (!liste.length) return toast("Aucun surplus à exporter sur cette période.");
     const lignes = [["Jour", "Date", "Boutique", "Surplus (FCFA)", "Déclaré par", "Déclaré le"]].concat(liste.map((r) => [jourLong(r.date).split(" ")[0], '="' + fmtDate(r.date) + '"', boutiqueName(r.boutique), r.montant, r.saisiPar || "", new Date(r.createdAt).toLocaleString("fr-FR")]));
     lignes.push(["TOTAL", liste.length + " jour(s)", bq === "ALL" ? "Toutes les boutiques" : boutiqueName(bq), sumBy(liste, (r) => r.montant), "", ""]);
-    download("surplus-1erbet-" + (bq === "ALL" ? "toutes" : boutiqueName(bq).replace(/\W+/g, "-")) + "-" + mois + ".csv", "﻿" + toCsv(lignes), "text/csv;charset=utf-8");
+    download("surplus-1erbet-" + (bq === "ALL" ? "toutes" : boutiqueName(bq).replace(/\W+/g, "-")) + "-" + (per.perso ? per.du + "-au-" + per.au : mois) + ".csv", "﻿" + toCsv(lignes), "text/csv;charset=utf-8");
   });
   $("#bet-rem-date").addEventListener("change", renderBet);
   $("#bet-rem-q").addEventListener("input", renderBet);

@@ -1559,3 +1559,8 @@ table.vis-table .vis-sep { color: #c3c7d4; font-size: .74rem; }
 
 /* Choix de la semaine : liste déroulante */
 select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid #c7d2fe; background: #fff; font-weight: 600; color: #1e1b4b; cursor: pointer; }
+
+/* Période des surplus à télécharger */
+.rem-periode { display: inline-flex; gap: 6px; align-items: flex-end; }
+.rem-periode label { display: flex; flex-direction: column; font-size: .72rem; font-weight: 600; color: #6b7280; }
+.rem-periode input { padding: 6px 8px; border-radius: 8px; border: 1px solid #d6dbe8; font-size: .85rem; }
