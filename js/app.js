@@ -5536,8 +5536,7 @@
       for (let d = hier; d >= debut; d = addDays(d, -1)) j.push(d);
       return j;
     }
-    // Surplus du JOUR toute la journée ; celui d'hier en rattrapage jusqu'à midi
-    return isAdmin() || new Date().getHours() < 12 ? [today(), hier] : [today()];
+    return isAdmin() || new Date().getHours() < 12 ? [hier] : [];
   }
   // Libellé d'une période de contrôle (date de fin = le 15 ou le dernier jour du mois)
   const betPeriode = (d) => "du 01/" + d.slice(5, 7) + " au " + fmtDate(d);
