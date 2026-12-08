@@ -2248,3 +2248,15 @@ drop policy if exists bet_rem_update on public.bet_remontees;
 create policy bet_rem_update on public.bet_remontees for update to authenticated
   using (public.is_admin() or public.peut_obj_bet() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false) and public.bet_jour_ok(date)))
   with check (public.is_admin() or public.peut_obj_bet() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false) and public.bet_jour_ok(date)));
+
+-- 1er Bet : le CC autorisé déclare le surplus du jour même (toute la journée) ; celui d'hier en rattrapage avant midi
+create or replace function public.bet_jour_ok(d date) returns boolean
+language sql stable security definer set search_path = public as $f$
+  select d = (now() at time zone 'Africa/Lome')::date
+      or (d = (now() at time zone 'Africa/Lome')::date - 1 and extract(hour from now() at time zone 'Africa/Lome') < 12)
+      or (extract(day from now() at time zone 'Africa/Lome') <= 3
+          and d >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date
+          and d < (now() at time zone 'Africa/Lome')::date)
+      or (d >= date '2026-11-01' and d <= date '2026-11-30' and d < (now() at time zone 'Africa/Lome')::date
+          and (now() at time zone 'Africa/Lome')::date <= date '2026-12-01');
+$f$;
