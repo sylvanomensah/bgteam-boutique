@@ -1556,3 +1556,6 @@ table.vis-table .vis-sep { color: #c3c7d4; font-size: .74rem; }
 .alert-line .fait-lien[data-alert-go] { cursor: pointer; border-radius: 6px; padding: 1px 4px; }
 .alert-line .fait-lien[data-alert-go]:hover { background: rgba(22, 163, 74, .12); }
 .alert-line .fait-voir { font-size: .75rem; font-weight: 700; color: #15803d; }
+
+/* Choix de la semaine : liste déroulante */
+select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid #c7d2fe; background: #fff; font-weight: 600; color: #1e1b4b; cursor: pointer; }

@@ -6680,7 +6680,16 @@
     const tb = $(tbodySel), dl = $(listSel); if (!tb || !dl) return;
     const col = (i) => [...tb.querySelectorAll("tr > td:nth-child(" + i + ")")].map((td) => td.textContent.trim()).filter((t) => t && !td_vide(t));
     const td_vide = (t) => /^aucun/i.test(t);
-    dl.innerHTML = [...new Set(col(1))].map((v) => '<option value="' + esc(v) + '">').join("");
+    const semaines = [...new Set(col(1))];
+    dl.innerHTML = semaines.map((v) => '<option value="' + esc(v) + '">').join("");
+    // Liste déroulante de semaines (à la place de la recherche) : « Toutes les semaines » + chaque semaine du tableau
+    const sel = $(listSel.replace(/-sem$/, "-q"));
+    if (sel && sel.tagName === "SELECT") {
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">📅 Toutes les semaines</option>' + semaines.map((v) => '<option value="' + esc(v) + '">' + esc(v) + "</option>").join("") +
+        (cur && !semaines.includes(cur) ? '<option value="' + esc(cur) + '">' + esc(cur) + "</option>" : "");
+      sel.value = cur;
+    }
   }
   function limiter3(tbodySel, q) {
     const tb = $(tbodySel); if (!tb) return;
@@ -6695,7 +6704,7 @@
     if (qq && !garde.length && vrais.length) tb.insertAdjacentHTML("beforeend", '<tr class="fr-plus"><td colspan="' + cols + '" class="muted">Aucune ligne ne correspond à « ' + esc(q.trim()) + " ».</td></tr>");
   }
   ["#fr-bq-q", "#fr-ventes-q", "#fr-retraits-q"].forEach((id) => $(id).addEventListener("input", () => renderRecapFrigo(frigoScope())));
-  ["#fd-match-q", "#fd-rem-q"].forEach((id) => $(id).addEventListener("input", () => renderFonds()));
+  ["#fd-match-q", "#fd-rem-q"].forEach((id) => $(id).addEventListener("change", () => renderFonds()));
   // Contenu d'une course : produits, quantités, prix (achat pour l'admin), frais et totaux
   function contenuCourse(c, admin) {
     const lignes = c.detail ? c.detail.lignes : (db.fgLignes || []).filter((l) => l.courseId === c.id).map((l) => ({ code: l.code, nom: l.nom, qte: l.qte, transfert: l.transfert }));
