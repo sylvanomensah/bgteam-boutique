@@ -1551,3 +1551,8 @@ table.vis-table .vis-act b { font-weight: 600; color: #3730a3; }
 table.vis-table .vis-sep { color: #c3c7d4; font-size: .74rem; }
 
 .crr-com small.crr-encours { display: block; font-size: .72rem; font-weight: 400; color: #6b7280; margin-top: 2px; }
+
+/* Notification verte : chaque tâche faite est cliquable */
+.alert-line .fait-lien[data-alert-go] { cursor: pointer; border-radius: 6px; padding: 1px 4px; }
+.alert-line .fait-lien[data-alert-go]:hover { background: rgba(22, 163, 74, .12); }
+.alert-line .fait-voir { font-size: .75rem; font-weight: 700; color: #15803d; }

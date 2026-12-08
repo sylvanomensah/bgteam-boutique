@@ -1534,16 +1534,16 @@
     const parCc = (x) => x.createdBy ? x.createdBy !== me.id : String(x.saisiPar || "").trim().toLowerCase() !== String(me.nom || me.email || "").trim().toLowerCase();
     const qui = (x) => "<b>" + esc(x.saisiPar || (x.cc ? ccName(x.cc) : "Un CC")) + "</b>", bq = (c) => "<b>" + esc(boutiqueName(c)) + "</b>";
     const out = [];
-    (db.bobines || []).filter((x) => x.type !== "Utilisation" && parCc(x)).forEach((x) => out.push({ at: x.createdAt, txt: "🧻 " + qui(x) + " a approvisionné " + num(x.qte) + " bobine" + (x.qte > 1 ? "s" : "") + " à " + bq(x.boutique) }));
-    (db.fgDotations || []).filter((x) => parCc(x)).forEach((x) => out.push({ at: x.createdAt, txt: "🧊 " + qui(x) + " a doté le frigo de " + bq(x.boutique) + " : " + money0(x.montant) }));
-    (db.fgCourses || []).filter((x) => parCc(x)).forEach((x) => out.push({ at: x.createdAt, txt: "🛒 " + qui(x) + " a fait la course du frigo de " + bq(x.boutique) + " : " + money0(x.cout) }));
-    (db.remontees || []).filter((x) => parCc(x)).forEach((x) => out.push({ at: x.createdAt, txt: "💰 " + qui(x) + " a remonté " + money0(x.montant) + " pour " + bq(x.boutique) + " (semaine du " + fmtDate(x.semaine) + ")" }));
-    (db.crVers || []).filter((x) => parCc(x)).forEach((x) => out.push({ at: x.createdAt, txt: "📱 " + qui(x) + " a déclaré le versement de la commission de " + bq(x.boutique) + " : " + money0(x.montant) }));
+    (db.bobines || []).filter((x) => x.type !== "Utilisation" && parCc(x)).forEach((x) => out.push({ go: "bobines|" + x.boutique, at: x.createdAt, txt: "🧻 " + qui(x) + " a approvisionné " + num(x.qte) + " bobine" + (x.qte > 1 ? "s" : "") + " à " + bq(x.boutique) }));
+    (db.fgDotations || []).filter((x) => parCc(x)).forEach((x) => out.push({ go: "frigo-ops|" + x.boutique, at: x.createdAt, txt: "🧊 " + qui(x) + " a doté le frigo de " + bq(x.boutique) + " : " + money0(x.montant) }));
+    (db.fgCourses || []).filter((x) => parCc(x)).forEach((x) => out.push({ go: "frigo-ops|" + x.boutique, at: x.createdAt, txt: "🛒 " + qui(x) + " a fait la course du frigo de " + bq(x.boutique) + " : " + money0(x.cout) }));
+    (db.remontees || []).filter((x) => parCc(x)).forEach((x) => out.push({ go: "fonds-valider|" + x.boutique, at: x.createdAt, txt: "💰 " + qui(x) + " a remonté " + money0(x.montant) + " pour " + bq(x.boutique) + " (semaine du " + fmtDate(x.semaine) + ")" }));
+    (db.crVers || []).filter((x) => parCc(x)).forEach((x) => out.push({ go: "com-confirmer|" + x.boutique + "|" + x.id, at: x.createdAt, txt: "📱 " + qui(x) + " a déclaré le versement de la commission de " + bq(x.boutique) + " : " + money0(x.montant) }));
     // contrôle du crédit fait en retard (rattrapage d'un jour passé)
     const vus = new Set();
     (db.crSoldes || []).filter((x) => x.at && String(x.at).slice(0, 10) > x.date && parCc(x)).forEach((x) => {
       const k = x.boutique + "|" + x.date; if (vus.has(k)) return; vus.add(k);
-      out.push({ at: x.at, txt: "🌙 " + qui(x) + " a fait le contrôle du crédit du " + fmtDate(x.date) + " pour " + bq(x.boutique) });
+      out.push({ go: "credit-ecart|" + x.boutique + "|" + x.date, at: x.at, txt: "🌙 " + qui(x) + " a fait le contrôle du crédit du " + fmtDate(x.date) + " pour " + bq(x.boutique) });
     });
     return out.filter((x) => x.at).sort((a, b) => String(b.at).localeCompare(String(a.at)));
   }
@@ -4137,7 +4137,7 @@
     if (me) {
       const faits = tachesFaitesPourMoi().filter((x) => x.at > adminVuJusqua());
       if (faits.length) h += '<div class="alert-line ok">✅ <span><b>' + faits.length + " tâche" + (faits.length > 1 ? "s faites" : " faite") + (isAdmin() ? " par les CC" : " par vos collègues") + "</b><br>" +
-        faits.slice(0, 8).map((x) => x.txt + ' <small class="muted">· ' + new Date(x.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + "</small>").join("<br>") +
+        faits.slice(0, 8).map((x) => '<span class="fait-lien"' + (x.go ? ' data-alert-go="' + esc(x.go) + '" title="Voir ce qui a été fait"' : "") + ">" + x.txt + ' <small class="muted">· ' + new Date(x.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + "</small>" + (x.go ? ' <span class="fait-voir">voir ›</span>' : "") + "</span>").join("<br>") +
         (faits.length > 8 ? "<br>… et " + (faits.length - 8) + " autre(s)" : "") + "</span>" + '<button class="btn small success" data-faits-vu>OK, vu</button></div>';
     }
     // 👑 Administrateur : remontées de fonds à valider + écarts au contrôle du crédit (actions qui lui reviennent)
