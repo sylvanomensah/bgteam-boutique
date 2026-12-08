@@ -3807,7 +3807,7 @@
       .sort((a, b) => b.semaine.localeCompare(a.semaine) || String(b.createdAt).localeCompare(String(a.createdAt)));
     // Liste affichée : remontées du mois + celles EN ATTENTE de validation, quel que soit leur mois
     // (ex. semaine du 30/11 remontée début décembre : visible et validable avec le filtre sur décembre)
-    const remsAff = db.remontees.filter((r) => codes.includes(r.boutique) && ((r.semaine >= du && r.semaine <= au) || r.statut !== "Reçue"))
+    const remsAff = db.remontees.filter((r) => codes.includes(r.boutique) && ((r.semaine <= au && weekEnd(r.semaine) >= du) || r.statut !== "Reçue")) // semaines qui touchent le mois (ex. 30/11 → 06/12 visible en décembre)
       .sort((a, b) => (a.statut === "Reçue") - (b.statut === "Reçue") || b.semaine.localeCompare(a.semaine) || String(b.createdAt).localeCompare(String(a.createdAt)));
     $("#fd-rem").innerHTML = remsAff.length ? remsAff.map((r) => {
       const canDel = admin || (r.createdBy === me.id && r.statut === "Déclarée" && Date.now() - new Date(r.createdAt).getTime() < EDIT_WINDOW_MS);
