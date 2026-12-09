@@ -5725,7 +5725,7 @@
   }
   // Téléphone : chaque case reçoit son libellé (présentation en carte alignée, voir .bo-mob dans style.css)
   function etiquettesObj() {
-    const bal = betObjTab === "balance", lab = ["", "⚡ Objectif rapide", bal ? "Balance" : "Vente rapide", "% rapide", "Rang", "🎯 Objectif zone", "Mise zone", "% zone", "Rang"];
+    const bal = betObjTab === "balance", lab = ["", "⚡ Objectif rapide", bal ? "Balance" : "Vente rapide", "% rapide", "Rang", "⚽ Objectif zone", "Mise zone", "% zone", "Rang"];
     document.querySelectorAll("#bet-obj-rows tr, #bet-obj-foot tr").forEach((tr) => [...tr.children].forEach((td, i) => td.setAttribute("data-lab", lab[i] || "")));
   }
   function piedObj(rows) {
@@ -5786,7 +5786,7 @@
       const bal = tab === "balance", rows = lignesObjBet(mois, tab).filter((r) => fBq === "ALL" || r.b.code === fBq);
       const S = (k) => sumBy(rows, (r) => r[k] || 0), tor = S("or_"), tvr = S("vr"), toz = S("oz"), tmz = S("mz");
       return "<h2>" + esc(db.settings.nom || "BGTeam") + " — " + (bal ? "⚖ Situation de balances" : "🛒 Situation de ventes") + " — " + esc(fmtMonth(mois + "-01")) + (fBq !== "ALL" ? " — " + esc(boutiqueName(fBq)) : "") + "</h2>" +
-        "<table><thead><tr><th rowspan=\"2\">Boutique</th><th colspan=\"4\" style=\"text-align:center;color:#b45309\">⚡ RAPIDE</th><th colspan=\"4\" style=\"text-align:center;color:#15803d\">🎯 ZONE</th></tr>" +
+        "<table><thead><tr><th rowspan=\"2\">Boutique</th><th colspan=\"4\" style=\"text-align:center;color:#b45309\">⚡ RAPIDE</th><th colspan=\"4\" style=\"text-align:center;color:#15803d\">⚽ ZONE</th></tr>" +
         "<tr><th class=\"n\">Objectif mensuel</th><th class=\"n\">" + (bal ? "Balance" : "Vente rapide") + "</th><th class=\"n\">%</th><th class=\"n\">Rang</th>" +
         "<th class=\"n\">Objectif mensuel</th><th class=\"n\">Mise zone</th><th class=\"n\">%</th><th class=\"n\">Rang</th></tr></thead><tbody>" +
         rows.map((r) => "<tr><td><b>" + esc(r.b.nom) + "</b></td><td class=\"n\">" + m(r.or_) + "</td><td class=\"n\">" + m(r.vr) + "</td><td class=\"n\">" + pc(r.pr) + "</td><td class=\"n\">" + rg(r.prRang) +
