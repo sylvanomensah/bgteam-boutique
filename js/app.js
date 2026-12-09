@@ -5650,7 +5650,10 @@
     const fin = lastDayOfMonth(mois + "-01"), C = BO_CHAMPS[tab || betObjTab];
     // objectifs : ceux du mois, sinon ceux du dernier mois saisi (repris automatiquement)
     const dernier = (bq, k) => { const l = (db.betObj || []).filter((o) => o.boutique === bq && o.mois <= mois && o[k] != null).sort((a, b) => b.mois.localeCompare(a.mois)); return l.length ? l[0][k] : null; };
-    const rows = betBoutiques().filter((b) => b.actif !== false).map((b) => {
+    // Ordre des boutiques demandé (comme le fichier Excel) ; les autres à la suite
+    const ORDRE = ["AMOUTIEVE", "ATIKPODJI", "ANOKUI", "DUISBOURG", "NYEKONAKPOE", "ZANGUERA", "MISSION"];
+    const rangOrdre = (b) => { const n = String(b.nom || "").toUpperCase(), i = ORDRE.findIndex((o) => n.startsWith(o)); return i < 0 ? 99 : i; };
+    const rows = betBoutiques().filter((b) => b.actif !== false).slice().sort((a, b) => rangOrdre(a) - rangOrdre(b) || a.nom.localeCompare(b.nom)).map((b) => {
       const o = (db.betObj || []).find((x) => x.boutique === b.code && x.mois === mois) || {};
       const ctrl = (db.bet || []).filter((r) => r.boutique === b.code && r.date.slice(0, 7) === mois).sort((x, y) => y.date.localeCompare(x.date))[0];
       // BALANCE = GG Rapide du contrôle (repris si la case est vide) ; MISE ZONE et VENTE RAPIDE se saisissent
