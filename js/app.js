@@ -6811,8 +6811,15 @@
     const sel = $(listSel.replace(/-sem$/, "-q"));
     if (sel && sel.tagName === "SELECT") {
       const cur = sel.value;
-      sel.innerHTML = '<option value="">📅 Toutes les semaines</option>' + semaines.map((v) => '<option value="' + esc(v) + '">' + esc(v) + "</option>").join("") +
-        (cur && !semaines.includes(cur) ? '<option value="' + esc(cur) + '">' + esc(cur) + "</option>" : "");
+      // + les 16 dernières semaines (même si elles sont dans un autre mois), au format du tableau
+      const fleche = semaines.some((v) => v.includes("→")) || tbodySel === "#fd-rem";
+      const libelle = (w) => fleche ? fmtDate(w) + " → " + fmtDate(weekEnd(w)) : "Du " + fmtDate(w) + " au " + fmtDate(weekEnd(w));
+      const toutes = [...semaines];
+      for (let k = 0, w = mondayOf(today()); k < 16; k++, w = addDays(w, -7)) { const l = libelle(w); if (!toutes.includes(l)) toutes.push(l); }
+      const lundi = (v) => { const m = String(v).match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + "-" + m[2] + "-" + m[1] : ""; };
+      toutes.sort((a, b) => lundi(b).localeCompare(lundi(a)));
+      if (cur && !toutes.includes(cur)) toutes.unshift(cur);
+      sel.innerHTML = '<option value="">📅 Toutes les semaines</option>' + toutes.map((v) => '<option value="' + esc(v) + '">' + esc(v) + "</option>").join("");
       sel.value = cur;
     }
   }
@@ -6829,7 +6836,13 @@
     if (qq && !garde.length && vrais.length) tb.insertAdjacentHTML("beforeend", '<tr class="fr-plus"><td colspan="' + cols + '" class="muted">Aucune ligne ne correspond à « ' + esc(q.trim()) + " ».</td></tr>");
   }
   ["#fr-bq-q", "#fr-ventes-q", "#fr-retraits-q"].forEach((id) => $(id).addEventListener("input", () => renderRecapFrigo(frigoScope())));
-  ["#fd-match-q", "#fd-rem-q"].forEach((id) => $(id).addEventListener("change", () => renderFonds()));
+  // Semaine choisie dans un autre mois : on passe le filtre « Mois » sur le mois de son lundi, puis on affiche la semaine
+  ["#fd-match-q", "#fd-rem-q"].forEach((id) => $(id).addEventListener("change", () => {
+    const v = $(id).value, m = String(v).match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    const tb = $(id === "#fd-match-q" ? "#fd-match" : "#fd-rem");
+    if (v && m && tb && ![...tb.querySelectorAll("tr > td:first-child")].some((td) => td.textContent.trim() === v)) $("#fd-mois").value = m[3] + "-" + m[2];
+    renderFonds();
+  }));
   // Contenu d'une course : produits, quantités, prix (achat pour l'admin), frais et totaux
   function contenuCourse(c, admin) {
     const lignes = c.detail ? c.detail.lignes : (db.fgLignes || []).filter((l) => l.courseId === c.id).map((l) => ({ code: l.code, nom: l.nom, qte: l.qte, transfert: l.transfert }));
