@@ -1569,7 +1569,7 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
 @media (max-width: 640px) {
   table.bo-mob, table.bo-mob tbody, table.bo-mob tfoot { display: block; width: 100%; min-width: 0 !important; }
   table.bo-mob thead { display: none; }
-  table.bo-mob tr { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px 10px; padding: 12px; margin: 0 0 10px; border: 1px solid #e3e7f1; border-radius: 12px; background: #fff; }
+  table.bo-mob tr { display: grid; box-sizing: border-box; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; padding: 12px; margin: 0 0 10px; border: 1px solid #e3e7f1; border-radius: 12px; background: #fff; }
   table.bo-mob tfoot tr { background: #eef2ff; border-color: #c7d2fe; }
   table.bo-mob td { display: flex; flex-direction: column; align-items: stretch; padding: 0 !important; border: 0 !important; text-align: right; min-width: 0; }
   table.bo-mob td::before { content: attr(data-lab); font-size: .7rem; font-weight: 600; color: #8a91a8; text-align: left; margin-bottom: 2px; }
@@ -1583,8 +1583,10 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
   table.bo-mob td:nth-child(7) { grid-column: 3 / 5; grid-row: 3; }
   table.bo-mob td:nth-child(8) { grid-column: 3; grid-row: 4; }
   table.bo-mob td:nth-child(9) { grid-column: 4; grid-row: 4; }
-  table.bo-mob td .bo-cell { display: flex; width: 100%; }
-  table.bo-mob td .inline-input { width: 100% !important; min-width: 0; font-size: .95rem; padding: 7px 8px; text-align: right; }
+  table.bo-mob td .bo-cell { display: flex; width: 100%; min-width: 0; gap: 4px; }
+  table.bo-mob td .bo-cell .inline-input { flex: 1 1 auto; }
+  table.bo-mob ~ *, .table-wrap:has(> table.bo-mob) { overflow-x: visible; }
+  table.bo-mob td .inline-input { width: 100% !important; min-width: 0 !important; box-sizing: border-box; font-size: .95rem; padding: 7px 8px; text-align: right; }
   table.bo-mob td .bo-rang { align-self: flex-end; }
   table.bo-mob tfoot td:empty::before, table.bo-mob tfoot td:nth-child(5), table.bo-mob tfoot td:nth-child(9) { visibility: hidden; }
 }
