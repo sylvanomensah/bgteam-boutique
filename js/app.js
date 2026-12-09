@@ -5779,7 +5779,7 @@
     const tableau = (tab) => {
       const bal = tab === "balance", rows = lignesObjBet(mois, tab).filter((r) => fBq === "ALL" || r.b.code === fBq);
       const S = (k) => sumBy(rows, (r) => r[k] || 0), tor = S("or_"), tvr = S("vr"), toz = S("oz"), tmz = S("mz");
-      return "<h2>" + (bal ? "⚖ Situation de balances" : "🛒 Situation de ventes") + "</h2>" +
+      return "<h2>" + esc(db.settings.nom || "BGTeam") + " — " + (bal ? "⚖ Situation de balances" : "🛒 Situation de ventes") + " — " + esc(fmtMonth(mois + "-01")) + (fBq !== "ALL" ? " — " + esc(boutiqueName(fBq)) : "") + "</h2>" +
         "<table><thead><tr><th rowspan=\"2\">Boutique</th><th colspan=\"4\" style=\"text-align:center;color:#b45309\">⚡ RAPIDE</th><th colspan=\"4\" style=\"text-align:center;color:#15803d\">🎯 ZONE</th></tr>" +
         "<tr><th class=\"n\">Objectif mensuel</th><th class=\"n\">" + (bal ? "Balance" : "Vente rapide") + "</th><th class=\"n\">%</th><th class=\"n\">Rang</th>" +
         "<th class=\"n\">Objectif mensuel</th><th class=\"n\">Mise zone</th><th class=\"n\">%</th><th class=\"n\">Rang</th></tr></thead><tbody>" +
