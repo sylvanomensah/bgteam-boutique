@@ -5690,8 +5690,24 @@
     // rang en couleur comme dans le fichier : 1-2 vert, 3-4 bleu, 5 et plus rouge
     const rg = (n) => n == null ? "—" : '<span class="bo-rang ' + (n <= 2 ? "v" : n <= 4 ? "b" : "r") + '">' + n + "</span>";
     $("#bet-obj-rows").innerHTML = rows.map((r) => "<tr><td><b>" + esc(r.b.nom) + "</b></td>" +
-      '<td class="num">' + inp(r, "or_", r.or_) + '</td><td class="num">' + inp(r, "vr", r.vr) + '</td><td class="num">' + pc(r.pr) + '</td><td class="num">' + rg(r.prRang) + "</td>" +
-      '<td class="num">' + inp(r, "oz", r.oz) + '</td><td class="num">' + inp(r, "mz", r.mz) + '</td><td class="num">' + pc(r.pz) + '</td><td class="num">' + rg(r.pzRang) + "</td></tr>").join("");
+      '<td class="num">' + inp(r, "or_", r.or_) + '</td><td class="num">' + inp(r, "vr", r.vr) + '</td><td class="num" data-bo-c="pr" data-bq="' + esc(r.b.code) + '">' + pc(r.pr) + '</td><td class="num" data-bo-c="prRang" data-bq="' + esc(r.b.code) + '">' + rg(r.prRang) + "</td>" +
+      '<td class="num">' + inp(r, "oz", r.oz) + '</td><td class="num">' + inp(r, "mz", r.mz) + '</td><td class="num" data-bo-c="pz" data-bq="' + esc(r.b.code) + '">' + pc(r.pz) + '</td><td class="num" data-bo-c="pzRang" data-bq="' + esc(r.b.code) + '">' + rg(r.pzRang) + "</td></tr>").join("");
+    piedObj(rows);
+  }
+  // % atteint et rang (couleur comme le fichier) ; recalcul en direct pendant la saisie
+  const pcObj = (p) => p == null ? '<span class="muted">—</span>' : '<b class="' + (p >= 100 ? "pos" : p >= 50 ? "" : "neg") + '">' + Math.round(p) + " %</b>";
+  const rgObj = (n) => n == null ? "—" : '<span class="bo-rang ' + (n <= 2 ? "v" : n <= 4 ? "b" : "r") + '">' + n + "</span>";
+  function majCalculsObj() {
+    const mois = $("#bet-mois").value || today().slice(0, 7), fBq = $("#bet-boutique").value || "ALL";
+    const rows = lignesObjBet(mois).filter((r) => fBq === "ALL" || r.b.code === fBq);
+    rows.forEach((r) => ["pr", "prRang", "pz", "pzRang"].forEach((k) => {
+      const td = document.querySelector('#bet-obj-rows [data-bo-c="' + k + '"][data-bq="' + r.b.code + '"]');
+      if (td) td.innerHTML = /Rang$/.test(k) ? rgObj(r[k]) : pcObj(r[k]);
+    }));
+    piedObj(rows);
+  }
+  function piedObj(rows) {
+    const pc = pcObj;
     const S = (k) => sumBy(rows, (r) => r[k] || 0), tor = S("or_"), tvr = S("vr"), toz = S("oz"), tmz = S("mz");
     $("#bet-obj-foot").innerHTML = '<tr class="total-row"><td><b>TOTAL</b></td><td class="num"><b>' + money0(tor) + '</b></td><td class="num"><b>' + money0(tvr) + '</b></td><td class="num">' + pc(tor > 0 ? tvr * 100 / tor : null) + "</td><td></td>" +
       '<td class="num"><b>' + money0(toz) + '</b></td><td class="num"><b>' + money0(tmz) + '</b></td><td class="num">' + pc(toz > 0 ? tmz * 100 / toz : null) + "</td><td></td></tr>";
@@ -5703,6 +5719,15 @@
   });
   $("#bet-obj-onglets").addEventListener("click", (e) => { const b = e.target.closest("[data-bo-tab]"); if (!b) return; betObjTab = b.dataset.boTab; try { localStorage.setItem("bet-obj-tab", betObjTab); } catch (er) {} renderBetObj(); });
   // recalcul en direct pendant la saisie (sans enregistrer)
+  function objCase(el) {
+    const mois = $("#bet-mois").value || today().slice(0, 7), bq = el.dataset.bq;
+    const champ = el.dataset.bo === "mz" ? "miseZone" : BO_CHAMPS[betObjTab][el.dataset.bo];
+    db.betObj = db.betObj || []; let o = db.betObj.find((x) => x.boutique === bq && x.mois === mois);
+    if (!o) { o = { boutique: bq, mois, objRapide: null, venteRapide: null, objZone: null, miseZone: null, objBalance: null, balance: null, objZoneBal: null, nouveau: true }; db.betObj.push(o); }
+    o[champ] = el.value === "" ? null : Number(el.value);
+    return o;
+  }
+  $("#bet-obj-rows").addEventListener("input", (e) => { const el = e.target.closest("[data-bo]"); if (!el) return; objCase(el); majCalculsObj(); });
   $("#bet-obj-rows").addEventListener("change", (e) => {
     const el = e.target.closest("[data-bo]"); if (!el) return;
     const mois = $("#bet-mois").value || today().slice(0, 7), bq = el.dataset.bq;
@@ -5715,10 +5740,8 @@
     if (rb && rv) sb.from("bet_objectifs").upsert({ boutique: bq, mois: mois + "-01", obj_balance: rb.or_, balance: rb.vr, obj_zone_bal: rb.oz,
       obj_rapide: rv.or_, vente_rapide: rv.vr, obj_zone: rv.oz, mise_zone: rb.mz, saisi_par: me.nom || me.email || "" }, { onConflict: "boutique,mois" })
       .then((r) => { if (r.error) toast("⚠ Non enregistré : " + errMsg(r.error)); else { o.modifie = false; const m = $("#bet-obj-etat"); if (m) { m.textContent = "✓ Enregistré"; clearTimeout(m._t); m._t = setTimeout(() => { m.textContent = ""; }, 2500); } } }, () => toast("⚠ Hors ligne : non enregistré."));
-    // recalcul de % et rang quand on quitte le tableau (pas de saut de curseur pendant la saisie)
-    setTimeout(() => { if (!$("#bet-obj-rows").contains(document.activeElement)) renderBetObj(); }, 0);
+    majCalculsObj();
   });
-  $("#bet-obj-rows").addEventListener("focusout", () => setTimeout(() => { if (!$("#bet-obj-rows").contains(document.activeElement)) renderBetObj(); }, 0));
   $("#bet-obj-save").addEventListener("click", (e) => {
     if (!peutObjBet()) return;
     const mois = $("#bet-mois").value || today().slice(0, 7), fBq = $("#bet-boutique").value || "ALL";
