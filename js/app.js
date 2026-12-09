@@ -5723,11 +5723,17 @@
     }));
     piedObj(rows);
   }
+  // Téléphone : chaque case reçoit son libellé (présentation en carte alignée, voir .bo-mob dans style.css)
+  function etiquettesObj() {
+    const bal = betObjTab === "balance", lab = ["", "⚡ Objectif rapide", bal ? "Balance" : "Vente rapide", "% rapide", "Rang", "🎯 Objectif zone", "Mise zone", "% zone", "Rang"];
+    document.querySelectorAll("#bet-obj-rows tr, #bet-obj-foot tr").forEach((tr) => [...tr.children].forEach((td, i) => td.setAttribute("data-lab", lab[i] || "")));
+  }
   function piedObj(rows) {
     const pc = pcObj;
     const S = (k) => sumBy(rows, (r) => r[k] || 0), tor = S("or_"), tvr = S("vr"), toz = S("oz"), tmz = S("mz");
     $("#bet-obj-foot").innerHTML = '<tr class="total-row"><td><b>TOTAL</b></td><td class="num"><b>' + money0(tor) + '</b></td><td class="num"><b>' + money0(tvr) + '</b></td><td class="num">' + pc(tor > 0 ? tvr * 100 / tor : null) + "</td><td></td>" +
       '<td class="num"><b>' + money0(toz) + '</b></td><td class="num"><b>' + money0(tmz) + '</b></td><td class="num">' + pc(toz > 0 ? tmz * 100 / toz : null) + "</td><td></td></tr>";
+    etiquettesObj();
   }
   $("#bet-obj-rows").addEventListener("click", (e) => {
     const b = e.target.closest("[data-bo-edit]"); if (!b) return;
