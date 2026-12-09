@@ -5615,7 +5615,17 @@
       "th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}th{background:#f1f3f9}td.n,th.n{text-align:right}tfoot td{font-weight:bold;background:#eef2ff}</style></head><body>" +
       "<h1>" + esc(db.settings.nom || "BGTeam") + " — Surplus 1er Bet</h1><p>" + esc(lib) + " · " + esc(per.lib) + " · imprimé le " + fmtDate(today()) + " par " + esc(me.nom || me.email || "") + "</p>" +
       "<table><thead><tr><th>Jour</th><th>Heure de déclaration</th><th>Boutique</th><th class=\"n\">Surplus</th><th>Déclaré par</th></tr></thead><tbody>" +
-      liste.filter((r) => r.montant > 0).map((r) => "<tr><td>" + esc(jourLong(r.date)) + "</td><td>" + (r.createdAt ? new Date(r.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(" ", " à ") : "—") + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.montant) + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>").join("") +
+      (() => {
+        const ligne = (r) => "<tr><td>" + esc(jourLong(r.date)) + "</td><td>" + (r.createdAt ? new Date(r.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(" ", " à ") : "—") + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td class=\"n\">" + money0(r.montant) + "</td><td>" + esc(r.saisiPar || "—") + "</td></tr>";
+        const pos = liste.filter((r) => r.montant > 0);
+        if (bq !== "ALL") return pos.map(ligne).join("");
+        const ORDRE = ["AMOUTIEVE", "ATIKPODJI", "ANOKUI", "DUISBOURG", "NYEKONAKPOE", "ZANGUERA", "MISSION"];
+        const rang = (c) => { const n = boutiqueName(c).toUpperCase(), k = ORDRE.findIndex((o) => n.startsWith(o)); return k < 0 ? 99 : k; };
+        const bqs = [...new Set(pos.map((r) => r.boutique))].sort((a, b) => rang(a) - rang(b) || boutiqueName(a).localeCompare(boutiqueName(b)));
+        return bqs.map((c) => { const l = pos.filter((r) => r.boutique === c);
+          return '<tr><td colspan="5" style="background:#e8eefc;font-weight:700;font-size:13px">🏪 ' + esc(boutiqueName(c)) + "</td></tr>" + l.map(ligne).join("") +
+            '<tr><td colspan="3" style="font-weight:700;text-align:right">Sous-total ' + esc(boutiqueName(c)) + " (" + l.length + " jour" + (l.length > 1 ? "s" : "") + ')</td><td class="n" style="font-weight:700">' + money0(sumBy(l, (r) => r.montant)) + "</td><td></td></tr>"; }).join("");
+      })() +
       "</tbody><tfoot><tr><td colspan=\"3\">TOTAL (" + liste.filter((r) => r.montant > 0).length + " jour(s) avec surplus)</td><td class=\"n\">" + money0(total) + "</td><td></td></tr></tfoot></table>" +
       pdfControleGG(bq, mois) + "<script>window.onload=function(){window.print();}</script></body></html>");
   });
