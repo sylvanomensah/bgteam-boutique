@@ -1605,3 +1605,25 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
 .perf-l { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px dashed #e7eaf3; font-size: .92rem; }
 .perf-l:last-child { border-bottom: 0; }
 .perf-l span:first-child { color: #6b7280; }
+
+/* ===== 📱 Revue de l'affichage téléphone (09/12/2026) ===== */
+@media (max-width: 640px) {
+  /* 1er Bet : le message du contrôle ne doit pas prendre 320 px de haut (flex-basis en colonne) */
+  .bet-ctrl-bar .hint { flex: 0 0 auto; }
+  /* listes déroulantes dans les cases de chiffres : jamais plus larges que la case */
+  .kpi select, .kpis select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+  .kpi { min-width: 0; }
+  /* Surplus du jour : la liste des jours sur sa propre ligne, en entier */
+  .kpi-surplus .label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .kpi-surplus .label select, #bet-rem-date { flex: 1 1 100%; width: 100%; max-width: 100%; }
+  /* titres longs : passent à la ligne proprement */
+  .card h2 { flex-wrap: wrap; }
+  /* tableaux / formulaires : aucune case ne dépasse */
+  .form input, .form select, .form textarea { max-width: 100%; box-sizing: border-box; }
+}
+@media (max-width: 640px) {
+  .kpi-surplus .label [data-slot="rdate"] { flex: 1 1 100%; display: block; }
+  .kpi-surplus .label [data-slot="rdate"] select { width: 100%; }
+  #bet-perf-card h2 { flex-wrap: nowrap; align-items: flex-start; }
+  #bet-perf-card h2 > span { min-width: 0; }
+}

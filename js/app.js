@@ -5861,6 +5861,8 @@
     const prochain = pFinc;
     const deja = pOuverte && bq && bq !== "ALL" ? db.bet.find((r) => r.boutique === bq && r.date === pOuverte) : null;
     $("#bet-ctrl-info").innerHTML = ctrlOuvert ? "📊 Enregistrez les GG du mois" + (pOuverte && pOuverte < today() ? " de " + fmtMonth(pOuverte) + " — possible jusqu'au " + fmtDate(today().slice(0, 7) + "-03") : "") + "." : "🧮 Simulation · enregistrement le " + fmtDate(prochain) + ".";
+    // le message « Simulation » est déjà dans la case Écart : le bandeau ne s'affiche que quand l'enregistrement est ouvert
+    $("#bet-ctrl-info").classList.toggle("hidden", !ctrlOuvert);
     $("#bet-titre").textContent = fmtMonth(mois + "-01");
     $("#bet-save").disabled = !bq || bq === "ALL" || !canBet();
     renderBetRem(bq, mois);
