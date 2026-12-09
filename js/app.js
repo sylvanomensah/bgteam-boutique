@@ -5757,18 +5757,21 @@
     const rows = lignesObjBet(mois).filter((r) => fBq === "ALL" || r.b.code === fBq);
     if (!rows.length) return toast("Aucune boutique à imprimer.");
     const titre = (db.settings.nom || "BGTeam") + " — Situation de " + (bal ? "balances" : "ventes") + " — " + fmtMonth(mois + "-01") + (fBq !== "ALL" ? " — " + boutiqueName(fBq) : "");
-    const m = (v) => v == null ? "------" : money0(v);
+    const m = (v) => v == null ? "------" : num(Math.round(v));
     const pc = (p) => p == null ? "------" : '<b style="color:' + (p >= 100 ? "#15803d" : p >= 50 ? "#111" : "#dc2626") + '">' + Math.round(p) + " %</b>";
-    const rg = (n) => n == null ? "------" : '<b style="display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border-radius:4px;background:' + (n <= 2 ? "#5cff6a" : n <= 4 ? "#bfe3f4" : "#ff1f1f") + ";color:" + (n <= 4 ? "#111" : "#fff") + '">' + n + "</b>";
+    const coulRang = (n) => n <= 2 ? "#15803d" : n <= 4 ? "#1d6fa5" : "#dc2626";
+    const rg = (n) => n == null ? "------" : '<b style="display:inline-block;min-width:24px;text-align:center;padding:1px 6px;border:2px solid ' + coulRang(n) + ";border-radius:5px;color:" + coulRang(n) + ';font-size:12px">' + n + "</b>";
     const S = (k) => sumBy(rows, (r) => r[k] || 0), tor = S("or_"), tvr = S("vr"), toz = S("oz"), tmz = S("mz");
     pdfDepuisHtml("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>" + esc(titre) + "</title><style>body{font-family:Arial}</style></head><body>" +
       "<h1>" + esc(titre) + "</h1><p>Édité le " + fmtDate(today()) + " par " + esc(me.nom || me.email || "") + "</p>" +
-      "<table><thead><tr><th>Boutique</th><th class=\"n\">Objectif mensuel Rapide</th><th class=\"n\">" + (bal ? "Balance" : "Vente rapide") + "</th><th class=\"n\">%</th><th class=\"n\">Rang</th>" +
-      "<th class=\"n\">Objectif mensuel Zone</th><th class=\"n\">Mise zone</th><th class=\"n\">%</th><th class=\"n\">Rang</th></tr></thead><tbody>" +
+      "<p style=\"margin:0 0 8px;font-size:11px\">Montants en FCFA · Rang : <b style=\"color:#15803d\">1-2</b> · <b style=\"color:#1d6fa5\">3-4</b> · <b style=\"color:#dc2626\">5 et plus</b></p>" +
+      "<table><thead><tr><th rowspan=\"2\">Boutique</th><th colspan=\"4\" style=\"text-align:center;color:#b45309\">⚡ RAPIDE</th><th colspan=\"4\" style=\"text-align:center;color:#15803d\">🎯 ZONE</th></tr>" +
+      "<tr><th class=\"n\">Objectif mensuel</th><th class=\"n\">" + (bal ? "Balance" : "Vente rapide") + "</th><th class=\"n\">%</th><th class=\"n\">Rang</th>" +
+      "<th class=\"n\">Objectif mensuel</th><th class=\"n\">Mise zone</th><th class=\"n\">%</th><th class=\"n\">Rang</th></tr></thead><tbody>" +
       rows.map((r) => "<tr><td><b>" + esc(r.b.nom) + "</b></td><td class=\"n\">" + m(r.or_) + "</td><td class=\"n\">" + m(r.vr) + "</td><td class=\"n\">" + pc(r.pr) + "</td><td class=\"n\">" + rg(r.prRang) +
         "</td><td class=\"n\">" + m(r.oz) + "</td><td class=\"n\">" + m(r.mz) + "</td><td class=\"n\">" + pc(r.pz) + "</td><td class=\"n\">" + rg(r.pzRang) + "</td></tr>").join("") +
-      "</tbody><tfoot><tr><td><b>TOTAL</b></td><td class=\"n\"><b>" + money0(tor) + "</b></td><td class=\"n\"><b>" + money0(tvr) + "</b></td><td class=\"n\">" + pc(tor > 0 ? tvr * 100 / tor : null) +
-      "</td><td></td><td class=\"n\"><b>" + money0(toz) + "</b></td><td class=\"n\"><b>" + money0(tmz) + "</b></td><td class=\"n\">" + pc(toz > 0 ? tmz * 100 / toz : null) + "</td><td></td></tr></tfoot></table></body></html>");
+      "</tbody><tfoot><tr><td><b>TOTAL</b></td><td class=\"n\"><b>" + m(tor) + "</b></td><td class=\"n\"><b>" + m(tvr) + "</b></td><td class=\"n\">" + pc(tor > 0 ? tvr * 100 / tor : null) +
+      "</td><td></td><td class=\"n\"><b>" + m(toz) + "</b></td><td class=\"n\"><b>" + m(tmz) + "</b></td><td class=\"n\">" + pc(toz > 0 ? tmz * 100 / toz : null) + "</td><td></td></tr></tfoot></table></body></html>");
   });
   $("#bet-obj-xls").addEventListener("click", () => {
     const mois = $("#bet-mois").value || today().slice(0, 7), fBq = $("#bet-boutique").value || "ALL", rows = lignesObjBet(mois).filter((r) => fBq === "ALL" || r.b.code === fBq), n = (v) => v == null ? "" : Math.round(v * 100) / 100;
