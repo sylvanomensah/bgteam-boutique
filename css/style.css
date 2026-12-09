@@ -1590,3 +1590,10 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
   table.bo-mob td .bo-rang { align-self: flex-end; }
   table.bo-mob tfoot td:empty::before, table.bo-mob tfoot td:nth-child(5), table.bo-mob tfoot td:nth-child(9) { visibility: hidden; }
 }
+
+/* 📱 Situations : % et rang alignés sous leur libellé (à gauche) */
+@media (max-width: 640px) {
+  table.bo-mob td:nth-child(4), table.bo-mob td:nth-child(5), table.bo-mob td:nth-child(8), table.bo-mob td:nth-child(9) { text-align: left; align-items: flex-start; }
+  table.bo-mob td:nth-child(4) b, table.bo-mob td:nth-child(8) b { font-size: 1rem; line-height: 26px; }
+  table.bo-mob td .bo-rang { align-self: flex-start; }
+}
