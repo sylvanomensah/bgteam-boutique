@@ -588,6 +588,7 @@
 
   async function softRefresh() {
     if (!me || document.querySelector("dialog[open]") || Date.now() - lastReload < 20000) return;
+    if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; // saisie en cours : on réessaiera
     try { await reload(); if (currentView) render(currentView); } catch (e) { /* hors ligne : on réessaiera */ }
   }
   // Temps réel : une vente, une entrée ou une course enregistrée ailleurs met à jour cet écran.
@@ -653,7 +654,7 @@
       const m = html.match(/name="app-version" content="(\d+)"/);
       if (!m || m[1] === APP_VERSION) return false;
       // une liste déroulante sélectionnée ne bloque plus la mise à jour ; une saisie en cours, oui (sauf « Actualiser »)
-      const occupe = document.querySelector("dialog[open]") || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.value) || cart.length;
+      const occupe = document.querySelector("dialog[open]") || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName) && (document.activeElement.value || document.activeElement.closest("table"))) || cart.length;
       if (occupe && force !== true) return false; // on réessaiera plus tard
       if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); }
       location.reload();
@@ -5709,8 +5710,15 @@
     db.betObj = db.betObj || []; let o = db.betObj.find((x) => x.boutique === bq && x.mois === mois);
     if (!o) { o = { boutique: bq, mois, objRapide: null, venteRapide: null, objZone: null, miseZone: null, objBalance: null, balance: null, objZoneBal: null, nouveau: true }; db.betObj.push(o); }
     o[champ] = el.value === "" ? null : Number(el.value); o.modifie = true;
-    renderBetObj();
+    // 💾 Enregistrement automatique de la ligne : la page peut se mettre à jour seule, rien ne doit se perdre
+    const rb = lignesObjBet(mois, "balance").find((r) => r.b.code === bq), rv = lignesObjBet(mois, "vente").find((r) => r.b.code === bq);
+    if (rb && rv) sb.from("bet_objectifs").upsert({ boutique: bq, mois: mois + "-01", obj_balance: rb.or_, balance: rb.vr, obj_zone_bal: rb.oz,
+      obj_rapide: rv.or_, vente_rapide: rv.vr, obj_zone: rv.oz, mise_zone: rb.mz, saisi_par: me.nom || me.email || "" }, { onConflict: "boutique,mois" })
+      .then((r) => { if (r.error) toast("⚠ Non enregistré : " + errMsg(r.error)); else { o.modifie = false; const m = $("#bet-obj-etat"); if (m) { m.textContent = "✓ Enregistré"; clearTimeout(m._t); m._t = setTimeout(() => { m.textContent = ""; }, 2500); } } }, () => toast("⚠ Hors ligne : non enregistré."));
+    // recalcul de % et rang quand on quitte le tableau (pas de saut de curseur pendant la saisie)
+    setTimeout(() => { if (!$("#bet-obj-rows").contains(document.activeElement)) renderBetObj(); }, 0);
   });
+  $("#bet-obj-rows").addEventListener("focusout", () => setTimeout(() => { if (!$("#bet-obj-rows").contains(document.activeElement)) renderBetObj(); }, 0));
   $("#bet-obj-save").addEventListener("click", (e) => {
     if (!peutObjBet()) return;
     const mois = $("#bet-mois").value || today().slice(0, 7), fBq = $("#bet-boutique").value || "ALL";
