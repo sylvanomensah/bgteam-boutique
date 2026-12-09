@@ -1597,3 +1597,11 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
   table.bo-mob td:nth-child(4) b, table.bo-mob td:nth-child(8) b { font-size: 1rem; line-height: 26px; }
   table.bo-mob td .bo-rang { align-self: flex-start; }
 }
+
+/* Performance de vente (CC) */
+.perf-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.perf-bloc { border: 1px solid #e3e7f1; border-radius: 12px; padding: 12px; background: #fbfcff; }
+.perf-bloc h3 { margin: 0 0 8px; font-size: .95rem; }
+.perf-l { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px dashed #e7eaf3; font-size: .92rem; }
+.perf-l:last-child { border-bottom: 0; }
+.perf-l span:first-child { color: #6b7280; }

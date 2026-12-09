@@ -2248,3 +2248,22 @@ drop policy if exists bet_rem_update on public.bet_remontees;
 create policy bet_rem_update on public.bet_remontees for update to authenticated
   using (public.is_admin() or public.peut_obj_bet() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false) and public.bet_jour_ok(date)))
   with check (public.is_admin() or public.peut_obj_bet() or (public.is_member() and (boutique = public.my_boutique() or public.bet_toutes()) and coalesce((public.my_cc()).bet, false) and public.bet_jour_ok(date)));
+
+-- 1er Bet : performance de VENTE de sa boutique pour tout CC (objectif, vente rapide, mise zone, % et rang parmi les boutiques) — jamais la balance
+create or replace function public.perf_vente_boutique(p_mois date) returns table (
+  boutique text, obj_rapide numeric, vente_rapide numeric, pct_rapide numeric, rang_rapide int, obj_zone numeric, mise_zone numeric, pct_zone numeric, rang_zone int, nb int)
+language sql stable security definer set search_path = public as $$
+  with t as (
+    select o.boutique, o.obj_rapide, o.vente_rapide, o.obj_zone, o.mise_zone,
+           case when o.obj_rapide > 0 and o.vente_rapide is not null then o.vente_rapide * 100 / o.obj_rapide end as pr,
+           case when o.obj_zone > 0 and o.mise_zone is not null then o.mise_zone * 100 / o.obj_zone end as pz
+    from public.bet_objectifs o join public.boutiques b on b.code = o.boutique
+    where o.mois = date_trunc('month', p_mois)::date and upper(b.nom) not like '%ATILAMONOU%'),
+  r as (select t.*, case when pr is not null then rank() over (order by pr desc nulls last) end as rr,
+               case when pz is not null then rank() over (order by pz desc nulls last) end as rz,
+               (select count(*) from t) as n from t)
+  select r.boutique, r.obj_rapide, r.vente_rapide, round(r.pr, 1), r.rr::int, r.obj_zone, r.mise_zone, round(r.pz, 1), r.rz::int, r.n::int
+  from r where public.is_member() and (r.boutique = public.my_boutique() or public.peut_obj_bet());
+$$;
+revoke all on function public.perf_vente_boutique(date) from public, anon;
+grant execute on function public.perf_vente_boutique(date) to authenticated;

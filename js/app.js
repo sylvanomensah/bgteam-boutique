@@ -5685,7 +5685,30 @@
     rang("pr"); rang("pz"); void fin;
     return rows;
   }
+  // 🛒 Performance de vente de sa boutique (CC) : objectif, vente, % et rang — la base ne renvoie que SA ligne (jamais la balance)
+  const perfCache = {};
+  function renderPerfVente() {
+    const voir = !peutObjBet() && !!me && !!myBoutiqueCode() && !betExclu(myBoutiqueCode());
+    $("#bet-perf-card").classList.toggle("hidden", !voir); if (!voir) return;
+    const mois = $("#bet-mois").value || today().slice(0, 7);
+    $("#bet-perf-titre").textContent = fmtMonth(mois + "-01") + " — " + boutiqueName(myBoutiqueCode());
+    const afficher = (r) => {
+      if (!r) { $("#bet-perf").innerHTML = '<p class="hint" style="margin:0">Les chiffres de vente de ' + esc(fmtMonth(mois + "-01")) + " ne sont pas encore renseignés.</p>"; return; }
+      const pc = (p) => p == null ? "—" : '<b class="' + (p >= 100 ? "pos" : p >= 50 ? "" : "neg") + '">' + Math.round(p) + " %</b>";
+      const rg = (n) => n == null ? "—" : '<span class="bo-rang ' + (n <= 2 ? "v" : n <= 4 ? "b" : "r") + '">' + n + "</span>" + (r.nb ? ' <small class="muted">sur ' + r.nb + "</small>" : "");
+      const bloc = (ico, nom, obj, val, lib, p, n) => '<div class="perf-bloc"><h3>' + ico + " " + nom + "</h3>" +
+        '<div class="perf-l"><span>Objectif mensuel</span><b>' + (obj == null ? "—" : money0(obj)) + "</b></div>" +
+        '<div class="perf-l"><span>' + lib + "</span><b>" + (val == null ? "—" : money0(val)) + "</b></div>" +
+        '<div class="perf-l"><span>% atteint</span>' + pc(p) + '</div><div class="perf-l"><span>Rang</span><span>' + rg(n) + "</span></div></div>";
+      $("#bet-perf").innerHTML = '<div class="perf-grille">' + bloc("⚡", "Rapide", r.obj_rapide, r.vente_rapide, "Vente rapide", r.pct_rapide, r.rang_rapide) +
+        bloc("⚽", "Zone", r.obj_zone, r.mise_zone, "Mise zone", r.pct_zone, r.rang_zone) + "</div>";
+    };
+    if (mois in perfCache) return afficher(perfCache[mois]);
+    $("#bet-perf").innerHTML = '<p class="hint" style="margin:0">Chargement…</p>';
+    sb.rpc("perf_vente_boutique", { p_mois: mois + "-01" }).then((res) => { perfCache[mois] = res.error ? null : (res.data || [])[0] || null; afficher(perfCache[mois]); }, () => afficher(null));
+  }
   function renderBetObj() {
+    try { renderPerfVente(); } catch (er) { console.error(er); }
     const ok = peutObjBet(); $("#bet-obj-card").classList.toggle("hidden", !ok); if (!ok) return;
     const mois = $("#bet-mois").value || today().slice(0, 7), fBq = $("#bet-boutique").value || "ALL";
     const rows = lignesObjBet(mois).filter((r) => fBq === "ALL" || r.b.code === fBq);
