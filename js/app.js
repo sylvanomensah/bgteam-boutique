@@ -816,8 +816,25 @@
       if (t.matches(".planning, .course-lines, .no-cards")) return;
       const tete = t.querySelector(":scope > thead > tr:last-child");
       if (!tete) return;
-      const noms = [];
-      [...tete.children].forEach((th) => { for (let k = 0; k < (th.colSpan || 1); k++) noms.push(th.textContent.replace(/\s+/g, " ").trim()); });
+      // Nom de chaque colonne : on tient compte des en-têtes sur plusieurs lignes (rowspan / colspan),
+      // ex. « Boutique » sur 2 lignes et « RAPIDE » / « ZONE » au-dessus de « Objectif mensuel », « % », « Rang »
+      const lignesTete = [...t.querySelectorAll(":scope > thead > tr")], grille = [];
+      lignesTete.forEach((tr, li) => {
+        grille[li] = grille[li] || [];
+        let c = 0;
+        [...tr.children].forEach((th) => {
+          while (grille[li][c]) c++;
+          const txt = th.textContent.replace(/\s+/g, " ").trim(), cs = th.colSpan || 1, rs = th.rowSpan || 1;
+          for (let r = 0; r < rs; r++) for (let k = 0; k < cs; k++) { grille[li + r] = grille[li + r] || []; grille[li + r][c + k] = { txt, groupe: cs > 1 }; }
+          c += cs;
+        });
+      });
+      const derniere = grille[lignesTete.length - 1] || [];
+      const noms = derniere.map((cel, c) => {
+        if (!cel) return "";
+        const groupe = lignesTete.length > 1 && grille[0] && grille[0][c] && grille[0][c].groupe ? grille[0][c].txt.replace(/^[^A-Za-zÀ-ÿ]+/, "").toLowerCase() : "";
+        return groupe && cel.txt !== grille[0][c].txt && !cel.txt.toLowerCase().includes(groupe) ? cel.txt + " (" + groupe + ")" : cel.txt;
+      });
       // Téléphone : présentation « liste » façon historique Mixx (titre + montant à droite, détails en dessous, dates en en-tête)
       t.classList.add("mobl");
       const estDate = (n) => /^(date|jour|déclarée? le|semaine)$/i.test(n);
