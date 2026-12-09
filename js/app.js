@@ -1762,7 +1762,7 @@
       if (new Date().getDay() !== 1 && resteSem > 0.5) add(faire, "crit", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés : " + money0(resteSem), noms(ccs.filter((c) => c.entrees)), "fonds-remonter|" + b.code + "|" + semPrec);
       if (credit && jourMois > 2 && commissionInfo(b.code).duAncien > 0) add(faire, "crit", "Commission des mois passés non reversée : " + money0(commissionInfo(b.code).duAncien), noms(ccs.filter((c) => c.credit)), "com-boutique|" + b.code);
       const betCcs = betExclu(b.code) ? [] : ccs.filter((c) => c.bet);
-      if (betCcs.length && hh >= 12 && !(db.betRem || []).some((r) => r.boutique === b.code && r.date === hier)) add(faire, "warn", "Surplus 1er Bet d’hier non déclaré", noms(betCcs), "bet-declarer|" + b.code);
+      if (betCcs.length && !avantLimiteBet() && !(db.betRem || []).some((r) => r.boutique === b.code && r.date === hier)) add(faire, "warn", "Surplus 1er Bet d’hier non déclaré", noms(betCcs), "bet-declarer|" + b.code);
       const dot = frigo && dotOuverte(b.code);
       if (dot && Date.now() - new Date(dot.createdAt).getTime() > 24 * 3600 * 1000) add(faire, "warn", "Dotation du frigo (" + money0(dot.montant) + ") sans course depuis plus de 24 h", noms(ccs.filter((c) => c.entrees)), "frigo-course|" + b.code);
       if (frigo && hh >= 11 && !db.sales.some((x) => isCountedSale(x) && x.date === t && saleBoutique(x) === b.code)) add(faire, "warn", "Aucune vente en caisse aujourd’hui", "", "ventes|" + b.code);
@@ -4141,11 +4141,11 @@
       if (aRel.length) h += '<div class="alert-line">💸 <span><b>Rappel du 15 : page des commissions active</b> — rappelez par WhatsApp aux CC de ' + aRel.length + " boutique" + (aRel.length > 1 ? "s" : "") +
         " que le dépôt des commissions se fera le 1er et le 2 " + esc(moisProchainTxt()) + ".</span>" + '<button class="btn small" data-com-relance-go>Faire le rappel</button></div>';
     }
-    // 🎲 1er Bet : remontée de fonds à déclarer (CC autorisé) — rattrapage d'hier le matin avant midi, rappel du jour le soir
+    // 🎲 1er Bet : remontée de fonds à déclarer (CC autorisé) — rattrapage d'hier le matin avant 15 h 30, rappel du jour le soir
     if (me && !isAdmin() && canBet() && !betExclu(myBoutiqueCode())) {
       const bqb = myBoutiqueCode(), hier = addDays(today(), -1), hh = new Date().getHours();
       const fait = (d) => (db.betRem || []).some((r) => r.boutique === bqb && r.date === d);
-      if (hh < 12 && !fait(hier)) h += '<div class="alert-line">🎲 <span><b>Surplus 1er Bet d’hier non déclaré</b> — rattrapez-la ce matin, <b>avant midi</b>.</span><button class="btn small" data-alert-go="bet-declarer|' + esc(bqb) + '">Déclarer</button></div>';
+      if (avantLimiteBet() && !fait(hier)) h += '<div class="alert-line">🎲 <span><b>Surplus 1er Bet d’hier non déclaré</b> — rattrapez-la aujourd’hui, <b>avant 15 h 30</b>.</span><button class="btn small" data-alert-go="bet-declarer|' + esc(bqb) + '">Déclarer</button></div>';
       else if (false) h += '<div class="alert-line">🎲 <span><b>Surplus 1er Bet du jour à déclarer</b> — indiquez le surplus d’aujourd’hui.</span><button class="btn small" data-view-link="bet">Déclarer</button></div>';
     }
     // Gestionnaire des commissions : versements déclarés à confirmer
@@ -5532,7 +5532,8 @@
   function canBet() { if (isAdmin()) return true; const c = myCcRow(); return !!(c && c.actif && c.bet && myBoutiqueCode()); }
   const betToutes = () => isAdmin() || isGlobal() || betExclu(myBoutiqueCode()); // voient toutes les boutiques du 1er Bet
   // Jours déclarables : aujourd'hui ; hier aussi jusqu'à midi (rattrapage le lendemain matin si le CC était absent)
-  // Le surplus d'un jour se déclare TOUJOURS le lendemain matin, avant midi (l'admin : à toute heure)
+  // Le surplus d'un jour se déclare TOUJOURS le lendemain, avant 15 h 30 (l'admin : à toute heure)
+  const avantLimiteBet = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() < 15 * 60 + 30; };
   // Exception de démarrage (novembre 2026) : on peut déclarer tous les surplus du 1er à hier, à toute heure
   const BET_RATTRAPAGE_MOIS = "2026-11";
   function betJoursRem() {
@@ -5553,7 +5554,7 @@
       for (let d = hier; d >= debut; d = addDays(d, -1)) j.push(d);
       return j;
     }
-    return isAdmin() || new Date().getHours() < 12 ? [hier] : [];
+    return isAdmin() || avantLimiteBet() ? [hier] : [];
   }
   // Libellé d'une période de contrôle (date de fin = le 15 ou le dernier jour du mois)
   const betPeriode = (d) => "du 01/" + d.slice(5, 7) + " au " + fmtDate(d);
@@ -5571,13 +5572,13 @@
     const peut = canBet() && bq && bq !== "ALL";
     $("#bet-rem-card").classList.add("hidden"); // la déclaration se fait dans la case « Surplus » en haut
     const jours = betJoursRem(), dcur = $("#bet-rem-date").value;
-    $("#bet-rem-date").innerHTML = jours.map((d) => '<option value="' + d + '">' + (d === addDays(today(), -1) ? "Hier " : parse(d).toLocaleDateString("fr-FR", { weekday: "short" }) + " ") + fmtDate(d).slice(0, 5) + (betJoursRem().length === 1 && !isAdmin() ? " (avant midi)" : "") + (db.betRem.some((r) => r.boutique === $("#bet-boutique").value && r.date === d) ? " ✓" : "") + "</option>").join("");
+    $("#bet-rem-date").innerHTML = jours.map((d) => '<option value="' + d + '">' + (d === addDays(today(), -1) ? "Hier " : parse(d).toLocaleDateString("fr-FR", { weekday: "short" }) + " ") + fmtDate(d).slice(0, 5) + (betJoursRem().length === 1 && !isAdmin() ? " (avant 15 h 30)" : "") + (db.betRem.some((r) => r.boutique === $("#bet-boutique").value && r.date === d) ? " ✓" : "") + "</option>").join("");
     if (jours.includes(dcur)) $("#bet-rem-date").value = dcur;
     else if (jours.length) $("#bet-rem-date").value = jours.slice().reverse().find((d) => !db.betRem.some((r) => r.boutique === bq && r.date === d)) || jours[0];
     $("#bet-rem-save").disabled = !peut || !jours.length;
     const d = $("#bet-rem-date").value, deja = db.betRem.find((r) => r.boutique === bq && r.date === d);
     $("#bet-rem-info").innerHTML = !peut ? "Choisissez une boutique." : deja ? "✅ Surplus déjà déclaré pour le " + fmtDate(d) + " : <b>" + money0(deja.montant) + "</b> (par " + esc(deja.saisiPar || "—") + "). Une nouvelle déclaration le remplacera."
-      : "Déclarez chaque jour le surplus. Si vous étiez absent, vous pouvez rattraper la déclaration d'hier <b>le lendemain matin avant midi</b>. Du <b>1er au 3</b> du mois, vous pouvez corriger tous les jours du mois passé.";
+      : "Déclarez chaque jour le surplus. Si vous étiez absent, vous pouvez rattraper la déclaration d'hier <b>le lendemain avant 15 h 30</b>. Du <b>1er au 3</b> du mois, vous pouvez corriger tous les jours du mois passé.";
     const liste = db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois).sort((a, b) => b.date.localeCompare(a.date));
     $("#bet-rem-rows").innerHTML = liste.length ? liste.map((r) => {
       const canDel = isAdmin() || (r.createdBy === me.id && Date.now() - new Date(r.createdAt).getTime() < EDIT_WINDOW_MS);
@@ -5656,7 +5657,7 @@
     const bq = $("#bet-boutique").value, d = $("#bet-rem-date").value, v = $("#bet-rem-montant").value.trim();
     if (!canBet()) return toast("Vous n'êtes pas autorisé au menu 1er Bet (RH → Autorisations).");
     if (!bq || bq === "ALL") return toast("Choisissez une boutique.");
-    if (!betJoursRem().includes(d)) return toast("Ce jour ne peut plus être déclaré (rattrapage possible seulement le lendemain avant midi).");
+    if (!betJoursRem().includes(d)) return toast("Ce jour ne peut plus être déclaré (rattrapage possible seulement le lendemain avant 15 h 30).");
     if (v === "" || !(Number(v) >= 0)) return toast("Indiquez le montant du surplus (0 si rien).");
     const deja = db.betRem.find((r) => r.boutique === bq && r.date === d);
     if (!confirm((deja ? "⚠ Un surplus est déjà déclaré pour ce jour (" + money0(deja.montant) + ") : elle sera remplacée.\n\n" : "") + "Surplus 1er Bet — " + boutiqueName(bq) + " — " + fmtDate(d) + "\nMontant : " + money0(Number(v)) + "\n\nConfirmer ?")) return;
@@ -5860,7 +5861,7 @@
     $("#bet-date").innerHTML = '<option value="' + pFin + '">' + betPeriode(pFin) + "</option>";
     $("#bet-date").value = pFin;
     // Contrôle des GG : le CC le fait le 15 (période du 1er au 15) et le dernier jour du mois (du 1er à la fin) ;
-    // rattrapage possible le lendemain matin avant midi. L'admin peut saisir à tout moment.
+    // rattrapage possible le lendemain avant 15 h 30. L'admin peut saisir à tout moment.
     // Nic (CC 01) et Edwige (CC 02) : contrôle (ou rattrapage) d'une boutique à tout moment, pour le mois choisi
     const ctrlOuvert = isAdmin() || peutObjBet() || (!!pOuverte && mois === pOuverte.slice(0, 7));
     if (!isAdmin() && !peutObjBet() && pOuverte) $("#bet-date").value = pOuverte;
@@ -5910,7 +5911,7 @@
       slot("rdate").appendChild($("#bet-rem-date")); slot("rmontant").appendChild($("#bet-rem-montant")); slot("rsave").appendChild($("#bet-rem-save"));
       const ouvertR = betJoursRem().length > 0;
       $("#bet-rem-date").classList.toggle("hidden", !ouvertR); $("#bet-rem-montant").disabled = !ouvertR;
-      if (!ouvertR) slot("rsave").insertAdjacentHTML("afterend", '<small class="surplus-cumul">🔒 Demain matin, avant midi.</small>');
+      if (!ouvertR) slot("rsave").insertAdjacentHTML("afterend", '<small class="surplus-cumul">🔒 Demain, avant 15 h 30.</small>');
       // Le surplus déjà déclaré pour le jour choisi apparaît dans la case ; sinon elle est vide pour le déclarer
       const dR = $("#bet-rem-date").value, djR = db.betRem.find((r) => r.boutique === bq && r.date === dR), cle = bq + dR + (djR ? djR.montant : "");
       if ($("#bet-rem-montant").dataset.cle !== cle) { $("#bet-rem-montant").value = djR ? djR.montant : ""; $("#bet-rem-montant").dataset.cle = cle; }

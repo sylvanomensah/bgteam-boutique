@@ -2267,3 +2267,14 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.perf_vente_boutique(date) from public, anon;
 grant execute on function public.perf_vente_boutique(date) to authenticated;
+
+-- 1er Bet : le surplus d'hier se déclare jusqu'à 15 h 30 (heure de Lomé) au lieu de midi
+create or replace function public.bet_jour_ok(d date) returns boolean
+language sql stable security definer set search_path = public as $f$
+  select (d = (now() at time zone 'Africa/Lome')::date - 1 and (now() at time zone 'Africa/Lome')::time < time '15:30')
+      or (extract(day from now() at time zone 'Africa/Lome') <= 3
+          and d >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date
+          and d < (now() at time zone 'Africa/Lome')::date)
+      or (d >= date '2026-11-01' and d <= date '2026-11-30' and d < (now() at time zone 'Africa/Lome')::date
+          and (now() at time zone 'Africa/Lome')::date <= date '2026-12-01');
+$f$;
