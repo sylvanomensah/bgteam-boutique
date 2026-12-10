@@ -286,6 +286,9 @@
         dotYas: b.dotation_yas == null ? 20000 : Number(b.dotation_yas), dotMoov: b.dotation_moov == null ? 10000 : Number(b.dotation_moov) }))
         .sort((a, b) => Number(a.code.replace(/\D/g, "")) - Number(b.code.replace(/\D/g, "")) || a.code.localeCompare(b.code))
     };
+    // 1er Bet : le « Total fond remonté » d'un contrôle suit TOUJOURS les surplus déclarés de la période
+    // (une correction de surplus après le contrôle met à jour le total et l'écart)
+    (db.bet || []).forEach((r) => { r.fondsSaisi = r.fonds; r.fonds = Math.round(sumBy((db.betRem || []).filter((x) => x.boutique === r.boutique && x.date >= r.date.slice(0, 8) + "01" && x.date <= r.date), (x) => x.montant) * 100) / 100; });
     lastReload = Date.now();
   }
   // Exécute une écriture, recharge les données et réaffiche l'écran courant.
