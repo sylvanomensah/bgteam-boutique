@@ -5690,19 +5690,26 @@
     if (!liste.length) return toast("Aucun surplus à exporter sur cette période.");
     const lignes = [["Jour", "Date", "Boutique", "Surplus (FCFA)", "Déclaré par", "Déclaré le"]].concat(liste.map((r) => [jourLong(r.date).split(" ")[0], '="' + fmtDate(r.date) + '"', boutiqueName(r.boutique), r.montant, r.saisiPar || "", new Date(r.createdAt).toLocaleString("fr-FR")]));
     lignes.push(["TOTAL", liste.length + " jour(s)", bq === "ALL" ? "Toutes les boutiques" : boutiqueName(bq), sumBy(liste, (r) => r.montant), "", ""]);
+    const finM = lastDayOfMonth(mois + "-01");
+    const ctrlGG = (codes) => {
+      const l = (db.bet || []).filter((r) => codes.includes(r.boutique) && r.date === finM);
+      return [[], ["Contrôle définitif des GG — " + fmtMonth(mois + "-01")], ["Boutique", "GG Rapide", "GG Zone", "Total fond remonté", "Écart", "Saisi par"]]
+        .concat(l.length ? l.map((r) => [boutiqueName(r.boutique), r.rapide, r.zone, r.fonds, r2_(betEcart(r)), r.saisiPar || ""]) : [["Pas encore enregistré (il se fait le " + fmtDate(finM) + ")"]])
+        .concat([["Écart = Total fond remonté − (GG Rapide + GG Zone). Négatif = il manque de l'argent."]]);
+    };
     const nomF = "surplus-1erbet-" + (bq === "ALL" ? "toutes" : boutiqueName(bq).replace(/\W+/g, "-")) + "-" + (per.perso ? per.du + "-au-" + per.au : mois) + ".csv";
-    if (bq !== "ALL") return telechargerXlsx(nomF, lignes, boutiqueName(bq));
+    if (bq !== "ALL") return telechargerXlsx(nomF, lignes.concat(ctrlGG([bq])), boutiqueName(bq));
     const ORDRE = ["AMOUTIEVE", "ATIKPODJI", "ANOKUI", "DUISBOURG", "NYEKONAKPOE", "ZANGUERA", "MISSION"];
     const rang = (c) => { const n = boutiqueName(c).toUpperCase(), k = ORDRE.findIndex((o) => n.startsWith(o)); return k < 0 ? 99 : k; };
     const bqs = [...new Set(liste.map((r) => r.boutique))].sort((a, b) => rang(a) - rang(b) || boutiqueName(a).localeCompare(boutiqueName(b)));
     const tete = ["Jour", "Date", "Boutique", "Surplus (FCFA)", "Déclaré par", "Déclaré le"];
     const recap = [["Surplus 1er Bet — " + per.lib], [], ["Boutique", "Jours déclarés", "Total surplus (FCFA)"]]
       .concat(bqs.map((c) => { const l = liste.filter((r) => r.boutique === c); return [boutiqueName(c), l.length, sumBy(l, (r) => r.montant)]; }))
-      .concat([["TOTAL", liste.length, sumBy(liste, (r) => r.montant)]]);
+      .concat([["TOTAL", liste.length, sumBy(liste, (r) => r.montant)]]).concat(ctrlGG(bqs));
     const feuilles = [{ feuille: "Récap", rows: recap }].concat(bqs.map((c) => {
       const l = liste.filter((r) => r.boutique === c);
       return { feuille: boutiqueName(c), rows: [tete].concat(l.map((r) => [jourLong(r.date).split(" ")[0], fmtDate(r.date), boutiqueName(r.boutique), r.montant, r.saisiPar || "", new Date(r.createdAt).toLocaleString("fr-FR")]))
-        .concat([["TOTAL", l.length + " jour(s)", boutiqueName(c), sumBy(l, (r) => r.montant), "", ""]]) };
+        .concat([["TOTAL", l.length + " jour(s)", boutiqueName(c), sumBy(l, (r) => r.montant), "", ""]]).concat(ctrlGG([c])) };
     }));
     telechargerXlsx(nomF, null, null, feuilles);
   });
