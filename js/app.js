@@ -3972,9 +3972,30 @@
   // Mouvements du solde bénéfice : marge des ventes (par jour), dépenses et retraits
   // Cadre « Remonter les fonds » : boutique avec frigo = on remonte le BÉNÉFICE (proposé par défaut) ;
   // sinon les ventes déclarées de la semaine. « Reste à remonter » suit le montant saisi.
+  // Mode de remontée défini par l'admin pour chaque boutique (Espèces / Mobile money / les deux) — réglages (settings)
+  const modeRemBq = (bq) => ((db.settings.ordreBlocs || {})._modeRem || {})[bq] || "";
+  function appliquerModeRem(bq) {
+    const m = modeRemBq(bq), sel = $("#rm-mode"), cur = sel.value;
+    const opts = m ? [m] : ["Espèces", "Mobile money"];
+    sel.innerHTML = opts.map((o) => "<option>" + o + "</option>").join("");
+    sel.value = opts.includes(cur) ? cur : opts[0];
+    sel.disabled = opts.length === 1;
+    if ($("#rm-mode-bq")) { $("#rm-mode-bq").value = m; $("#rm-mode-bq").disabled = !bq; }
+    syncRmNote();
+  }
+  $("#rm-mode-bq").addEventListener("change", async (e) => {
+    const bq = $("#fd-boutique").value; if (!isAdmin() || !bq || bq === "ALL") return toast("Choisissez une boutique dans le filtre.");
+    const tout = { ...(db.settings.ordreBlocs || {}) }; tout._modeRem = { ...(tout._modeRem || {}), [bq]: e.target.value };
+    db.settings.ordreBlocs = tout;
+    const r = await sb.from("settings").update({ ordre_blocs: tout }).eq("id", 1);
+    if (r.error) return toast("⚠ " + errMsg(r.error));
+    appliquerModeRem(bq);
+    toast("Mode de remontée de " + boutiqueName(bq) + " : " + (e.target.value || "Espèces ou Mobile money") + ".");
+  });
   function majRmInfo(proposer) {
     const admin = isAdmin(), remBq = admin ? ($("#fd-boutique").value !== "ALL" ? $("#fd-boutique").value : "") : (canEntrees() ? myBoutiqueCode() : "");
-    if (!remBq) return;
+    if (!remBq) { if ($("#rm-mode-bq")) $("#rm-mode-bq").disabled = true; return; }
+    appliquerModeRem(remBq); // mode imposé par l'admin pour cette boutique
     const w = $("#rm-semaine").value, r = sumMontant(remonteesOf(remBq, w)), frigo = db.fgCourses.some((c) => c.boutique === remBq);
     const fs = fgSemaine(remBq, w);
     const base = Math.max(0, fs.ventes - r);
