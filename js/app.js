@@ -108,6 +108,32 @@
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
+  // 📊 Vrai fichier Excel (.xlsx) : nombres avec séparateur de milliers (1 668 803), toujours additionnables
+  let xlsxLib = null;
+  function chargerXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (!xlsxLib) xlsxLib = new Promise((resolve, reject) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+      sc.onload = () => resolve(window.XLSX);
+      sc.onerror = () => { xlsxLib = null; reject(new Error("Module Excel indisponible (connexion ?)")); };
+      document.head.appendChild(sc);
+    });
+    return xlsxLib;
+  }
+  async function telechargerXlsx(nom, rows, feuille) {
+    try {
+      const X = await chargerXlsx();
+      // ="01/12/2026" (astuce CSV) → texte simple
+      const data = rows.map((r) => r.map((v) => { const m = typeof v === "string" && v.match(/^="(.*)"$/); return m ? m[1] : v; }));
+      const ws = X.utils.aoa_to_sheet(data);
+      Object.keys(ws).forEach((k) => { if (k[0] === "!") return; const c = ws[k]; if (c.t === "n") c.z = Number.isInteger(c.v) ? "#,##0" : "#,##0.00"; });
+      // largeur des colonnes selon le contenu
+      ws["!cols"] = (data[0] || []).map((_, j) => ({ wch: Math.min(40, Math.max(8, ...data.map((r) => String(r[j] == null ? "" : typeof r[j] === "number" ? Math.round(r[j]).toLocaleString("fr-FR") : r[j]).length + 2))) }));
+      const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, (feuille || "Feuille1").slice(0, 31));
+      X.writeFile(wb, nom.replace(/\.csv$/i, ".xlsx"));
+    } catch (e) { toast("⚠ " + errMsg(e)); }
+  }
   function toCsv(rows) {
     return rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(";")).join("\r\n");
   }
@@ -2126,7 +2152,7 @@
     const head = ["Période"].concat(d.colKeys.map(d.colTitle), ["Total"]);
     const lines = d.rows.map((r) => [r.label].concat(r.cells, [r.total]));
     lines.push(["Total"].concat(d.totals, [d.total]));
-    download("statistiques-" + metricName.replace(/\W+/g, "-") + "-" + today() + ".csv", "﻿" + toCsv([head].concat(lines)), "text/csv;charset=utf-8");
+    telechargerXlsx("statistiques-" + metricName.replace(/\W+/g, "-") + "-" + today() + ".csv", [head].concat(lines));
   });
 
   // ---------- Caisse ----------
@@ -2760,7 +2786,7 @@
     if (!isAdmin()) return toast("Export réservé à l'administrateur.");
     const head = ["Date", "Heure", "Ticket", "Boutique", "Client", "Produit", "Code_Produit", "Quantite", "PU_Vente", "Total_Vente", "Code_CC", "Vendeur", "Validation", "N_Client", "Adresse_Client"];
     const lines = db.sales.filter((s) => ventesToutes() || saleBoutique(s) === myBoutiqueCode()).map((s) => [s.date, heureOf(s), s.ticket, boutiqueName(saleBoutique(s)), s.client, s.nom, s.code, s.qte, s.pu, lineTotal(s), s.cc, vendeurOf(s), s.valide, s.numClient || "", s.adresseClient || ""]);
-    download("ventes-" + today() + ".csv", "﻿" + toCsv([head].concat(lines)), "text/csv;charset=utf-8");
+    telechargerXlsx("ventes-" + today() + ".csv", [head].concat(lines));
   });
 
   // ---------- Stock ----------
@@ -5652,7 +5678,7 @@
     if (!liste.length) return toast("Aucun surplus à exporter sur cette période.");
     const lignes = [["Jour", "Date", "Boutique", "Surplus (FCFA)", "Déclaré par", "Déclaré le"]].concat(liste.map((r) => [jourLong(r.date).split(" ")[0], '="' + fmtDate(r.date) + '"', boutiqueName(r.boutique), r.montant, r.saisiPar || "", new Date(r.createdAt).toLocaleString("fr-FR")]));
     lignes.push(["TOTAL", liste.length + " jour(s)", bq === "ALL" ? "Toutes les boutiques" : boutiqueName(bq), sumBy(liste, (r) => r.montant), "", ""]);
-    download("surplus-1erbet-" + (bq === "ALL" ? "toutes" : boutiqueName(bq).replace(/\W+/g, "-")) + "-" + (per.perso ? per.du + "-au-" + per.au : mois) + ".csv", "﻿" + toCsv(lignes), "text/csv;charset=utf-8");
+    telechargerXlsx("surplus-1erbet-" + (bq === "ALL" ? "toutes" : boutiqueName(bq).replace(/\W+/g, "-")) + "-" + (per.perso ? per.du + "-au-" + per.au : mois) + ".csv", lignes);
   });
   $("#bet-rem-date").addEventListener("change", renderBet);
   $("#bet-rem-q").addEventListener("input", renderBet);
@@ -5842,7 +5868,7 @@
     const bal = betObjTab === "balance";
     const lignes = [[(bal ? "SITUATION DE BALANCES — " : "SITUATION DE VENTES — ") + fmtMonth(mois + "-01").toUpperCase()], [], ["BOUTIQUES", "Objectif mensuel Rapide", bal ? "BALANCE" : "VENTE RAPIDE", "%", "Rang", "Objectif mensuel Zone", "MISE ZONE", "%", "Rang"]]
       .concat(rows.map((r) => [r.b.nom, n(r.or_), n(r.vr), r.pr == null ? "" : n(r.pr), r.prRang || "", n(r.oz), n(r.mz), r.pz == null ? "" : n(r.pz), r.pzRang || ""]));
-    download((bal ? "situation-balances-" : "situation-ventes-") + mois + ".csv", "\ufeff" + toCsv(lignes), "text/csv;charset=utf-8");
+    telechargerXlsx((bal ? "situation-balances-" : "situation-ventes-") + mois + ".csv", lignes);
   });
   function renderBet() {
     const glob = betToutes(), sel = $("#bet-boutique"), cur = sel.value || (glob ? "ALL" : myBoutiqueCode());
@@ -5986,7 +6012,7 @@
       .concat(l.map((r) => [betPeriode(r.date), boutiqueName(r.boutique), r.rapide, r.zone, r.fonds, r2_(betEcart(r)), r.saisiPar || ""]))
       .concat(sans.map((b) => [betPeriode(lastDayOfMonth(mois + "-01")), b.nom, "------", "------", "------", "------", "contrôle non fait"]))
       .concat([["TOTAL DU MOIS", "", T((r) => r.rapide), T((r) => r.zone), T((r) => r.fonds), r2_(T(betEcart)), ""]]);
-    download("controles-1erbet-" + mois + ".csv", "﻿" + toCsv(lignes), "text/csv;charset=utf-8");
+    telechargerXlsx("controles-1erbet-" + mois + ".csv", lignes);
   });
   $("#bet-save").addEventListener("click", (e) => {
     const bq = $("#bet-boutique").value, d = $("#bet-date").value;
