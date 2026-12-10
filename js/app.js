@@ -121,18 +121,30 @@
     });
     return xlsxLib;
   }
-  async function telechargerXlsx(nom, rows, feuille) {
+  async function telechargerXlsx(nom, rows, feuille, autres) {
     try {
       const X = await chargerXlsx();
+      const wb = X.utils.book_new();
+      // feuilles : [{ feuille, rows }] ; sinon une seule feuille
+      const feuilles = autres || [{ feuille: feuille || "Feuille1", rows }];
+      const noms = new Set();
+      feuilles.forEach(({ feuille: fe, rows: rw }) => {
+        let n = String(fe || "Feuille").replace(/[\\/?*\[\]:]/g, " ").slice(0, 31), k = 2; while (noms.has(n)) n = n.slice(0, 28) + " " + k++; noms.add(n);
+        X.utils.book_append_sheet(wb, feuilleXlsx(X, rw), n);
+      });
+      X.writeFile(wb, nom.replace(/\.csv$/i, ".xlsx"));
+    } catch (e) { toast("⚠ " + errMsg(e)); }
+  }
+  function feuilleXlsx(X, rows) {
+    {
       // ="01/12/2026" (astuce CSV) → texte simple
       const data = rows.map((r) => r.map((v) => { const m = typeof v === "string" && v.match(/^="(.*)"$/); return m ? m[1] : v; }));
       const ws = X.utils.aoa_to_sheet(data);
       Object.keys(ws).forEach((k) => { if (k[0] === "!") return; const c = ws[k]; if (c.t === "n") c.z = Number.isInteger(c.v) ? "#,##0" : "#,##0.00"; });
       // largeur des colonnes selon le contenu
-      ws["!cols"] = (data[0] || []).map((_, j) => ({ wch: Math.min(40, Math.max(8, ...data.map((r) => String(r[j] == null ? "" : typeof r[j] === "number" ? Math.round(r[j]).toLocaleString("fr-FR") : r[j]).length + 2))) }));
-      const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, (feuille || "Feuille1").slice(0, 31));
-      X.writeFile(wb, nom.replace(/\.csv$/i, ".xlsx"));
-    } catch (e) { toast("⚠ " + errMsg(e)); }
+      ws["!cols"] = Array.from({ length: Math.max(0, ...data.map((r) => r.length)) }).map((_, j) => ({ wch: Math.min(40, Math.max(8, ...data.filter((r) => r.length > 1).map((r) => String(r[j] == null ? "" : typeof r[j] === "number" ? Math.round(r[j]).toLocaleString("fr-FR") : r[j]).length + 2))) }));
+      return ws;
+    }
   }
   function toCsv(rows) {
     return rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(";")).join("\r\n");
@@ -5678,7 +5690,21 @@
     if (!liste.length) return toast("Aucun surplus à exporter sur cette période.");
     const lignes = [["Jour", "Date", "Boutique", "Surplus (FCFA)", "Déclaré par", "Déclaré le"]].concat(liste.map((r) => [jourLong(r.date).split(" ")[0], '="' + fmtDate(r.date) + '"', boutiqueName(r.boutique), r.montant, r.saisiPar || "", new Date(r.createdAt).toLocaleString("fr-FR")]));
     lignes.push(["TOTAL", liste.length + " jour(s)", bq === "ALL" ? "Toutes les boutiques" : boutiqueName(bq), sumBy(liste, (r) => r.montant), "", ""]);
-    telechargerXlsx("surplus-1erbet-" + (bq === "ALL" ? "toutes" : boutiqueName(bq).replace(/\W+/g, "-")) + "-" + (per.perso ? per.du + "-au-" + per.au : mois) + ".csv", lignes);
+    const nomF = "surplus-1erbet-" + (bq === "ALL" ? "toutes" : boutiqueName(bq).replace(/\W+/g, "-")) + "-" + (per.perso ? per.du + "-au-" + per.au : mois) + ".csv";
+    if (bq !== "ALL") return telechargerXlsx(nomF, lignes, boutiqueName(bq));
+    const ORDRE = ["AMOUTIEVE", "ATIKPODJI", "ANOKUI", "DUISBOURG", "NYEKONAKPOE", "ZANGUERA", "MISSION"];
+    const rang = (c) => { const n = boutiqueName(c).toUpperCase(), k = ORDRE.findIndex((o) => n.startsWith(o)); return k < 0 ? 99 : k; };
+    const bqs = [...new Set(liste.map((r) => r.boutique))].sort((a, b) => rang(a) - rang(b) || boutiqueName(a).localeCompare(boutiqueName(b)));
+    const tete = ["Jour", "Date", "Boutique", "Surplus (FCFA)", "Déclaré par", "Déclaré le"];
+    const recap = [["Surplus 1er Bet — " + per.lib], [], ["Boutique", "Jours déclarés", "Total surplus (FCFA)"]]
+      .concat(bqs.map((c) => { const l = liste.filter((r) => r.boutique === c); return [boutiqueName(c), l.length, sumBy(l, (r) => r.montant)]; }))
+      .concat([["TOTAL", liste.length, sumBy(liste, (r) => r.montant)]]);
+    const feuilles = [{ feuille: "Récap", rows: recap }].concat(bqs.map((c) => {
+      const l = liste.filter((r) => r.boutique === c);
+      return { feuille: boutiqueName(c), rows: [tete].concat(l.map((r) => [jourLong(r.date).split(" ")[0], fmtDate(r.date), boutiqueName(r.boutique), r.montant, r.saisiPar || "", new Date(r.createdAt).toLocaleString("fr-FR")]))
+        .concat([["TOTAL", l.length + " jour(s)", boutiqueName(c), sumBy(l, (r) => r.montant), "", ""]]) };
+    }));
+    telechargerXlsx(nomF, null, null, feuilles);
   });
   $("#bet-rem-date").addEventListener("change", renderBet);
   $("#bet-rem-q").addEventListener("input", renderBet);
