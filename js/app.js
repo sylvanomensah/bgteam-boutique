@@ -5616,7 +5616,8 @@
       for (let d = hier; d >= debut; d = addDays(d, -1)) j.push(d);
       return j;
     }
-    return isAdmin() || avantLimiteBet() ? [hier] : [];
+    // jusqu'à 15 h 30 : le surplus d'hier ET les 3 jours d'avant (ajout ou correction des 4 derniers surplus)
+    return isAdmin() || avantLimiteBet() ? [hier, addDays(hier, -1), addDays(hier, -2), addDays(hier, -3)] : [];
   }
   // Libellé d'une période de contrôle (date de fin = le 15 ou le dernier jour du mois)
   const betPeriode = (d) => "du 01/" + d.slice(5, 7) + " au " + fmtDate(d);
@@ -5640,7 +5641,7 @@
     $("#bet-rem-save").disabled = !peut || !jours.length;
     const d = $("#bet-rem-date").value, deja = db.betRem.find((r) => r.boutique === bq && r.date === d);
     $("#bet-rem-info").innerHTML = !peut ? "Choisissez une boutique." : deja ? "✅ Surplus déjà déclaré pour le " + fmtDate(d) + " : <b>" + money0(deja.montant) + "</b> (par " + esc(deja.saisiPar || "—") + "). Une nouvelle déclaration le remplacera."
-      : "Déclarez chaque jour le surplus. Si vous étiez absent, vous pouvez rattraper la déclaration d'hier <b>le lendemain avant 15 h 30</b>. Du <b>1er au 3</b> du mois, vous pouvez corriger tous les jours du mois passé.";
+      : "Déclarez chaque jour le surplus d'hier, <b>avant 15 h 30</b>. Jusqu'à cette heure, vous pouvez aussi <b>ajouter ou corriger les 3 jours d'avant</b>. Du <b>1er au 3</b> du mois, vous pouvez corriger tous les jours du mois passé.";
     const liste = db.betRem.filter((r) => (bq === "ALL" || r.boutique === bq) && r.date.slice(0, 7) === mois).sort((a, b) => b.date.localeCompare(a.date));
     $("#bet-rem-rows").innerHTML = liste.length ? liste.map((r) => {
       const canDel = isAdmin() || (r.createdBy === me.id && Date.now() - new Date(r.createdAt).getTime() < EDIT_WINDOW_MS);

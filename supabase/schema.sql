@@ -2278,3 +2278,15 @@ language sql stable security definer set search_path = public as $f$
       or (d >= date '2026-11-01' and d <= date '2026-11-30' and d < (now() at time zone 'Africa/Lome')::date
           and (now() at time zone 'Africa/Lome')::date <= date '2026-12-01');
 $f$;
+
+-- 1er Bet : jusqu'à 15 h 30, le CC déclare / corrige le surplus d'hier et des 3 jours d'avant (4 derniers jours)
+create or replace function public.bet_jour_ok(d date) returns boolean
+language sql stable security definer set search_path = public as $f$
+  select (d between (now() at time zone 'Africa/Lome')::date - 4 and (now() at time zone 'Africa/Lome')::date - 1
+          and (now() at time zone 'Africa/Lome')::time < time '15:30')
+      or (extract(day from now() at time zone 'Africa/Lome') <= 3
+          and d >= (date_trunc('month', now() at time zone 'Africa/Lome') - interval '1 month')::date
+          and d < (now() at time zone 'Africa/Lome')::date)
+      or (d >= date '2026-11-01' and d <= date '2026-11-30' and d < (now() at time zone 'Africa/Lome')::date
+          and (now() at time zone 'Africa/Lome')::date <= date '2026-12-01');
+$f$;
