@@ -4380,10 +4380,10 @@
       const destOk = !num || !rmOcr.destinataire || num.slice(-4) === rmOcr.destinataire;
       lecture = '<span class="ocr-info ok">✅ Lu sur le reçu : ' + (rmOcr.tx ? "n° <b>" + esc(rmOcr.tx) + "</b> · " : "") + (rmOcr.montant ? "<b>" + money0(rmOcr.montant) + "</b>" : "montant non lu") +
         (rmOcr.expediteur ? " · de ****" + esc(rmOcr.expediteur) : "") + (rmOcr.destinataire ? " · vers ****" + esc(rmOcr.destinataire) : "") + "</span>" +
-        (destOk ? "" : '<span class="ocr-info bad">⛔ Ce dépôt n\'a pas été fait sur le numéro de la boutique (****' + esc(num.slice(-4)) + ").</span>");
+        (destOk ? "" : '<span class="ocr-info warn">ℹ Ce reçu ne semble pas être un dépôt sur le numéro de la boutique (****' + esc(num.slice(-4)) + "). Vous pouvez envoyer : l'admin vérifiera.</span>");
     } else if (rmPhotoBlob && rmOcr && rmOcr.erreur) lecture = '<span class="ocr-info warn">⚠ Lecture automatique indisponible (' + esc(rmOcr.erreur) + "). Vous pouvez envoyer : l'admin vérifiera le reçu.</span>";
-    else if (rmPhotoBlob && rmOcr) lecture = '<span class="ocr-info bad">⛔ ' + (rmOcr.tx ? "" : "Référence (Ref) illisible. ") + (rmOcr.montant ? "" : "Montant illisible. ") +
-      "Touchez « 📷 Reçu du dépôt » pour reprendre la photo et recadrer sur le message.</span>";
+    else if (rmPhotoBlob && rmOcr) lecture = '<span class="ocr-info warn">ℹ ' + (rmOcr.tx ? "" : "Référence (Ref) illisible. ") + (rmOcr.montant ? "" : "Montant illisible. ") +
+      "Vous pouvez envoyer quand même : l'admin vérifiera la photo.</span>";
     $("#rm-photo-preview").innerHTML = rmPhotoBlob
       ? '<img src="' + URL.createObjectURL(rmPhotoBlob) + '" alt="Reçu du dépôt"><div class="ocr-col">' + lecture + '<button type="button" class="btn small danger" id="rm-photo-rm">Retirer</button></div>'
       : "<span>Ajoutez la <b>capture d'écran du reçu</b> de dépôt mobile money. L'application la lit automatiquement. <b>Obligatoire.</b></span>";
@@ -4450,19 +4450,8 @@
     const avecRecu = $("#rm-mode").value !== "Espèces";
     const receveur = ""; // service « Reçoit les espèces » supprimé
     if (avecRecu && !rmPhotoBlob) return toast("Ajoutez la capture d'écran du reçu de dépôt.");
-    if (avecRecu && rmOcrEnCours) return toast("Lecture du reçu en cours, patientez quelques secondes…");
-    // Deux vérifications obligatoires : la référence ET le montant doivent être lus sur la photo
-    // (sauf si la lecture automatique n'a pas pu se charger : l'admin vérifiera, avec une alerte)
-    if (avecRecu && rmOcr && !rmOcr.lu && !rmOcr.erreur) return toast("Référence ou montant illisible : recadrez la photo sur le message (montant envoyé et Ref).");
-    // Contrôles automatiques à partir du reçu lu
-    const ocr = avecRecu && rmOcr && rmOcr.lu ? rmOcr : null;
-    if (ocr) {
-      if (ocr.montant && ocr.montant !== montant) return toast("Le reçu indique " + money0(ocr.montant) + " mais vous déclarez " + money0(montant) + ". Corrigez le montant.");
-      const num = (db.settings.numero_depot || "").replace(/\D/g, "");
-      if (num && ocr.destinataire && num.slice(-4) !== ocr.destinataire) return toast("Ce reçu n'est pas un dépôt sur le numéro de la boutique (****" + num.slice(-4) + ").");
-      const dup = refDejaUtilisee(ocr.tx);
-      if (dup) return toast("Ce reçu (n° " + ocr.tx + ") a déjà servi pour une remontée du " + fmtDate(dup.semaine) + " (" + money0(dup.montant) + ").");
-    }
+    // La photo du reçu est seulement un justificatif : la lecture automatique informe (et alerte l'admin), elle ne bloque jamais la remontée
+    const ocr = avecRecu && rmOcr && rmOcr.lu ? rmOcr : null; void ocr;
     const w = $("#rm-semaine").value;
     // Contrôle : ventes de la semaine (pour le frigo : montant de l'achat + bénéfice) − déjà remonté
     const du = resteRemSemaine(bq, w);
