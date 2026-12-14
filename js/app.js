@@ -4355,7 +4355,7 @@
         T.recognize(blob, "eng"),
         new Promise((_, rej) => setTimeout(() => rej(new Error("délai dépassé")), 60000))
       ]);
-      rmOcr = lireRecu(res && res.data ? res.data.text : "");
+      rmOcr = lireRecu(res && res.data ? res.data.text : ""); rmOcr.texte = res && res.data ? res.data.text : "";
       if (rmOcr.montant) { $("#rm-montant").value = rmOcr.montant; majRmInfo(false); }
     } catch (err) {
       rmOcr = { lu: false, erreur: errMsg(err) };
@@ -4376,11 +4376,12 @@
     let lecture = "";
     if (rmPhotoBlob && rmOcrEnCours) lecture = '<span class="ocr-info">🔎 Lecture automatique du reçu…</span>';
     else if (rmPhotoBlob && rmOcr && rmOcr.lu) {
-      const num = (db.settings.numero_depot || "").replace(/\D/g, "");
-      const destOk = !num || !rmOcr.destinataire || num.slice(-4) === rmOcr.destinataire;
+      // comparaison avec le NUMÉRO MARCHAND (Paiement Marchand), et non plus le numéro de dépôt
+      const num = String(db.settings.paiement_code || "").replace(/\D/g, ""), luTxt = String(rmOcr.texte || "").replace(/\D/g, "");
+      const destOk = !num || luTxt.includes(num) || !rmOcr.destinataire || num.slice(-4) === rmOcr.destinataire;
       lecture = '<span class="ocr-info ok">✅ Lu sur le reçu : ' + (rmOcr.tx ? "n° <b>" + esc(rmOcr.tx) + "</b> · " : "") + (rmOcr.montant ? "<b>" + money0(rmOcr.montant) + "</b>" : "montant non lu") +
         (rmOcr.expediteur ? " · de ****" + esc(rmOcr.expediteur) : "") + (rmOcr.destinataire ? " · vers ****" + esc(rmOcr.destinataire) : "") + "</span>" +
-        (destOk ? "" : '<span class="ocr-info warn">ℹ Ce reçu ne semble pas être un dépôt sur le numéro de la boutique (****' + esc(num.slice(-4)) + "). Vous pouvez envoyer : l'admin vérifiera.</span>");
+        (destOk ? "" : '<span class="ocr-info warn">ℹ Le numéro marchand ' + esc(num) + " n'a pas été trouvé sur ce reçu. Vous pouvez envoyer : l'admin vérifiera.</span>");
     } else if (rmPhotoBlob && rmOcr && rmOcr.erreur) lecture = '<span class="ocr-info warn">⚠ Lecture automatique indisponible (' + esc(rmOcr.erreur) + "). Vous pouvez envoyer : l'admin vérifiera le reçu.</span>";
     else if (rmPhotoBlob && rmOcr) lecture = '<span class="ocr-info warn">ℹ ' + (rmOcr.tx ? "" : "Référence (Ref) illisible. ") + (rmOcr.montant ? "" : "Montant illisible. ") +
       "Vous pouvez envoyer quand même : l'admin vérifiera la photo.</span>";
