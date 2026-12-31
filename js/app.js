@@ -302,10 +302,11 @@
       conges: conges.map((g) => ({ id: g.id, cc: String(g.cc), debut: g.debut, fin: g.fin, motif: g.motif || "" })),
       fiches,
       charges: charges.map((c) => ({ id: c.id, date: c.date, boutique: c.boutique || "", categorie: c.categorie, libelle: c.libelle || "", montant: Number(c.montant), saisiPar: c.saisi_par || "", createdBy: c.created_by, createdAt: c.created_at })),
+      remExcOk: remontees.length > 0 && "excedent" in remontees[0], // colonne « excedent » présente (schéma à jour)
       remontees: remontees.map((r) => ({ id: r.id, boutique: r.boutique, cc: r.cc ? String(r.cc) : "", semaine: r.semaine, montant: Number(r.montant), mode: r.mode, note: r.note || "",
         statut: r.statut, recuPar: r.recu_par || "", recuLe: r.recu_le, saisiPar: r.saisi_par || "", createdBy: r.created_by, createdAt: r.created_at,
         partRoulement: Number(r.part_roulement) || 0, partBenefice: Number(r.part_benefice) || 0, recuPath: r.recu_path || "",
-        txId: r.tx_id || "", recuInfos: r.recu_infos || {}, alerte: r.alerte || "",
+        txId: r.tx_id || "", recuInfos: r.recu_infos || {}, alerte: r.alerte || "", excedent: Number(r.excedent) || 0,
         ccReceveur: r.cc_receveur ? String(r.cc_receveur) : "", confirmeLe: r.reception_confirmee_le, confirmePar: r.reception_confirmee_par || "" })),
       retraits: retraits.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, montant: Number(x.montant), note: x.note || "", saisiPar: x.saisi_par || "" })),
       crAchats: crAchats.map((x) => ({ id: x.id, boutique: x.boutique, cc: x.cc ? String(x.cc) : "", date: x.date, op: x.operateur, montant: Number(x.montant), commission: Number(x.commission),
@@ -3675,14 +3676,31 @@
   function remonteeVerrouillee() { return !isAdmin() && new Date().getDay() !== 1 && !remAutoriseeAuj(remBoutique()); }
   const peutAutoriserRem = () => isAdmin() || canGererCom();
   function prochainLundi() { return addDays(mondayOf(today()), 7); }
-  function resteRemSemaine(bq, w) { return Math.round((ventesDeclarees(bq, w, weekEnd(w)) - sumMontant(remonteesOf(bq, w))) * 100) / 100; }
+  // Une semaine est couverte par l'argent remonté + l'excédent (déjà remonté en trop) que le CC a choisi d'utiliser
+  const couvertRem = (l) => l.reduce((a, r) => a + r.montant + (r.excedent || 0), 0);
+  function resteRemSemaine(bq, w) { return Math.round((ventesDeclarees(bq, w, weekEnd(w)) - couvertRem(remonteesOf(bq, w))) * 100) / 100; }
+  // Excédent disponible : argent remonté EN TROP sur des semaines terminées, moins l'excédent déjà utilisé
+  function excedentDispo(bq) {
+    if (!db.remExcOk) return 0; // base pas encore à jour : pas d'excédent utilisable
+    const lc = mondayOf(today()), rl = remonteesOf(bq);
+    const sems = [...new Set(rl.map((r) => r.semaine))].filter((w) => w < lc);
+    const produit = sems.reduce((a, w) => a + Math.max(0, couvertRem(remonteesOf(bq, w)) - ventesDeclarees(bq, w, weekEnd(w))), 0);
+    return Math.max(0, Math.round((produit - sumBy(rl, (r) => r.excedent || 0)) * 100) / 100);
+  }
+  // Excédent utilisé pour la remontée en cours de saisie (case à cocher, cochée par défaut)
+  let rmUseExc = true;
+  function excRemUtilise(bq, w) {
+    const base = Math.max(0, resteRemSemaine(bq, w)), dispo = excedentDispo(bq);
+    return rmUseExc && dispo > 0.5 && base > 0.5 ? Math.round(Math.min(dispo, base) * 100) / 100 : 0;
+  }
+  document.addEventListener("change", (e) => { if (e.target.id === "rm-exc-use") { rmUseExc = e.target.checked; majRmInfo(true); } });
   // Semaine proposée : la plus ancienne qui doit encore de l'argent, sinon la semaine en cours
   let rmSemBq = null;
   // Semaine proposée : le lundi, la plus ancienne semaine terminée qui doit encore de l'argent ; les autres jours, la semaine en cours
   function semaineARemonter(bq, weeks) {
     const enCours = mondayOf(today());
     if (!bq) return weeks[0];
-    if (new Date().getDay() === 1 || isAdmin()) {
+    if (new Date().getDay() === 1 || isAdmin() || remAutoriseeAuj(bq)) {
       for (let i = weeks.length - 1; i >= 0; i--) if (weeks[i] < enCours && resteRemSemaine(bq, weeks[i]) > 0.5) return weeks[i];
     }
     return weeks.includes(enCours) ? enCours : weeks[0];
@@ -3880,7 +3898,7 @@
     for (let d = mondayOf(du); d <= au; d = addDays(d, 7)) if (d >= du) mondays.push(d);
     const rows = [];
     mondays.slice().reverse().forEach((w) => scope.forEach((b) => {
-      const v = ventesDeclarees(b.code, w, weekEnd(w)), rl = remonteesOf(b.code, w), r = sumMontant(rl);
+      const v = ventesDeclarees(b.code, w, weekEnd(w)), rl = remonteesOf(b.code, w), r = couvertRem(rl);
       if (!v && !rl.length) return;
       let st;
       if (weekEnd(w) >= t) st = '<span class="badge mute">Semaine en cours</span>';
@@ -3915,7 +3933,7 @@
     $("#fd-rem").innerHTML = remsAff.length ? remsAff.map((r) => {
       const canDel = admin || (r.createdBy === me.id && r.statut === "Déclarée" && Date.now() - new Date(r.createdAt).getTime() < EDIT_WINDOW_MS);
       return "<tr><td>" + fmtDate(r.semaine) + " → " + fmtDate(weekEnd(r.semaine)) + "</td><td>" + esc(boutiqueName(r.boutique)) + "</td><td>" + (r.cc ? esc(ccName(r.cc)) : "Admin") +
-        '</td><td class="num"><b>' + money0(r.montant) + "</b></td><td>" + esc(r.mode) + (r.note ? '<span class="sub">' + esc(r.note) + "</span>" : "") +
+        '</td><td class="num"><b>' + money0(r.montant) + "</b></td><td>" + (r.montant > 0 ? esc(r.mode) : "Excédent") + (r.excedent > 0 ? '<span class="sub">💰 + excédent utilisé ' + money0(r.excedent) + "</span>" : "") + (r.note ? '<span class="sub">' + esc(r.note) + "</span>" : "") +
         (r.ccReceveur ? '<span class="sub">💵 Remis à ' + esc(ccName(r.ccReceveur)) + "</span>" +
           (r.confirmeLe ? '<span class="sub" style="color:var(--success)">✓ Réception confirmée le ' + new Date(r.confirmeLe).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + "</span>"
             : '<span class="sub neg">⏳ Réception pas encore confirmée</span>') : "") +
@@ -4063,26 +4081,37 @@
             '<button type="button" class="btn primary" id="rm-autoriser-btn">🔓 Autoriser la remontée aujourd\'hui</button>' +
             '<small class="muted">Valable aujourd\'hui seulement, pour les semaines terminées (pas la semaine en cours).</small></div>'; }
     }
-    const w = $("#rm-semaine").value, r = sumMontant(remonteesOf(remBq, w)), frigo = db.fgCourses.some((c) => c.boutique === remBq);
+    const w = $("#rm-semaine").value, rlw = remonteesOf(remBq, w), r = couvertRem(rlw), frigo = db.fgCourses.some((c) => c.boutique === remBq);
     const fs = fgSemaine(remBq, w);
-    const base = Math.max(0, fs.ventes - r);
+    const base = Math.max(0, Math.round((fs.ventes - r) * 100) / 100);
+    const dispo = excedentDispo(remBq), excU = excRemUtilise(remBq, w);
+    const aRemonter = Math.max(0, Math.round((base - excU) * 100) / 100);
     const el = $("#rm-montant");
-    if (proposer && document.activeElement !== el && !rmOcr) el.value = base > 0 ? Math.round(base * 100) / 100 : "";
-    // Reste à remonter = ventes de la semaine − déjà remonté (le montant en cours de saisie ne le diminue pas)
-    const reste = Math.max(0, Math.round(base * 100) / 100);
-    $("#rm-info").innerHTML = '<div class="info-row"><span>Boutique</span><span><b>' + esc(boutiqueName(remBq)) + "</b></span></div>" +
-      '<div class="info-row"><span>Ventes de la semaine du ' + fmtDate(w) + "</span><span><b>" + money2(fs.ventes) + "</b></span></div>" +
-      (frigo && isAdmin()
-        ? '<div class="info-row"><span>&nbsp;&nbsp;dont montant de l\'achat (frigo)</span><span>' + money2(fs.achat) + "</span></div>" +
-          '<div class="info-row"><span>&nbsp;&nbsp;dont bénéfice réalisé</span><span>' + money2(Math.max(0, fs.ventes - fs.achat)) + "</span></div>"
-        : "") +
-      '<div class="info-row"><span>Déjà remonté pour cette semaine</span><span>' + money2(r) + "</span></div>" +
-      '<div class="info-row"><span>Reste à remonter</span><span><b' + (reste > 0 ? ' class="neg"' : ' class="pos"') + ">" + money2(reste) + "</b></span></div>" +
+    if (proposer && document.activeElement !== el) el.value = aRemonter > 0 ? aRemonter : "";
+    const saisi = Number(el.value) || 0, apres = Math.round((aRemonter - saisi) * 100) / 100;
+    const lc = mondayOf(today()), autres = [];
+    for (let i = 1; i <= 9; i++) { const x = addDays(lc, -7 * i); if (x !== w && resteRemSemaine(remBq, x) > 0.5) autres.push(x); }
+    const row = (a, b, cls) => '<div class="info-row' + (cls ? " " + cls : "") + '"><span>' + a + "</span><span>" + b + "</span></div>";
+    $("#rm-info").innerHTML = row("Boutique", "<b>" + esc(boutiqueName(remBq)) + "</b>") +
+      row("Ventes de la semaine du " + fmtDate(w), "<b>" + money2(fs.ventes) + "</b>") +
+      (frigo && isAdmin() ? row("&nbsp;&nbsp;dont montant de l'achat (frigo)", money2(fs.achat)) + row("&nbsp;&nbsp;dont bénéfice réalisé", money2(Math.max(0, fs.ventes - fs.achat))) : "") +
+      row("Déjà remonté pour cette semaine", money2(r)) +
+      row("Reste à remonter pour cette semaine", "<b" + (base > 0.5 ? ' class="neg"' : ' class="pos"') + ">" + money2(base) + "</b>") +
+      // 💰 Excédent remonté en trop les semaines précédentes : le CC choisit de l'utiliser (ou de le garder pour plus tard)
+      (dispo > 0.5 && base > 0.5
+        ? '<label class="rm-exc"><input type="checkbox" id="rm-exc-use"' + (rmUseExc ? " checked" : "") + "> 💰 Utiliser mon excédent disponible : <b>" + money2(dispo) + "</b></label>" +
+          (excU ? row("Excédent utilisé", '<b class="pos">− ' + money2(excU) + "</b>") : "")
+        : dispo > 0.5 ? row("💰 Excédent disponible", "<b>" + money2(dispo) + "</b> <small class=\"muted\">(utilisable à la prochaine remontée)</small>") : "") +
+      row("<b>Montant à remonter</b>", '<b class="rm-a-remonter">' + money2(aRemonter) + "</b>", "rm-total") +
+      (aRemonter <= 0.5 && excU ? '<p class="hint pos" style="margin:6px 0 0">✅ Votre excédent couvre toute la semaine : déclarez sans argent (montant 0) pour l\'enregistrer.</p>' : "") +
+      (saisi > 0 && apres > 0.5 ? '<p class="hint neg" style="margin:6px 0 0">⚠ <b>Montant insuffisant</b> : il manquera <b>' + money2(apres) + "</b>. Ce reste sera repris à la prochaine remontée.</p>" : "") +
+      (saisi > 0 && apres < -0.5 ? '<p class="hint" style="margin:6px 0 0">ℹ Vous remontez <b>' + money2(-apres) + "</b> de plus : cet excédent pourra être utilisé à la prochaine remontée.</p>" : "") +
+      (autres.length ? '<p class="hint neg" style="margin:6px 0 0">⏳ Autres semaines encore dues : ' + autres.map((x) => "du " + fmtDate(x) + " (" + money0(resteRemSemaine(remBq, x)) + ")").join(", ") + "</p>" : "") +
       // Historique : les remontées déjà faites pour cette semaine
-      (remonteesOf(remBq, w).length ? '<div class="rm-histo"><b>Fonds remontés pour cette semaine :</b>' + remonteesOf(remBq, w).slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map((x) =>
-        '<div class="info-row"><span>' + new Date(x.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " · " + esc(x.mode || "") + (x.cc ? " · " + esc(ccName(x.cc)) : "") +
-        "</span><span><b>" + money2(x.montant) + "</b> " + (x.statut === "Reçue" ? '<span class="badge ok">✓ Vérifiée et validée</span> <small class="muted">par ' + esc(x.recuPar || "l’admin") + "</small>" : '<span class="badge warn">⏳ En attente</span>') + "</span></div>").join("") + "</div>" : "") +
-      (w === mondayOf(today()) ? '<div class="info-row"><span>📅 Semaine en cours</span><span>à remonter le <b>lundi ' + fmtDate(addDays(w, 7)) + "</b></span></div>" : "");
+      (rlw.length ? '<div class="rm-histo"><b>Fonds remontés pour cette semaine :</b>' + rlw.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).map((x) =>
+        '<div class="info-row"><span>' + new Date(x.createdAt).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " · " + (x.montant > 0 ? esc(x.mode || "") : "Excédent") + (x.cc ? " · " + esc(ccName(x.cc)) : "") +
+        "</span><span><b>" + money2(x.montant) + "</b>" + (x.excedent > 0 ? " + excédent " + money2(x.excedent) : "") + " " + (x.statut === "Reçue" ? '<span class="badge ok">✓ Vérifiée et validée</span> <small class="muted">par ' + esc(x.recuPar || "l’admin") + "</small>" : '<span class="badge warn">⏳ En attente</span>') + "</span></div>").join("") + "</div>" : "") +
+      (w === mondayOf(today()) ? row("📅 Semaine en cours", "à remonter le <b>lundi " + fmtDate(addDays(w, 7)) + "</b>") : "");
   }
   function journalOf(codes) {
     const out = [];
@@ -4145,7 +4174,7 @@
     // Détail par semaine (pour la notification) : semaines où il manque de l'argent
     const lundiCourant = mondayOf(today()), semaines = [];
     for (let w = mondayOf(ventes.map((s) => s.date).sort()[0]); w <= lundiCourant; w = addDays(w, 7)) {
-      const manque = ventesDeclarees(bq, w, weekEnd(w)) - sumMontant(remonteesOf(bq, w));
+      const manque = ventesDeclarees(bq, w, weekEnd(w)) - couvertRem(remonteesOf(bq, w));
       if (manque > 0.5) semaines.push({ w, manque: Math.round(manque) });
     }
     return { total, semaines: total ? semaines : [] };
@@ -4388,58 +4417,7 @@
   $("#rm-semaine").addEventListener("change", renderFonds);
   $("#rm-montant").addEventListener("input", () => majRmInfo(false));
   // Mobile money / virement : photo du reçu de dépôt obligatoire (+ référence facultative)
-  let rmPhotoBlob = null, rmOcr = null, rmOcrEnCours = false;
-  // ---- Lecture automatique du reçu (OCR, Tesseract.js chargé seulement quand on en a besoin) ----
-  let tesseractPromise = null;
-  function loadTesseract() {
-    if (window.Tesseract) return Promise.resolve(window.Tesseract);
-    if (!tesseractPromise) tesseractPromise = new Promise((resolve, reject) => {
-      const s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
-      s.onload = () => resolve(window.Tesseract);
-      s.onerror = () => { tesseractPromise = null; reject(new Error("Lecture automatique indisponible (connexion)")); };
-      document.head.appendChild(s);
-    });
-    return tesseractPromise;
-  }
-  // Extrait du texte d'un reçu Mixx : n° de transaction, montant, expéditeur, destinataire
-  // Formats acceptés : reçu Mixx (« Transfert d'argent ») et SMS d'envoi (« Envoi de 6 300 FCFA au 72117777(BLESSING)… Ref: 19464910566 »)
-  function lireRecu(texte) {
-    const t = String(texte || "").replace(/[|]/g, " ");
-    // Référence : « Ref: 19464910566 » en priorité, sinon une suite de 10 à 14 chiffres
-    const tx = (t.match(/R[ée]f\.?\s*[:\-]?\s*(\d{8,14})/i) || t.match(/\b(\d{10,14})\b/) || [])[1] || "";
-    // Montant envoyé : on ignore les montants de « Frais » et de « solde »
-    const cands = Array.from(t.matchAll(/(\d[\d .,]{0,12}\d|\d)\s*F\s?cfa/gi)).map((m) => {
-      const avant = t.slice(Math.max(0, m.index - 30), m.index).toLowerCase();
-      return { n: Number(m[1].replace(/[^\d]/g, "")), avant };
-    }).filter((c) => c.n > 0 && !/solde|frais/.test(c.avant));
-    const prio = cands.filter((c) => /envoi|montant|transfert|re[çc]u/.test(c.avant));
-    const pool = prio.length ? prio : cands;
-    const montant = pool.length ? Math.max.apply(null, pool.map((c) => c.n)) : null;
-    // Numéros masqués lus par zones (les étoiles sont souvent mal reconnues) :
-    // expéditeur entre « Envoyé par » et « Reçu par », destinataire entre « Reçu par » et « Compte/Montant »
-    const zone = (debut, fin) => { const m = t.match(new RegExp(debut + "([\\s\\S]*?)(?:" + fin + "|$)", "i")); return m ? m[1] : ""; };
-    const quatre = (z) => { const m = z.match(/(\d{4})(?!\d)/g); return m ? m[m.length - 1] : ""; };
-    const expediteur = quatre(zone("Envoy[ée]\\s*par", "Re[cçg]u\\s*par"));
-    // Destinataire : zone « Reçu par » du reçu, ou « au 72117777 » du SMS
-    const destinataire = quatre(zone("Re[cçg]u\\s*par", "Compte|Montant")) || ((t.match(/\bau\s*(\d{8})/i) || [])[1] || "").slice(-4);
-    return { tx, montant, expediteur, destinataire, lu: !!(tx && montant) };
-  }
-  async function analyserRecu(blob) {
-    rmOcr = null; rmOcrEnCours = true; syncRmNote();
-    try {
-      const T = await loadTesseract();
-      const res = await Promise.race([
-        T.recognize(blob, "eng"),
-        new Promise((_, rej) => setTimeout(() => rej(new Error("délai dépassé")), 60000))
-      ]);
-      rmOcr = lireRecu(res && res.data ? res.data.text : ""); rmOcr.texte = res && res.data ? res.data.text : "";
-      if (rmOcr.montant) { $("#rm-montant").value = rmOcr.montant; majRmInfo(false); }
-    } catch (err) {
-      rmOcr = { lu: false, erreur: errMsg(err) };
-    }
-    rmOcrEnCours = false; syncRmNote();
-  }
+  let rmPhotoBlob = null;
   // N° de transaction déjà utilisé par une autre remontée ? (chiffres comparés, 6 au minimum)
   function refDejaUtilisee(tx, exceptId) {
     const n = String(tx || "").replace(/\D/g, "");
@@ -4457,24 +4435,12 @@
   }
   function syncRmNote() {
     const ref = $("#rm-mode").value !== "Espèces";
-    // Espèces : remises directement (plus de « CC qui reçoit », service supprimé) ; Mobile money : on joint le reçu
+    // Espèces : remises directement ; Mobile money : on joint le reçu (simple justificatif, vérifié par l'admin — plus de lecture automatique)
     $("#rm-receveur-wrap").classList.add("hidden");
     $("#rm-photo-zone").classList.toggle("hidden", !ref);
-    let lecture = "";
-    if (rmPhotoBlob && rmOcrEnCours) lecture = '<span class="ocr-info">🔎 Lecture automatique du reçu…</span>';
-    else if (rmPhotoBlob && rmOcr && rmOcr.lu) {
-      // comparaison avec le NUMÉRO MARCHAND (Paiement Marchand), et non plus le numéro de dépôt
-      const num = String(db.settings.paiement_code || "").replace(/\D/g, ""), luTxt = String(rmOcr.texte || "").replace(/\D/g, "");
-      const destOk = !num || luTxt.includes(num) || !rmOcr.destinataire || num.slice(-4) === rmOcr.destinataire;
-      lecture = '<span class="ocr-info ok">✅ Lu sur le reçu : ' + (rmOcr.tx ? "n° <b>" + esc(rmOcr.tx) + "</b> · " : "") + (rmOcr.montant ? "<b>" + money0(rmOcr.montant) + "</b>" : "montant non lu") +
-        (rmOcr.expediteur ? " · de ****" + esc(rmOcr.expediteur) : "") + (rmOcr.destinataire ? " · vers ****" + esc(rmOcr.destinataire) : "") + "</span>" +
-        (destOk ? "" : '<span class="ocr-info warn">ℹ Le numéro marchand ' + esc(num) + " n'a pas été trouvé sur ce reçu. Vous pouvez envoyer : l'admin vérifiera.</span>");
-    } else if (rmPhotoBlob && rmOcr && rmOcr.erreur) lecture = '<span class="ocr-info warn">⚠ Lecture automatique indisponible (' + esc(rmOcr.erreur) + "). Vous pouvez envoyer : l'admin vérifiera le reçu.</span>";
-    else if (rmPhotoBlob && rmOcr) lecture = '<span class="ocr-info warn">ℹ ' + (rmOcr.tx ? "" : "Référence (Ref) illisible. ") + (rmOcr.montant ? "" : "Montant illisible. ") +
-      "Vous pouvez envoyer quand même : l'admin vérifiera la photo.</span>";
     $("#rm-photo-preview").innerHTML = rmPhotoBlob
-      ? '<img src="' + urlApercu("rm", rmPhotoBlob) + '" alt="Reçu du dépôt"><div class="ocr-col">' + lecture + '<button type="button" class="btn small danger" id="rm-photo-rm">Retirer</button></div>'
-      : "<span>Ajoutez la <b>capture d'écran du reçu</b> de dépôt mobile money. L'application la lit automatiquement. <b>Obligatoire.</b></span>";
+      ? '<img src="' + urlApercu("rm", rmPhotoBlob) + '" alt="Reçu du dépôt"><div class="ocr-col"><span class="ocr-info ok">📎 Reçu joint — l\'admin le vérifiera.</span><button type="button" class="btn small danger" id="rm-photo-rm">Retirer</button></div>'
+      : "<span>Joignez la <b>capture d'écran du reçu</b> de dépôt mobile money (justificatif). <b>Obligatoire.</b></span>";
   }
   $("#rm-mode").addEventListener("change", syncRmNote);
   // ---- Recadrage (Cropper.js chargé à la demande) ----
@@ -4496,7 +4462,6 @@
   async function utiliserImage(blob) {
     try { rmPhotoBlob = await compressImage(blob); } catch (err) { rmPhotoBlob = null; toast("Photo illisible, réessayez."); }
     syncRmNote();
-    if (rmPhotoBlob) analyserRecu(rmPhotoBlob);
   }
   $("#rm-photo").addEventListener("change", async (e) => {
     const file = e.target.files[0];
@@ -4523,7 +4488,7 @@
   });
   $("#crop-dialog").addEventListener("close", () => { if (cropper) { cropper.destroy(); cropper = null; } });
   $("#rm-photo-preview").addEventListener("click", (e) => {
-    if (e.target.closest("#rm-photo-rm")) { rmPhotoBlob = null; rmOcr = null; syncRmNote(); }
+    if (e.target.closest("#rm-photo-rm")) { rmPhotoBlob = null; syncRmNote(); }
   });
   syncRmNote();
   $("#rm-save").addEventListener("click", (e) => {
@@ -4532,18 +4497,18 @@
     const montant = Number($("#rm-montant").value);
     if (!bq || bq === "ALL") return toast("Choisissez une boutique.");
     if (!admin && bq !== myBoutiqueCode()) return toast("Seul le CC de " + boutiqueName(bq) + " peut déclarer sa remontée (vous voyez ses chiffres en consultation).");
-    if (!(montant > 0)) return toast("Indiquez le montant remis.");
+    const excU = excRemUtilise(bq, $("#rm-semaine").value);
+    if (!(montant > 0) && !(excU > 0)) return toast("Indiquez le montant remis.");
+    if (!(montant >= 0)) return toast("Montant invalide.");
     if (remonteeVerrouillee()) return toast("🔒 Les remontées se font uniquement le lundi (prochain : lundi " + fmtDate(prochainLundi()) + ").");
     if (!admin && $("#rm-semaine").value >= mondayOf(today())) return toast("La semaine en cours se remonte le lundi suivant.");
     // Mobile money / virement : la photo du reçu de dépôt est obligatoire (vérification par l'admin)
-    const avecRecu = $("#rm-mode").value !== "Espèces";
+    const avecRecu = montant > 0 && $("#rm-mode").value !== "Espèces";
     const receveur = ""; // service « Reçoit les espèces » supprimé
     if (avecRecu && !rmPhotoBlob) return toast("Ajoutez la capture d'écran du reçu de dépôt.");
-    // La photo du reçu est seulement un justificatif : la lecture automatique informe (et alerte l'admin), elle ne bloque jamais la remontée
-    const ocr = avecRecu && rmOcr && rmOcr.lu ? rmOcr : null; void ocr;
     const w = $("#rm-semaine").value;
     // Contrôle : ventes de la semaine (pour le frigo : montant de l'achat + bénéfice) − déjà remonté
-    const du = resteRemSemaine(bq, w);
+    const du = Math.round((resteRemSemaine(bq, w) - excU) * 100) / 100; // l'excédent utilisé diminue ce qui reste à remonter
     const manque = Math.round((du - montant) * 100) / 100;
     // Rien (ou moins que le montant) à remonter pour cette semaine : mauvaise semaine choisie ?
     if (montant - Math.max(0, du) > 0.5) {
@@ -4551,16 +4516,13 @@
       for (let i = 0; i < 9; i++) { const x = addDays(lundiC, -7 * i); if (x !== w && resteRemSemaine(bq, x) > 0.5) autres.push(x); }
       const conseil = autres.length ? "\n\nSemaine(s) qui doivent encore de l'argent : " + autres.map((x) => "du " + fmtDate(x) + " (" + money2(resteRemSemaine(bq, x)) + ")").join(", ") + "." : "";
       if (du <= 0.5 && !admin) return alert("⛔ Rien à remonter pour la semaine du " + fmtDate(w) + " au " + fmtDate(weekEnd(w)) + ".\nVentes de cette semaine : " + money2(ventesDeclarees(bq, w, weekEnd(w))) + " · déjà remonté : " + money2(sumMontant(remonteesOf(bq, w))) + "." + conseil + "\n\nChoisissez la bonne semaine dans la liste « Semaine ».");
-      if (!confirm("⚠ Montant supérieur à ce qui reste à remonter pour la semaine du " + fmtDate(w) + "\n\nReste à remonter : " + money2(Math.max(0, du)) + "\nMontant saisi : " + money2(montant) + "\nExcédent : " + money2(montant - Math.max(0, du)) + conseil + "\n\nEst-ce bien la bonne semaine ? Confirmer quand même ?")) return;
+      if (!confirm("⚠ Montant supérieur à ce qui reste à remonter pour la semaine du " + fmtDate(w) + "\n\nReste à remonter : " + money2(Math.max(0, du)) + "\nMontant saisi : " + money2(montant) + "\nExcédent : " + money2(montant - Math.max(0, du)) + " (utilisable à la prochaine remontée)" + conseil + "\n\nEst-ce bien la bonne semaine ? Confirmer quand même ?")) return;
     }
     if (manque > 0 && !confirm("⚠ Montant inférieur aux ventes déclarées\n\nVentes de la semaine du " + fmtDate(w) + " (reste dû) : " + money2(du) +
-      "\nMontant que vous remontez : " + money2(montant) + "\nReste à remonter : " + money2(manque) + "\n\nLe reste devra être remonté. Confirmer quand même ?")) return;
-    const row = { boutique: bq, cc: admin ? null : me.cc, semaine: w, montant, mode: $("#rm-mode").value, note: "", saisi_par: me.nom || me.email || "" };
+      (excU ? "\nExcédent utilisé : " + money2(excU) : "") + "\nMontant que vous remontez : " + money2(montant) + "\nReste à remonter : " + money2(manque) + "\n\nCe reste sera repris à la prochaine remontée. Confirmer quand même ?")) return;
+    const row = { boutique: bq, cc: admin ? null : me.cc, semaine: w, montant, mode: montant > 0 ? $("#rm-mode").value : "Espèces", note: "", saisi_par: me.nom || me.email || "" };
+    if (excU > 0) row.excedent = excU;
     if (receveur) row.cc_receveur = receveur;
-    if (ocr) {
-      row.tx_id = ocr.tx || null;
-      row.recu_infos = { montant: ocr.montant, expediteur: ocr.expediteur, destinataire: ocr.destinataire, tx: ocr.tx };
-    }
     const btn = e.target;
     act(async () => {
       if (avecRecu) {
@@ -4570,8 +4532,8 @@
         row.recu_path = path;
       }
       chk(await sb.from("remontees").insert(row));
-      $("#rm-montant").value = ""; rmPhotoBlob = null; rmOcr = null; syncRmNote();
-    }, (manque > 0 ? "Remontée enregistrée. ⚠ Il reste " + money2(manque) + " à remonter." : "Remontée déclarée : " + money2(montant) + ".") +
+      $("#rm-montant").value = ""; rmPhotoBlob = null; rmUseExc = true; syncRmNote();
+    }, (manque > 0 ? "Remontée enregistrée. ⚠ Il reste " + money2(manque) + " à remonter (repris à la prochaine remontée)." : "Remontée déclarée : " + money2(montant) + (excU ? " + excédent utilisé " + money2(excU) : "") + ".") +
       (receveur ? " " + ccName(receveur) + " doit confirmer la réception de l'argent." : " L'admin la validera après avoir vérifié la réception de l'argent."), btn).then(() => { btn.textContent = "Déclarer la remontée"; });
   });
   $("#fd-rem").addEventListener("click", (e) => {

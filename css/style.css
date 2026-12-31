@@ -1631,3 +1631,9 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
 /* Bouton « Autoriser la remontée aujourd'hui » bien visible */
 .rm-aut-boite { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 2px solid #f59e0b; border-radius: 12px; background: #fffbeb; }
 .rm-aut-boite .btn { align-self: flex-start; font-size: 1rem; padding: 10px 18px; }
+
+/* Remonter les fonds : utilisation de l'excédent et montant à remonter */
+.rm-exc { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; padding: 8px 10px; border: 1px dashed #16a34a; border-radius: 10px; background: #f0fdf4; cursor: pointer; }
+.rm-exc input { width: 18px; height: 18px; }
+.info-row.rm-total { border-top: 2px solid var(--border, #e5e7eb); padding-top: 8px; font-size: 1.05rem; }
+.rm-a-remonter { font-size: 1.15rem; }

@@ -2351,3 +2351,28 @@ begin
   if new.tx_id is null then new.alerte := trim(new.alerte || ' Reçu non lu automatiquement.'); end if;
   return new;
 end $$;
+
+-- Excedent de remontee utilisable a la remontee suivante ; recu = simple justificatif (plus de lecture automatique)
+alter table public.remontees add column if not exists excedent numeric not null default 0;
+alter table public.remontees drop constraint if exists remontees_montant_check;
+alter table public.remontees add constraint remontees_montant_check
+  check (montant >= 0 and excedent >= 0 and (montant > 0 or excedent > 0)) not valid;
+create or replace function public.remontees_before_insert() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.tx_id := nullif(regexp_replace(coalesce(new.tx_id, ''), '\D', '', 'g'), '');
+  new.reception_confirmee_le := null; new.reception_confirmee_par := '';
+  new.excedent := greatest(0, coalesce(new.excedent, 0));
+  -- Versement des fonds par les CC : uniquement le lundi (heure de Lomé, sauf autorisation du jour), pour des semaines terminées
+  if not public.is_admin() then
+    if extract(isodow from (now() at time zone 'Africa/Lome')) <> 1
+       and not exists (select 1 from public.remontee_autorisations a where a.boutique = new.boutique and a.jour = (now() at time zone 'Africa/Lome')::date) then
+      raise exception 'Les remontées se font uniquement le lundi (sauf autorisation du jour par l''admin ou le gestionnaire)';
+    end if;
+    if new.semaine >= date_trunc('week', now() at time zone 'Africa/Lome')::date then
+      raise exception 'La semaine en cours se remonte le lundi suivant';
+    end if;
+  end if;
+  if new.mode = 'Espèces' then new.cc_receveur := null; end if;
+  return new;
+end $$;
