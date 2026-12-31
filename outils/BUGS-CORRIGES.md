@@ -1,0 +1,24 @@
+# Bugs corrigés et garde-fous
+
+Avant chaque mise en ligne, `deploy-cloudflare.ps1` lance `node outils/verifier.mjs`.
+Si une erreur de programme apparaît, ou si l'un des bugs ci-dessous revient, **le déploiement est annulé**.
+
+Règle : chaque nouveau bug corrigé reçoit une ligne ici **et** un garde-fou dans `verifier.mjs`.
+
+| Date | Bug | Cause | Garde-fou |
+|---|---|---|---|
+| 13/11/2026 | Boutons du reversement sans effet | Identifiants en double dans la page | Identifiants uniques dans index.html ; tout `$("#x")` doit exister |
+| 13/11/2026 | Comportements imprévisibles | Fonction définie deux fois (la 2e écrase la 1re) | Aucune fonction définie deux fois |
+| 01/12/2026 | Versement de commission refusé à tort | Lecture automatique du reçu (OCR) peu fiable | Pas de lecture automatique (Tesseract interdit) |
+| 31/12/2026 | Vente RUSH absente du stock frigo | Lecture limitée à 1 000 lignes (frigo_sorties = 1 015) | `fetchAll` et `rpcAll` lisent par pages ; RPC frigo jamais lues d'un coup ; grandes tables jamais lues sans pagination |
+| 31/12/2026 | Doublons ou lignes sautées entre les pages | Tri non unique | `fetchAll` trie aussi par `id` |
+| 31/12/2026 | Dotation de NYEKONAKPOE impossible | Seuil calculé sur le crédit gonflé par les frais de course | Seuil sur la valeur réelle du stock (`stockAchat`) |
+| 31/12/2026 | Reçu affiché tout seul après chaque vente | Affichage automatique | Seulement par le bouton « Sortir le reçu » |
+| 31/12/2026 | Chiffres de performance périmés | Cache pas vidé au rechargement | Signal `bgteam:donnees` et vidage de `perfCache` |
+| 31/12/2026 | Remontée bloquée par le reçu, le code marchand ou le 72117777 | Contrôles bloquants dans la base | Aucun `raise exception` sur le reçu, le marchand, le dépôt ou l'expéditeur |
+| 31/12/2026 | Remontée de la semaine en cours | — | Refusée aux CC dans le programme et dans la base |
+| 31/12/2026 | Cadre « Remonter les fonds » sur ATILAMONOU alors que ZANGUERA est choisie | Il prenait toujours la boutique du CC | `remBoutique()` partout ; un CC ne déclare que pour sa boutique |
+| 31/12/2026 | Autorisation de remontée inutile | Bouton visible même sans semaine terminée due | Bouton seulement s'il reste des semaines terminées à remonter |
+| 31/12/2026 | Remontée en échec sur une base pas à jour | Colonne `excedent` absente | Excédent utilisé seulement si la base a la colonne ; compté dans ce qui couvre la semaine |
+| — | Téléphones bloqués sur l'ancienne version | Repères de version modifiés | Repères anti-cache vérifiés |
+| — | Fuite de secrets | Jeton ou clé dans le code | Pas de jeton `sbp_`, pas de `service_role`, dossier `prive` jamais suivi par git |

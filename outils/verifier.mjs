@@ -1,0 +1,109 @@
+// Contrôle avant chaque déploiement (lancé par deploy-cloudflare.ps1) : la mise en ligne est REFUSÉE
+// si une erreur de programme apparaît ou si un bug déjà corrigé revient.
+// Chaque garde-fou porte le nom du bug qu'il empêche de revenir (voir outils/BUGS-CORRIGES.md).
+// Lancer à la main : node outils/verifier.mjs
+import fs from "fs";
+import path from "path";
+import { execFileSync } from "child_process";
+import { fileURLToPath } from "url";
+
+const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const lire = (f) => fs.readFileSync(path.join(racine, f), "utf8").split("\r").join("");
+const app = lire("js/app.js"), html = lire("index.html"), sw = lire("sw.js"), schema = lire("supabase/schema.sql");
+const erreurs = [];
+let nb = 0;
+function garde(nom, ok, detail) { nb++; if (!ok) erreurs.push("✗ " + nom + (detail ? "\n    → " + detail : "")); }
+// Bloc de code entre deux repères (texte exact)
+function bloc(debut, fin) { const i = app.indexOf(debut); if (i < 0) return null; const j = app.indexOf(fin, i + debut.length); return j < 0 ? null : app.slice(i, j); }
+// Dernière définition d'une fonction SQL dans le schéma (c'est celle qui est en place dans la base)
+function derniereFonctionSql(nom) { const i = schema.lastIndexOf("function public." + nom + "("); if (i < 0) return null; const j = schema.indexOf("end $$", i); return schema.slice(i, j); }
+
+// ---------- 1. Erreurs de syntaxe ----------
+const fichiersJs = ["js/app.js", "sw.js", "js/config.js"];
+if (fs.existsSync(path.join(racine, "plateformes"))) for (const d of fs.readdirSync(path.join(racine, "plateformes"))) {
+  const c = path.join("plateformes", d, "config.js"); if (fs.existsSync(path.join(racine, c))) fichiersJs.push(c);
+}
+for (const f of fichiersJs) {
+  if (!fs.existsSync(path.join(racine, f))) continue;
+  try { execFileSync(process.execPath, ["--check", path.join(racine, f)], { stdio: "pipe" }); garde("Syntaxe " + f, true); }
+  catch (e) { garde("Syntaxe " + f, false, String(e.stderr || e.message).split("\n").slice(0, 4).join(" ")); }
+}
+
+// ---------- 2. Éléments de la page ----------
+// Identifiants en double dans la page (bug du 13/11/2026 : ids dupliqués du reversement)
+const idsPage = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+const doublons = [...new Set(idsPage.filter((x, i) => idsPage.indexOf(x) !== i))];
+garde("Identifiants uniques dans index.html", !doublons.length, "en double : " + doublons.join(", "));
+// Chaque $("#x") du programme doit exister dans la page ou être créé par le programme
+const idsCrees = new Set([...idsPage, ...[...app.matchAll(/id=\\?["']([\w-]+)\\?["']/g)].map((m) => m[1]), ...[...app.matchAll(/\.id\s*=\s*["']([\w-]+)["']/g)].map((m) => m[1])]);
+const idsUtilises = new Set([...app.matchAll(/\$\("#([\w-]+)"\)/g), ...app.matchAll(/getElementById\("([\w-]+)"\)/g)].map((m) => m[1]));
+// (un usage protégé « $("#x") && … » ou « if ($("#x")) » est volontaire : élément facultatif)
+const protege = (x) => app.includes('$("#' + x + '") &&') || app.includes('if ($("#' + x + '"))');
+const absents = [...idsUtilises].filter((x) => !idsCrees.has(x) && !protege(x));
+garde("Tous les éléments utilisés par le programme existent", !absents.length, "introuvables : " + absents.join(", "));
+
+// ---------- 3. Fonctions définies deux fois (la 2e écrase la 1re sans prévenir) ----------
+const fonctionsHaut = [...app.matchAll(/^ {2}(?:async )?function (\w+)\(/gm)].map((m) => m[1]);
+const fDoublons = [...new Set(fonctionsHaut.filter((x, i) => fonctionsHaut.indexOf(x) !== i))];
+garde("Aucune fonction définie deux fois", !fDoublons.length, fDoublons.join(", "));
+
+// ---------- 4. Sécurité ----------
+garde("Aucun jeton Supabase personnel dans le code", !/sbp_[a-z0-9]{20,}/i.test(app + html + sw));
+garde("Aucune clé service_role dans le code", !/service_role/i.test(app + lire("js/config.js")));
+try {
+  const suivis = execFileSync("git", ["ls-files"], { cwd: racine, stdio: "pipe" }).toString();
+  garde("Dossier privé jamais suivi par git", !/(^|\/)prive\//m.test(suivis) && !/sbtoken/i.test(suivis));
+} catch (e) { /* git absent : on ignore */ }
+
+// ---------- 5. Garde-fous des bugs déjà corrigés ----------
+// Mise à jour : la version doit pouvoir être inscrite par le déploiement (sinon ancien programme gardé en cache)
+garde("Version anti-cache : repères présents", app.includes('"__APP_VERSION__"') && sw.includes('const CACHE = "bgteam-v1";') && html.includes('src="js/app.js"') && html.includes('href="css/style.css"'),
+  "deploy-cloudflare.ps1 remplace ces repères ; s'ils changent, les téléphones gardent l'ancienne version");
+
+// Bug stock frigo du 31/12/2026 : lecture limitée à 1 000 lignes → ventes oubliées dans le stock
+const fa = bloc("async function fetchAll(", "\n  }\n");
+garde("Lecture des tables par pages de 1 000 (fetchAll)", !!fa && fa.includes(".range(") && /\.order\("id"/.test(fa), "fetchAll doit lire par pages (.range) avec un tri unique (.order(\"id\"))");
+const ra = bloc("async function rpcAll(", "\n  }\n");
+garde("Lecture des fonctions (RPC) par pages (rpcAll)", !!ra && ra.includes(".range("));
+for (const rpc of ["frigo_sorties", "frigo_stock_lignes"]) {
+  garde("RPC " + rpc + " toujours lue par pages", !new RegExp('sb\\.rpc\\("' + rpc + '"').test(app), 'utiliser rpcAll("' + rpc + '", …) et jamais sb.rpc("' + rpc + '") seul');
+}
+const grandesTables = ["sales", "remontees", "fg_sorties", "fg_courses", "credit_ventes", "credit_achats", "charges", "bet_surplus"];
+const lecturesDirectes = [...app.matchAll(/sb\.from\("(\w+)"\)\.select\([^)]*\)\s*;/g)].map((m) => m[1]).filter((t) => grandesTables.includes(t));
+garde("Aucune grande table lue d'un coup sans pagination", !lecturesDirectes.length, lecturesDirectes.join(", "));
+
+// Caisse du 31/12/2026 : le reçu ne doit plus s'afficher tout seul après une vente
+const finVente = bloc('toast("Vente enregistrée — ticket N° "', "let derniereVente = null;");
+garde("Reçu de caisse : pas d'affichage automatique après la vente", !!finVente && !finVente.includes("afficherRecuCaisse(") && finVente.includes("data-recu-dernier"));
+
+// Reçus : simple justificatif, plus de lecture automatique (versements 01/12, remontées 31/12)
+garde("Pas de lecture automatique des reçus (OCR)", !/tesseract/i.test(app));
+const trigRem = derniereFonctionSql("remontees_before_insert") || "";
+garde("Base : le reçu / numéro marchand / 72117777 ne bloquent pas la remontée", !!trigRem && !/raise exception[^;]*(re[çc]u|marchand|d[ée]p[ôo]t|exp[ée]diteur)/i.test(trigRem));
+garde("Base : la semaine en cours reste refusée aux CC", trigRem.includes("La semaine en cours se remonte le lundi suivant"));
+garde("Programme : la semaine en cours reste refusée aux CC", app.includes('if (!admin && $("#rm-semaine").value >= mondayOf(today()))'));
+
+// Remonter les fonds du 31/12/2026 : le cadre doit suivre la boutique choisie dans le filtre
+const save = bloc('$("#rm-save").addEventListener("click"', "\n  });\n");
+const info = bloc("function majRmInfo(", "\n  function journalOf(");
+garde("Remonter les fonds : boutique = celle du filtre (remBoutique)", !!save && !!info && save.includes("remBoutique()") && info.includes("remBoutique()") && /function remonteeVerrouillee\(\)[^\n]*remBoutique\(\)/.test(app));
+garde("Remonter les fonds : un CC ne déclare que pour sa boutique", !!save && save.includes("bq !== myBoutiqueCode()"));
+// Autorisation un autre jour : seulement s'il reste des semaines TERMINÉES à remonter
+garde("Autorisation de remontée : seulement pour les semaines terminées", !!info && /montrer = [^\n]*duA > 0\.5/.test(info) && /fgSemainesDues\(bq\) \{[^\n]*x\.w < lc/.test(app));
+// Excédent : ne jamais l'envoyer si la base n'a pas la colonne (sinon la remontée échoue)
+garde("Excédent : utilisé seulement si la base est à jour", /function excedentDispo\(bq\) \{\s*if \(!db\.remExcOk\) return 0;/.test(app));
+garde("Excédent : compté dans ce qui couvre la semaine", /function resteRemSemaine\(bq, w\)[^\n]*couvertRem\(/.test(app));
+
+// Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)
+garde("Frigo : seuil de dotation sur la valeur réelle du stock", /seuilAtteint: [^\n]*stockAchat <= db\.settings\.frigoSeuil/.test(app));
+
+// Données rechargées : les tableaux en cache doivent être vidés (sinon chiffres périmés)
+garde("Rechargement : signal « bgteam:donnees » envoyé", app.includes('dispatchEvent(new Event("bgteam:donnees"))'));
+garde("Rechargement : cache des performances vidé", /addEventListener\("bgteam:donnees", \(\) => Object\.keys\(perfCache\)/.test(app));
+
+// ---------- Résultat ----------
+if (erreurs.length) {
+  console.log("\n⛔ CONTRÔLE AVANT DÉPLOIEMENT : " + erreurs.length + " problème(s) sur " + nb + " contrôles\n\n" + erreurs.join("\n") + "\n");
+  process.exit(1);
+}
+console.log("✅ Contrôle avant déploiement : " + nb + " contrôles réussis.");

@@ -4,6 +4,9 @@
 param([string]$Worker = "bgteam-boutique", [string]$Config = "")
 $ErrorActionPreference = "Stop"
 $src = $PSScriptRoot
+# Contrôle avant déploiement : on ne publie RIEN si une erreur ou un bug déjà corrigé réapparaît
+node (Join-Path $src "outils\verifier.mjs")
+if ($LASTEXITCODE -ne 0) { throw "Déploiement annulé : corrigez les problèmes signalés par outils\verifier.mjs" }
 $stage = Join-Path $env:TEMP "bgteam-deploy\bgteam"
 $site = Join-Path $stage "site"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
