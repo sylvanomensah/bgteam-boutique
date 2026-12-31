@@ -105,6 +105,9 @@ garde("Pas de « reste à remonter » calculé sans l'excédent utilisé", (app.
 // Edwige (gestionnaire) doit voir les mêmes notifications de suivi que l'admin (31/12/2026)
 garde("Notifications de suivi visibles par l'admin ET Edwige", /Administrateur ET Edwige[^\n]*\n[^\n]*\n\s*if \(me && \(isAdmin\(\) \|\| canGererCom\(\)\)\) \{\s*const remAV = [^\n]*canValiderRem\(/.test(app));
 
+// Boutons « 📲 Prévenir » (WhatsApp) sur les notifications de suivi (31/12/2026)
+garde("Notifications de suivi : bouton WhatsApp « Prévenir » sur chacune", (app.match(/boutonsPrevenir\(/g) || []).length >= 6 && /function lienWhatsApp\(tel, message\)/.test(app));
+
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)
 garde("Frigo : seuil de dotation sur la valeur réelle du stock", /seuilAtteint: [^\n]*stockAchat <= db\.settings\.frigoSeuil/.test(app));
 

@@ -1321,6 +1321,25 @@
   // Petit logo WhatsApp (SVG) pour le bouton rond
   const ICONE_WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm5.8 14.1c-.24.68-1.42 1.3-1.95 1.34-.5.05-.97.23-3.27-.68-2.77-1.09-4.52-3.92-4.66-4.1-.13-.18-1.11-1.48-1.11-2.82 0-1.34.7-2 .95-2.27.25-.27.54-.34.72-.34h.52c.17 0 .39-.06.6.46.23.54.77 1.88.84 2.02.07.13.11.29.02.47-.09.18-.13.29-.27.45-.13.16-.28.35-.4.47-.13.13-.27.28-.12.55.16.27.7 1.15 1.5 1.86 1.03.92 1.9 1.2 2.17 1.34.27.13.43.11.59-.07.16-.18.68-.79.86-1.06.18-.27.36-.23.61-.14.25.09 1.58.75 1.85.88.27.14.45.2.52.32.07.11.07.66-.17 1.33Z"/></svg>';
   // Lien WhatsApp (wa.me) : numéro togolais à 8 chiffres complété par l'indicatif 228 ; message pré-rempli
+  // Téléphone d'un CC : fiche RH (admin / RH), sinon contacts « Contrôle Crédit » ou « Bobines » fournis par la base
+  function telCc(cc) {
+    const k = String(cc), f = (db.fiches || []).find((x) => String(x.cc) === k);
+    if (f && f.telephone) return f.telephone;
+    const c = (db.crContacts || []).find((x) => x.cc === k && x.tel) || (db.bbContacts || []).find((x) => x.cc === k && x.tel);
+    return c ? c.tel : "";
+  }
+  // Boutons « 📲 Prévenir » des notifications : un par CC concerné (actif, avec le droit voulu), message WhatsApp prêt
+  // cible = [{ bq, droit: (c) => bool, msg: (cc, bq) => texte }]
+  function boutonsPrevenir(cibles) {
+    const vus = new Set();
+    return cibles.map((x) => db.settings.ccList.filter((c) => c.actif && c.boutique === x.bq && x.droit(c) && String(c.code) !== String((me && me.cc) || "")).map((c) => {
+      if (vus.has(c.code)) return ""; vus.add(c.code);
+      const tel = telCc(c.code), nom = ccName(c.code);
+      return tel ? ' <a class="btn small btn-prevenir" target="_blank" rel="noopener" href="' + esc(lienWhatsApp(tel, x.msg(c.code, x.bq))) + '" title="Prévenir sur WhatsApp">📲 ' + esc(nom) + "</a>"
+        : ' <span class="badge warn" title="Ajoutez son numéro dans RH">' + esc(nom) + " : pas de téléphone</span>";
+    }).join("")).join("");
+  }
+  const bonjour = () => (new Date().getHours() >= 17 ? "Bonsoir " : "Bonjour ");
   function lienWhatsApp(tel, message) {
     let n = String(tel || "").replace(/\D/g, "");
     if (n.startsWith("00")) n = n.slice(2);
@@ -4344,24 +4363,32 @@
           "). Vérifiez le reçu, puis validez.</span>" + '<button class="btn small" data-alert-go="fonds-valider|' + esc(bqs.length === 1 ? bqs[0] : "ALL") + '">Valider</button></div>'; }
       const anoms = anomaliesCredit(boutiquesCredit().map((b) => b.code), addDays(today(), -7));
       if (anoms.length) h += '<div class="alert-line">📱 <span><b>Écart au contrôle du crédit</b> — ' + anoms.slice(0, 4).map((a) => esc(boutiqueName(a.bq)) + " " + a.op + " le " + fmtDate(a.date) + " : " + ecartTxt(a)).join(" · ") +
-        "</span>" + '<button class="btn small" data-alert-go="credit-ecart|' + esc(anoms[0].bq) + "|" + anoms[0].date + '">Voir et corriger</button></div>';
+        "</span>" + boutonsPrevenir([...new Set(anoms.slice(0, 4).map((a) => a.bq))].map((bq) => ({ bq, droit: (c) => c.credit, msg: (cc) => bonjour() + civiliteNom(cc) + ", un écart a été trouvé au contrôle du crédit de " + boutiqueName(bq) + " : " +
+          anoms.filter((a) => a.bq === bq).slice(0, 3).map((a) => a.op + " le " + fmtDate(a.date) + " (" + ecartTxt(a) + ")").join(", ") + ". Merci de vérifier (recharge non déclarée ?) et de corriger sur l'application BGTEAM." }))) +
+        ' <button class="btn small" data-alert-go="credit-ecart|' + esc(anoms[0].bq) + "|" + anoms[0].date + '">Voir et corriger</button></div>';
       const sansCtrl = boutiquesCredit().filter((b) => hierManquant(b.code));
       if (sansCtrl.length) h += '<div class="alert-line">🌙 <span><b>Contrôle du crédit d’hier non fait</b> — ' + sansCtrl.map((b) => esc(b.nom)).join(", ") + " : recharges bloquées.</span>" +
-        '<button class="btn small" data-alert-go="credit-controle|' + esc(sansCtrl[0].code) + '">Voir</button></div>';
+        boutonsPrevenir(sansCtrl.map((b) => ({ bq: b.code, droit: (c) => c.credit, msg: (cc, bq) => bonjour() + civiliteNom(cc) + ", le contrôle du crédit restant d'hier (" + fmtDate(addDays(today(), -1)) + ") de " + boutiqueName(bq) +
+          " n'est pas fait : les recharges sont bloquées. Merci de lire le crédit restant sur les puces (YAS et MOOV) et de le déclarer sur l'application BGTEAM." }))) +
+        ' <button class="btn small" data-alert-go="credit-controle|' + esc(sansCtrl[0].code) + '">Voir</button></div>';
       // Fonds de la semaine passée non remontés (après le lundi)
       const semP = addDays(mondayOf(today()), -7);
       const nonRemA = new Date().getDay() !== 1 ? db.boutiques.filter((b) => b.actif && resteAlerteSem(b.code, semP) > 0.5) : [];
       if (nonRemA.length) h += '<div class="alert-line">💰 <span><b>Fonds de la semaine du ' + fmtDate(semP) + " non remontés</b> — " +
         nonRemA.map((b) => esc(b.nom) + " (" + money0(resteAlerteSem(b.code, semP)) + ")").join(", ") + ".</span>" +
-        '<button class="btn small" data-alert-go="fonds-remonter|' + esc(nonRemA[0].code) + "|" + semP + '">Voir</button></div>';
+        boutonsPrevenir(nonRemA.map((b) => ({ bq: b.code, droit: (c) => c.entrees, msg: (cc, bq) => messageFrigo(cc, bq) }))) +
+        ' <button class="btn small" data-alert-go="fonds-remonter|' + esc(nonRemA[0].code) + "|" + semP + '">Voir</button></div>';
       // Commissions des mois passés non reversées (après le 2 du mois)
       const comNR = Number(today().slice(8, 10)) > 2 ? boutiquesCredit().filter((b) => commissionInfo(b.code).duAncien > 0) : [];
       if (comNR.length) h += '<div class="alert-line">📱 <span><b>Commissions des mois passés non reversées</b> — ' + comNR.map((b) => esc(b.nom) + " (" + money0(commissionInfo(b.code).duAncien) + ")").join(", ") + ".</span>" +
-        '<button class="btn small" data-alert-go="' + (comNR.length === 1 ? "com-boutique|" + esc(comNR[0].code) : "dashcom") + '">Relancer</button></div>';
+        boutonsPrevenir(comNR.map((b) => ({ bq: b.code, droit: (c) => c.credit, msg: (cc, bq) => messageCommission(cc, bq, commissionInfo(bq).duAncien, true) }))) +
+        ' <button class="btn small" data-alert-go="' + (comNR.length === 1 ? "com-boutique|" + esc(comNR[0].code) : "dashcom") + '">Relancer</button></div>';
       // Dotation du frigo sans course depuis plus de 24 h
       const dotLong = boutiquesFrigo().filter((b) => { const d = dotOuverte(b.code); return d && Date.now() - new Date(d.createdAt).getTime() > 24 * 3600 * 1000; });
       if (dotLong.length) h += '<div class="alert-line">🧊 <span><b>Dotation du frigo sans course depuis plus de 24 h</b> — ' + dotLong.map((b) => esc(b.nom)).join(", ") + ".</span>" +
-        '<button class="btn small" data-alert-go="frigo-course|' + esc(dotLong[0].code) + '">Voir</button></div>';
+        boutonsPrevenir(dotLong.map((b) => ({ bq: b.code, droit: (c) => c.entrees, msg: (cc, bq) => bonjour() + civiliteNom(cc) + ", la dotation du frigo de " + boutiqueName(bq) + " (" + money0((dotOuverte(bq) || {}).montant || 0) +
+          ") attend la course depuis plus de 24 h. Merci de faire la course pour exactement ce montant et de l'enregistrer sur l'application BGTEAM." }))) +
+        ' <button class="btn small" data-alert-go="frigo-course|' + esc(dotLong[0].code) + '">Voir</button></div>';
     }
     // 🧻 Bobines en rupture / bientôt épuisées : admin (+ bouton WhatsApp vers le CC chargé des bobines) et CC « Bobines : gestion »
     if (me && bobinesDroit() === "gestion") {
