@@ -3877,7 +3877,14 @@
     // CC : on ne remonte que des semaines terminées (pas la semaine en cours) ; l'admin peut tout enregistrer
     // Semaine en cours + semaines précédentes (historique) ; la semaine en cours se remonte le lundi suivant
     for (let i = 0; i < 9; i++) weeks.push(addDays(lundi, -7 * i));
-    $("#rm-semaine").innerHTML = weeks.map((w, i) => '<option value="' + w + '">' + (w === lundi ? "Semaine en cours — " : "") + "du " + fmtDate(w) + " au " + fmtDate(weekEnd(w)) + "</option>").join("");
+    // Pastille par semaine : 🔴 non remontée · 🟡 remontée incomplète · 🟢 remontée totale (rien = aucune vente / semaine en cours)
+    const pastille = (w) => {
+      if (!remBq || w === lundi) return "";
+      const v = ventesDeclarees(remBq, w, weekEnd(w)), c = couvertRem(remonteesOf(remBq, w));
+      if (v <= 0.5 && c <= 0.5) return "⚪ ";
+      return c <= 0.5 ? "🔴 " : v - c > 0.5 ? "🟡 " : "🟢 ";
+    };
+    $("#rm-semaine").innerHTML = weeks.map((w, i) => '<option value="' + w + '">' + pastille(w) + (w === lundi ? "Semaine en cours — " : "") + "du " + fmtDate(w) + " au " + fmtDate(weekEnd(w)) + "</option>").join("");
     $("#rm-semaine").value = weeks.includes(scur) && rmSemBq === remBq ? scur : semaineARemonter(remBq, weeks);
     rmSemBq = remBq;
     if (canEntrees()) {
