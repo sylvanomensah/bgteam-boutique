@@ -102,6 +102,9 @@ garde("Bandeau « Fonds à remonter » du CC : même calcul (fgDuTermine)", /con
   "un nouvel usage de resteARemonter(…) calcule sans l'excédent : passer par fgDuTermine / fgSemainesDues / resteAlerteSem");
 garde("Pas de « reste à remonter » calculé sans l'excédent utilisé", (app.match(/sumMontant\(remonteesOf\(/g) || []).length <= 1, "utiliser couvertRem(…) ou resteRemSemaine(…)");
 
+// Edwige (gestionnaire) doit voir les mêmes notifications de suivi que l'admin (31/12/2026)
+garde("Notifications de suivi visibles par l'admin ET Edwige", /Administrateur ET Edwige[^\n]*\n[^\n]*\n\s*if \(me && \(isAdmin\(\) \|\| canGererCom\(\)\)\) \{\s*const remAV = [^\n]*canValiderRem\(/.test(app));
+
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)
 garde("Frigo : seuil de dotation sur la valeur réelle du stock", /seuilAtteint: [^\n]*stockAchat <= db\.settings\.frigoSeuil/.test(app));
 

@@ -4335,9 +4335,10 @@
         faits.slice(0, 8).map((x) => '<span class="fait-lien"' + (x.go ? ' data-alert-go="' + esc(x.go) + '" title="Voir ce qui a été fait"' : "") + ">" + x.txt + ' <small class="muted">· ' + new Date(x.at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + "</small>" + (x.go ? ' <span class="fait-voir">voir ›</span>' : "") + "</span>").join("<br>") +
         (faits.length > 8 ? "<br>… et " + (faits.length - 8) + " autre(s)" : "") + "</span>" + '<button class="btn small success" data-faits-vu>OK, vu</button></div>';
     }
-    // 👑 Administrateur : remontées de fonds à valider + écarts au contrôle du crédit (actions qui lui reviennent)
-    if (me && isAdmin()) {
-      const remAV = db.remontees.filter((x) => x.statut !== "Reçue");
+    // 👑 Administrateur ET Edwige (gestionnaire, Dashboard) : mêmes notifications de suivi des boutiques
+    // (remontées à valider : seulement celles que la personne peut valider)
+    if (me && (isAdmin() || canGererCom())) {
+      const remAV = db.remontees.filter((x) => x.statut !== "Reçue" && canValiderRem(x.boutique));
       if (remAV.length) { const bqs = [...new Set(remAV.map((x) => x.boutique))];
         h += '<div class="alert-line">💰 <span><b>' + remAV.length + " remontée" + (remAV.length > 1 ? "s" : "") + " de fonds à valider</b> — " + money0(sumMontant(remAV)) + " (" + bqs.map((b) => esc(boutiqueName(b))).join(", ") +
           "). Vérifiez le reçu, puis validez.</span>" + '<button class="btn small" data-alert-go="fonds-valider|' + esc(bqs.length === 1 ? bqs[0] : "ALL") + '">Valider</button></div>'; }
