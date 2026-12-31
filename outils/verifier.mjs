@@ -98,6 +98,8 @@ garde("Excédent : compté dans ce qui couvre la semaine", /function resteRemSem
 // toutes les alertes doivent compter l'excédent utilisé et l'excédent disponible
 garde("Alertes de fonds : même calcul que le cadre « Remonter les fonds »", !/non remontés[^\n]*sumMontant\(remonteesOf|sumMontant\(remonteesOf\([^\n]*non remontés/.test(app) &&
   (app.match(/resteAlerteSem\(/g) || []).length >= 6 && /function fgDuTermine\(bq\)[^\n]*excedentDispo\(bq\)/.test(app));
+garde("Bandeau « Fonds à remonter » du CC : même calcul (fgDuTermine)", /const total = fgDuTermine\(bq\);/.test(app) && (app.match(/resteARemonter\(/g) || []).length <= 4,
+  "un nouvel usage de resteARemonter(…) calcule sans l'excédent : passer par fgDuTermine / fgSemainesDues / resteAlerteSem");
 garde("Pas de « reste à remonter » calculé sans l'excédent utilisé", (app.match(/sumMontant\(remonteesOf\(/g) || []).length <= 1, "utiliser couvertRem(…) ou resteRemSemaine(…)");
 
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)

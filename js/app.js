@@ -4223,9 +4223,9 @@
     // Fonds à remonter : seulement les semaines TERMINÉES (la semaine en cours se remonte le lundi suivant, pas d'alerte avant)
     const r = (() => {
       if (!bq) return { total: 0, semaines: [] };
-      const r0 = resteARemonter(bq), lc = mondayOf(today()), enCours = (r0.semaines.find((x) => x.w === lc) || {}).manque || 0;
-      const total = Math.max(0, r0.total - enCours);
-      return { total, semaines: total ? r0.semaines.filter((x) => x.w < lc) : [] };
+      // même calcul que le cadre « Remonter les fonds » et les alertes (excédent utilisé et disponible déduits)
+      const total = fgDuTermine(bq);
+      return { total: total > 0.5 ? Math.round(total) : 0, semaines: total > 0.5 ? fgSemainesDues(bq) : [] };
     })();
     const recus = especesAConfirmer();
     let h = "";
