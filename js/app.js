@@ -4149,7 +4149,13 @@
     if (bioOk === null && me) { bioOk = false; bioDispo().then((v) => { bioOk = v; if (v) renderAppAlert(); }); }
     const el = $("#app-alert");
     const bq = !isAdmin() && canEntrees() ? myBoutiqueCode() : "";
-    const r = bq ? resteARemonter(bq) : { total: 0 };
+    // Fonds à remonter : seulement les semaines TERMINÉES (la semaine en cours se remonte le lundi suivant, pas d'alerte avant)
+    const r = (() => {
+      if (!bq) return { total: 0, semaines: [] };
+      const r0 = resteARemonter(bq), lc = mondayOf(today()), enCours = (r0.semaines.find((x) => x.w === lc) || {}).manque || 0;
+      const total = Math.max(0, r0.total - enCours);
+      return { total, semaines: total ? r0.semaines.filter((x) => x.w < lc) : [] };
+    })();
     const recus = especesAConfirmer();
     let h = "";
     // 🎂 Anniversaires du jour : message personnel pour le CC fêté, annonce pour tous les autres
