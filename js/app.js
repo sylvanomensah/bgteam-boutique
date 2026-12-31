@@ -5561,7 +5561,11 @@
     const base = derniere ? restant + sumBy(sorties.filter((x) => String(x.createdAt) >= String(derniere.createdAt)), (x) => x.consomme) : 0;
     return { courses, sorties, credit, consomme, ajustVal, restant, ca, derniere, retire, benefVentes: ca - consomme, remonte, aRetirer: ca - consomme - retire - remonte, venduMois, articlesMois,
       venteJour: sumBy(sJour, (x) => x.montant), consJour: sumBy(sJour, (x) => x.consomme), articlesJour: sumBy(sJour, (x) => x.qte),
-      estimationMois, benefMois, taux: estimationMois > 0 ? benefMois / estimationMois : null, base, seuilAtteint: !courses.length || restant <= db.settings.frigoSeuil };
+      estimationMois, benefMois, taux: estimationMois > 0 ? benefMois / estimationMois : null, base, ...(() => {
+        const prixConnus = (db.fgLignes || []).some((l) => l.boutique === bq && l.achat != null);
+        const stockAchat = prixConnus ? valeurAchatStock(bq) : Math.max(0, restant);
+        return { prixConnus, stockAchat, fraisCourse: prixConnus ? Math.max(0, restant - stockAchat) : 0, seuilAtteint: !courses.length || stockAchat <= db.settings.frigoSeuil };
+      })() };
   }
   // Boutiques qui ont un frigo (au moins une course)
   function boutiquesFrigo() { const s = new Set(db.fgCourses.map((c) => c.boutique)); return db.boutiques.filter((b) => s.has(b.code)); }
@@ -6164,10 +6168,12 @@
       const lundiC = mondayOf(t), lundiRev = addDays(lundiC, 7), sw = reversementSemaine(bq, lundiC);
       const reste = Math.max(0, Math.round((sw.solde + sw.reliquatAvant) * 100) / 100), enRetard = sw.reliquatAvant > 0.5;
       // 1re ligne : stock restant au coût d'achat | chiffre d'affaires du mois
-      let h = '<div class="fg-card' + (f.courses.length && f.seuilAtteint ? " orange" : "") + '"><span>Stock restant au coût d\'achat</span><b>' + (f.courses.length ? money2(Math.max(0, f.restant)) : "—") + "</b>" +
+      let h = '<div class="fg-card' + (f.courses.length && f.seuilAtteint ? " orange" : "") + '"><span>Stock restant au coût d\'achat</span><b>' + (f.courses.length ? money2(Math.max(0, f.stockAchat)) : "—") + "</b>" +
         (f.courses.length ? '<div class="fg-bar' + (f.seuilAtteint ? " bas" : "") + '"><i style="width:' + pct + '%"></i></div><small>' +
           (f.seuilAtteint ? "🛒 <b>Seuil de " + money0(db.settings.frigoSeuil) + " atteint</b> : nouvelle course de <b>" + money0(DOTATION_STANDARD) + "</b> à faire"
-            : "achats enregistrés " + money2(f.credit) + " − coût d'achat sorti " + money2(f.consomme) + (Math.abs(f.ajustVal) > 0.005 ? (f.ajustVal < 0 ? " − " : " + ") + "corrections de stock " + money2(Math.abs(f.ajustVal)) : "") + " · dernière course du " + fmtDate(f.derniere.date) + " : " + money2(f.derniere.cout)) + "</small>"
+            : (f.prixConnus ? "valeur d'achat des articles encore en stock" + (f.fraisCourse >= 1 ? " · frais de course (déplacement, sachet) non comptés : " + money2(f.fraisCourse) : "")
+              : "achats enregistrés " + money2(f.credit) + " − coût d'achat sorti " + money2(f.consomme) + (Math.abs(f.ajustVal) > 0.005 ? (f.ajustVal < 0 ? " − " : " + ") + "corrections de stock " + money2(Math.abs(f.ajustVal)) : "")) +
+              " · dernière course du " + fmtDate(f.derniere.date) + " : " + money2(f.derniere.cout)) + "</small>"
           : "<small>Aucune course enregistrée pour ce frigo</small>") + "</div>";
       // Estimation des ventes du stock disponible = Σ (quantité restante × prix de vente de la fiche produit), articles épuisés exclus
       const codesFg = [...new Set((db.fgLignes || []).filter((l) => l.boutique === bq && l.code).map((l) => l.code))];
@@ -6225,8 +6231,8 @@
       $("#fd-ouverte").innerHTML = !db_ ? "Choisissez une boutique dans le filtre pour fixer sa dotation."
         : dot ? "💰 Dotation en attente de course pour <b>" + esc(boutiqueName(db_)) + "</b> : <b>" + money2(dot.montant) + "</b> (fixée par " + esc(dot.saisiPar || "—") + " le " + fmtDate(dot.createdAt.slice(0, 10)) + ")." +
             ' <button class="btn small danger" data-fd-annul="' + dot.id + '">Annuler la dotation</button>'
-        : !fd.seuilAtteint && !admin ? "🔒 Dotation possible quand le crédit vente restant atteint <b>" + money2(db.settings.frigoSeuil) + "</b> (actuellement <b>" + money2(Math.max(0, fd.restant)) + "</b>)."
-        : (!fd.courses.length ? "🧊 Premier approvisionnement du frigo" : fd.seuilAtteint ? "✅ Seuil atteint (restant " + money2(Math.max(0, fd.restant)) + ")" : "👑 Dotation administrateur à tout moment (crédit vente restant actuel " + money2(Math.max(0, fd.restant)) + ")") +
+        : !fd.seuilAtteint && !admin ? "🔒 Dotation possible quand le stock restant (au prix d’achat) atteint <b>" + money2(db.settings.frigoSeuil) + "</b> (actuellement <b>" + money2(Math.max(0, fd.stockAchat)) + "</b>)."
+        : (!fd.courses.length ? "🧊 Premier approvisionnement du frigo" : fd.seuilAtteint ? "✅ Seuil atteint (restant " + money2(Math.max(0, fd.stockAchat)) + ")" : "👑 Dotation administrateur à tout moment (stock restant actuel " + money2(Math.max(0, fd.stockAchat)) + ")") +
           " : fixez la dotation de crédit de <b>" + esc(boutiqueName(db_)) + "</b>. La course devra être exactement égale à ce montant.";
       $("#fd-form").classList.toggle("hidden", !db_ || !!dot || (!fd.seuilAtteint && !admin));
       // Dotation standard : 20 000 FCFA proposés par défaut (modifiable)
