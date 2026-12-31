@@ -20,5 +20,6 @@ Règle : chaque nouveau bug corrigé reçoit une ligne ici **et** un garde-fou d
 | 31/12/2026 | Cadre « Remonter les fonds » sur ATILAMONOU alors que ZANGUERA est choisie | Il prenait toujours la boutique du CC | `remBoutique()` partout ; un CC ne déclare que pour sa boutique |
 | 31/12/2026 | Autorisation de remontée inutile | Bouton visible même sans semaine terminée due | Bouton seulement s'il reste des semaines terminées à remonter |
 | 31/12/2026 | Remontée en échec sur une base pas à jour | Colonne `excedent` absente | Excédent utilisé seulement si la base a la colonne ; compté dans ce qui couvre la semaine |
+| 31/12/2026 | « Fonds de la semaine non remontés » toujours affiché alors que c'était réglé | Les alertes ne comptaient que l'argent rattaché à cette semaine précise, sans l'excédent | Toutes les alertes utilisent `resteAlerteSem` et `fgDuTermine`, qui déduisent l'excédent |
 | — | Téléphones bloqués sur l'ancienne version | Repères de version modifiés | Repères anti-cache vérifiés |
 | — | Fuite de secrets | Jeton ou clé dans le code | Pas de jeton `sbp_`, pas de `service_role`, dossier `prive` jamais suivi par git |

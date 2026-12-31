@@ -94,6 +94,12 @@ garde("Autorisation de remontée : seulement pour les semaines terminées", !!in
 garde("Excédent : utilisé seulement si la base est à jour", /function excedentDispo\(bq\) \{\s*if \(!db\.remExcOk\) return 0;/.test(app));
 garde("Excédent : compté dans ce qui couvre la semaine", /function resteRemSemaine\(bq, w\)[^\n]*couvertRem\(/.test(app));
 
+// Notification « Fonds non remontés » restée affichée alors que c'était réglé (31/12/2026) :
+// toutes les alertes doivent compter l'excédent utilisé et l'excédent disponible
+garde("Alertes de fonds : même calcul que le cadre « Remonter les fonds »", !/non remontés[^\n]*sumMontant\(remonteesOf|sumMontant\(remonteesOf\([^\n]*non remontés/.test(app) &&
+  (app.match(/resteAlerteSem\(/g) || []).length >= 6 && /function fgDuTermine\(bq\)[^\n]*excedentDispo\(bq\)/.test(app));
+garde("Pas de « reste à remonter » calculé sans l'excédent utilisé", (app.match(/sumMontant\(remonteesOf\(/g) || []).length <= 1, "utiliser couvertRem(…) ou resteRemSemaine(…)");
+
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)
 garde("Frigo : seuil de dotation sur la valeur réelle du stock", /seuilAtteint: [^\n]*stockAchat <= db\.settings\.frigoSeuil/.test(app));
 

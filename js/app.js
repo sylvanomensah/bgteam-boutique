@@ -1488,7 +1488,7 @@
   $("#dc-boutique").addEventListener("change", () => renderDashCom());
   // 🧊 CC qui gèrent les reversements du frigo (CC « remontée des fonds » des boutiques avec frigo) : téléphone, WhatsApp, montant à remonter
   let fgRelanceOuvert = false, fgRelanceEnvoyees = new Set(), fgRelanceJour = "";
-  function fgDuTermine(bq) { const lc = mondayOf(today()); return r2_(sumBy(resteARemonter(bq).semaines.filter((x) => x.w < lc), (x) => x.manque)); }
+  function fgDuTermine(bq) { const lc = mondayOf(today()); return Math.max(0, r2_(sumBy(resteARemonter(bq).semaines.filter((x) => x.w < lc), (x) => x.manque) - excedentDispo(bq))); } // excédent disponible déduit
   function fgSemainesDues(bq) { const lc = mondayOf(today()); return resteARemonter(bq).semaines.filter((x) => x.w < lc); }
   function messageFrigo(cc, bq) {
     const sem = fgSemainesDues(bq), du = fgDuTermine(bq);
@@ -1525,7 +1525,7 @@
       const recuMois = sumBy(rems.filter((r) => r.statut === "Reçue" && r.semaine.slice(0, 7) === mois), (r) => r.montant);
       const attente = sumBy(rems.filter((r) => r.statut !== "Reçue"), (r) => r.montant);
       // Reste à remonter = semaines terminées non remontées + ce qui reste sur la semaine en cours
-      const enCoursDe = (bq) => Math.max(0, r2_(ventesDeclarees(bq, lc, weekEnd(lc)) - sumMontant(remonteesOf(bq, lc))));
+      const enCoursDe = (bq) => Math.max(0, r2_(ventesDeclarees(bq, lc, weekEnd(lc)) - couvertRem(remonteesOf(bq, lc))));
       const reste = r2_(sumBy(scope, (x) => fgDuTermine(x.code) + enCoursDe(x.code)));
       $("#dfg-kpis").innerHTML = kpiHtml([
         [sel.value === "ALL" ? "Ventes du frigo — toutes les boutiques" : "Ventes du frigo — " + esc(scope[0] ? scope[0].nom : ""), money0(sumBy(ventes.filter((x) => x.date.slice(0, 7) === mois), (x) => x.montant)), "", 'title="Ventes du frigo en caisse ce mois-ci"'],
@@ -1545,7 +1545,7 @@
       .map((c) => ({ cc: c.code, boutique: c.boutique, tel: telDe(c.code) }))
       .sort((a, b) => boutiqueName(a.boutique).localeCompare(boutiqueName(b.boutique)) || ccName(a.cc).localeCompare(ccName(b.cc)));
     $("#dc-fg-contacts").innerHTML = contacts.length ? contacts.map((x) => {
-      const du = fgDuTermine(x.boutique), w = mondayOf(today()), enCours = Math.max(0, r2_(ventesDeclarees(x.boutique, w, weekEnd(w)) - sumMontant(remonteesOf(x.boutique, w)))), tel = String(x.tel || "").trim();
+      const du = fgDuTermine(x.boutique), w = mondayOf(today()), enCours = Math.max(0, r2_(ventesDeclarees(x.boutique, w, weekEnd(w)) - couvertRem(remonteesOf(x.boutique, w)))), tel = String(x.tel || "").trim();
       return "<tr><td>" + esc(boutiqueName(x.boutique)) + "</td><td><b>" + esc(ccName(x.cc)) + "</b></td><td>" +
         (tel ? '<span class="tel-actions"><a class="btn small" href="tel:' + esc(tel.replace(/[^d+]/g, "")) + '">📞 ' + esc(tel) + "</a>" +
           (new Date().getDay() === 1 && du > 0.5 ? (fgRelanceEnvoyees.has(x.cc) ? ' <span class="badge ok">✓ relancé aujourd’hui</span>'
@@ -1826,7 +1826,7 @@
       // --- Actions non faites par les CC ---
       if (credit && hierManquant(b.code)) add(faire, "crit", "Contrôle du crédit d’hier non fait (recharges bloquées)", noms(ccs.filter((c) => c.credit && (shiftDe(c.code, hier) !== "matin" || shiftDe(c.code, t) === "matin"))), "credit-controle|" + b.code);
       if (credit && !venteFaite(b.code, t) && mn >= debutControle(b.code, t) + 30) add(faire, "warn", "Contrôle du crédit de ce soir pas encore fait", noms(ccs.filter((c) => c.credit && shiftDe(c.code, t) !== "matin")), "credit-controle|" + b.code);
-      const resteSem = ventesDeclarees(b.code, semPrec, weekEnd(semPrec)) - sumMontant(remonteesOf(b.code, semPrec));
+      const resteSem = resteAlerteSem(b.code, semPrec);
       if (new Date().getDay() !== 1 && resteSem > 0.5) add(faire, "crit", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés : " + money0(resteSem), noms(ccs.filter((c) => c.entrees)), "fonds-remonter|" + b.code + "|" + semPrec);
       if (credit && jourMois > 2 && commissionInfo(b.code).duAncien > 0) add(faire, "crit", "Commission des mois passés non reversée : " + money0(commissionInfo(b.code).duAncien), noms(ccs.filter((c) => c.credit)), "com-boutique|" + b.code);
       const betCcs = betExclu(b.code) ? [] : ccs.filter((c) => c.bet);
@@ -1959,8 +1959,8 @@
     const bbFaible = db.boutiques.filter((b) => { const r = bobinesOf(b.code).reste; return b.actif && r > 0 && r <= BOBINE_SEUIL; });
     if (bbFaible.length) add("warning", "🧻", "Bobines bientôt épuisées", bbFaible.map((b) => esc(b.nom) + " (" + bobinesOf(b.code).reste + ")").join(", ") + ".", "bobines|" + bbFaible[0].code);
     const semPrec = addDays(mondayOf(today()), -7);
-    const nonRem = db.boutiques.filter((b) => b.actif && ventesDeclarees(b.code, semPrec, weekEnd(semPrec)) > 0 && !remonteesOf(b.code, semPrec).length);
-    if (nonRem.length) add("warning", "💰", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés", nonRem.map((b) => esc(b.nom) + " (" + money0(ventesDeclarees(b.code, semPrec, weekEnd(semPrec))) + ")").join(", ") + ".", "fonds-remonter|" + nonRem[0].code + "|" + semPrec);
+    const nonRem = db.boutiques.filter((b) => b.actif && resteAlerteSem(b.code, semPrec) > 0.5);
+    if (nonRem.length) add("warning", "💰", "Fonds de la semaine du " + fmtDate(semPrec) + " non remontés", nonRem.map((b) => esc(b.nom) + " (" + money0(resteAlerteSem(b.code, semPrec)) + ")").join(", ") + ".", "fonds-remonter|" + nonRem[0].code + "|" + semPrec);
     const aConf = db.remontees.filter((r) => r.statut !== "Reçue");
     if (aConf.length) add("warning", "💰", aConf.length + " remontée(s) de fonds à valider", "Total " + money0(sumMontant(aConf)) + " (rubrique Fonds & dépenses).", "fonds-valider|" + (new Set(aConf.map((r) => r.boutique)).size === 1 ? aConf[0].boutique : "ALL"));
     if (aValider.length) add("warning", "📝", aValider.length + " produit(s) à valider", aValider.map((p) => esc(p.nom)).join(", ") + " (Frigo → Stock frigo, bouton ✓ Valider).", "frigo-valider|" + aValider[0].code);
@@ -3687,6 +3687,9 @@
     const produit = sems.reduce((a, w) => a + Math.max(0, couvertRem(remonteesOf(bq, w)) - ventesDeclarees(bq, w, weekEnd(w))), 0);
     return Math.max(0, Math.round((produit - sumBy(rl, (r) => r.excedent || 0)) * 100) / 100);
   }
+  // Reste réellement dû pour une semaine (notifications) : ventes − remonté − excédent utilisé, moins l'excédent encore disponible
+  // (de l'argent remonté en trop sur une autre semaine compense : la semaine n'est plus signalée)
+  function resteAlerteSem(bq, w) { return Math.max(0, Math.round((resteRemSemaine(bq, w) - excedentDispo(bq)) * 100) / 100); }
   // Excédent utilisé pour la remontée en cours de saisie (case à cocher, cochée par défaut)
   let rmUseExc = true;
   function excRemUtilise(bq, w) {
@@ -4346,9 +4349,9 @@
         '<button class="btn small" data-alert-go="credit-controle|' + esc(sansCtrl[0].code) + '">Voir</button></div>';
       // Fonds de la semaine passée non remontés (après le lundi)
       const semP = addDays(mondayOf(today()), -7);
-      const nonRemA = new Date().getDay() !== 1 ? db.boutiques.filter((b) => b.actif && ventesDeclarees(b.code, semP, weekEnd(semP)) - sumMontant(remonteesOf(b.code, semP)) > 0.5) : [];
+      const nonRemA = new Date().getDay() !== 1 ? db.boutiques.filter((b) => b.actif && resteAlerteSem(b.code, semP) > 0.5) : [];
       if (nonRemA.length) h += '<div class="alert-line">💰 <span><b>Fonds de la semaine du ' + fmtDate(semP) + " non remontés</b> — " +
-        nonRemA.map((b) => esc(b.nom) + " (" + money0(ventesDeclarees(b.code, semP, weekEnd(semP)) - sumMontant(remonteesOf(b.code, semP))) + ")").join(", ") + ".</span>" +
+        nonRemA.map((b) => esc(b.nom) + " (" + money0(resteAlerteSem(b.code, semP)) + ")").join(", ") + ".</span>" +
         '<button class="btn small" data-alert-go="fonds-remonter|' + esc(nonRemA[0].code) + "|" + semP + '">Voir</button></div>';
       // Commissions des mois passés non reversées (après le 2 du mois)
       const comNR = Number(today().slice(8, 10)) > 2 ? boutiquesCredit().filter((b) => commissionInfo(b.code).duAncien > 0) : [];
