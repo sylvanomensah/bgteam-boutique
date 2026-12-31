@@ -2577,12 +2577,20 @@
     $("#c-client").value = "PASSAGER";
     renderCart();
     toast("Vente enregistrée — ticket N° " + ticket);
-    // Reçu en miniature sous la caisse : impression seulement si on clique sur « Imprimer le reçu »
+    // Le reçu ne s'affiche plus tout seul : un bouton permet au CC de le sortir s'il le veut
     $("#f-remis").value = remis;
-    renderFacture();
-    $("#f-ticket").value = String(ticket);
-    afficherRecuCaisse(ticket);
-    $("#c-last").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    derniereVente = { ticket, remis };
+    recuCaisse = null; $("#c-last-zone").classList.add("hidden");
+    $("#c-last-titre").textContent = "Reçus";
+    $("#c-last-vide").classList.remove("hidden");
+    $("#c-last-vide").innerHTML = '<button type="button" class="btn small primary" data-recu-dernier>🧾 Sortir le reçu du ticket N° ' + ticket + "</button>" +
+      ' <span class="muted">Vous pouvez aussi chercher un ancien reçu par son numéro.</span>';
+  });
+  let derniereVente = null;
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-recu-dernier]") || !derniereVente) return;
+    $("#f-remis").value = derniereVente.remis;
+    if (afficherRecuCaisse(derniereVente.ticket)) $("#c-last").scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
 
   // Imprimer le reçu de la dernière vente (le ticket est déjà préparé dans Facturation, que l'impression utilise)
