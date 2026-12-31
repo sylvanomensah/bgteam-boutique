@@ -328,6 +328,7 @@
     // (une correction de surplus après le contrôle met à jour le total et l'écart)
     (db.bet || []).forEach((r) => { r.fondsSaisi = r.fonds; r.fonds = Math.round(sumBy((db.betRem || []).filter((x) => x.boutique === r.boutique && x.date >= r.date.slice(0, 8) + "01" && x.date <= r.date), (x) => x.montant) * 100) / 100; });
     lastReload = Date.now();
+    try { window.dispatchEvent(new Event("bgteam:donnees")); } catch (e) { /* ancien navigateur */ }
   }
   // Exécute une écriture, recharge les données et réaffiche l'écran courant.
   async function act(fn, okMsg, btn) {
@@ -3977,10 +3978,13 @@
   function appliquerModeRem(bq) {
     const m = modeRemBq(bq), sel = $("#rm-mode"), cur = sel.value;
     const opts = m ? [m] : ["Espèces", "Mobile money"];
+    if ($("#rm-mode-bq")) { $("#rm-mode-bq").value = m; $("#rm-mode-bq").disabled = !bq; }
+    // ⚡ rien à refaire si les choix n'ont pas changé (appelé à chaque chiffre tapé dans le montant)
+    if (sel.dataset.opts === opts.join("|")) return;
+    sel.dataset.opts = opts.join("|");
     sel.innerHTML = opts.map((o) => "<option>" + o + "</option>").join("");
     sel.value = opts.includes(cur) ? cur : opts[0];
     sel.disabled = opts.length === 1;
-    if ($("#rm-mode-bq")) { $("#rm-mode-bq").value = m; $("#rm-mode-bq").disabled = !bq; }
     syncRmNote();
   }
   $("#rm-mode-bq").addEventListener("change", async (e) => {
@@ -4278,6 +4282,8 @@
     if (r.total) {
       h += '<div class="alert-line">⚠ <span><b>Fonds à remonter : ' + money0(r.total) + "</b> — " +
         r.semaines.map((x) => "semaine du " + fmtDate(x.w) + " : " + money0(x.manque)).join(" · ") +
+        // le total déduit l'argent remonté EN TROP une semaine précédente : on l'indique pour que les chiffres concordent
+        (sumBy(r.semaines, (x) => x.manque) - r.total >= 1 ? " · excédent déjà remonté : −" + money0(sumBy(r.semaines, (x) => x.manque) - r.total) : "") +
         '</span> <button class="btn small" data-alert-go="fonds-remonter|' + esc(myBoutiqueCode() || "") + "|" + esc((r.semaines[0] || {}).w || "") + '">Remonter les fonds</button></div>';
     }
     // 👆 Proposition d'activer l'empreinte (appareil compatible, pas encore activée, pas refusée)
@@ -4368,6 +4374,15 @@
     if (n.length < 6) return null;
     return db.remontees.find((r) => r.id !== exceptId && (r.txId === n || String(r.note || "").replace(/\D/g, "") === n)) || null;
   }
+  // ⚡ une seule adresse d'aperçu par photo (avant : une nouvelle à chaque chiffre tapé → mémoire gaspillée)
+  const apercus = {};
+  function urlApercu(cle, blob) {
+    const a = apercus[cle];
+    if (a && a.blob === blob) return a.url;
+    if (a) try { URL.revokeObjectURL(a.url); } catch (e) {}
+    apercus[cle] = { blob, url: URL.createObjectURL(blob) };
+    return apercus[cle].url;
+  }
   function syncRmNote() {
     const ref = $("#rm-mode").value !== "Espèces";
     // Espèces : remises directement (plus de « CC qui reçoit », service supprimé) ; Mobile money : on joint le reçu
@@ -4386,7 +4401,7 @@
     else if (rmPhotoBlob && rmOcr) lecture = '<span class="ocr-info warn">ℹ ' + (rmOcr.tx ? "" : "Référence (Ref) illisible. ") + (rmOcr.montant ? "" : "Montant illisible. ") +
       "Vous pouvez envoyer quand même : l'admin vérifiera la photo.</span>";
     $("#rm-photo-preview").innerHTML = rmPhotoBlob
-      ? '<img src="' + URL.createObjectURL(rmPhotoBlob) + '" alt="Reçu du dépôt"><div class="ocr-col">' + lecture + '<button type="button" class="btn small danger" id="rm-photo-rm">Retirer</button></div>'
+      ? '<img src="' + urlApercu("rm", rmPhotoBlob) + '" alt="Reçu du dépôt"><div class="ocr-col">' + lecture + '<button type="button" class="btn small danger" id="rm-photo-rm">Retirer</button></div>'
       : "<span>Ajoutez la <b>capture d'écran du reçu</b> de dépôt mobile money. L'application la lit automatiquement. <b>Obligatoire.</b></span>";
   }
   $("#rm-mode").addEventListener("change", syncRmNote);
@@ -5273,7 +5288,7 @@
     if (cvPhotoBlob && cvOcrEnCours) lecture = '<span class="ocr-info">🔎 Lecture automatique du message…</span>';
     else if (cvPhotoBlob && cvOcr && cvOcr.lu) lecture = '<span class="ocr-info ok">✅ Lu : ' + money0(cvOcr.montant) + " · N° " + esc(cvOcr.tx) + (cvOcr.marchand ? " · code marchand " + esc(code) + " ✓" : code ? ' · <b class="neg">code marchand ' + esc(code) + " non trouvé</b>" : "") + "</span>";
     else if (cvPhotoBlob && cvOcr) lecture = '<span class="ocr-info warn">⚠ Message mal lu : l\u2019admin vérifiera la photo.</span>';
-    $("#cv-photo-preview").innerHTML = cvPhotoBlob ? '<img src="' + URL.createObjectURL(cvPhotoBlob) + '" alt="Message de la transaction"><div class="ocr-col">' + lecture + '<button type="button" class="btn small danger" id="cv-photo-rm">Retirer</button></div>' : "";
+    $("#cv-photo-preview").innerHTML = cvPhotoBlob ? '<img src="' + urlApercu("cv", cvPhotoBlob) + '" alt="Message de la transaction"><div class="ocr-col">' + lecture + '<button type="button" class="btn small danger" id="cv-photo-rm">Retirer</button></div>' : "";
   }
   $("#cv-mode").addEventListener("change", syncCvPhoto);
   $("#cv-photo").addEventListener("change", async (e) => {
@@ -5772,6 +5787,8 @@
   }
   // 🛒 Performance de vente de sa boutique (CC) : objectif, vente, % et rang — la base ne renvoie que SA ligne (jamais la balance)
   const perfCache = {};
+  // les chiffres de vente changent (saisie de Nic / Edwige) : on les relit à chaque rechargement des données
+  window.addEventListener("bgteam:donnees", () => Object.keys(perfCache).forEach((k) => delete perfCache[k]));
   function renderPerfVente() {
     const voir = !peutObjBet() && !!me && !!myBoutiqueCode() && !betExclu(myBoutiqueCode());
     $("#bet-perf-card").classList.toggle("hidden", !voir); if (!voir) return;
