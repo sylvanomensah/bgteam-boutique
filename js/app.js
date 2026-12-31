@@ -3672,7 +3672,7 @@
     act(async () => chk(await sb.from("remontee_autorisations").insert({ boutique: bq, jour: today(), par: me.nom || me.email || "" })),
       "🔓 " + boutiqueName(bq) + " peut remonter les fonds aujourd'hui.", e.target.closest("button"));
   });
-  function remonteeVerrouillee() { return !isAdmin() && new Date().getDay() !== 1 && !remAutoriseeAuj(myBoutiqueCode()); }
+  function remonteeVerrouillee() { return !isAdmin() && new Date().getDay() !== 1 && !remAutoriseeAuj(remBoutique()); }
   const peutAutoriserRem = () => isAdmin() || canGererCom();
   function prochainLundi() { return addDays(mondayOf(today()), 7); }
   function resteRemSemaine(bq, w) { return Math.round((ventesDeclarees(bq, w, weekEnd(w)) - sumMontant(remonteesOf(bq, w))) * 100) / 100; }
@@ -3852,7 +3852,7 @@
     const t = today();
 
     // Formulaire de remontée (CC entrées de sa boutique ; l'admin choisit une boutique dans le filtre)
-    const remBq = admin ? ($("#fd-boutique").value !== "ALL" ? $("#fd-boutique").value : "") : (canEntrees() ? myBoutiqueCode() : "");
+    const remBq = remBoutique();
     $("#fd-remonter").classList.toggle("hidden", !canEntrees());
     const scur = $("#rm-semaine").value;
     const lundi = mondayOf(t), weeks = [];
@@ -3869,7 +3869,7 @@
       } else {
         majRmInfo(true);
       }
-      $("#rm-save").disabled = !remBq || remonteeVerrouillee();
+      $("#rm-save").disabled = !remBq || remonteeVerrouillee() || (!admin && remBq !== myBoutiqueCode());
       if (remBq && remonteeVerrouillee()) $("#rm-info").innerHTML += '<p class="hint neg" style="margin:8px 0 0">🔒 <b>Les remontées se font uniquement le lundi.</b> Prochain versement : <b>lundi ' + fmtDate(prochainLundi()) +
         "</b>.</p>";
       syncRmNote(); // liste des CC qui peuvent recevoir les espèces
@@ -4039,8 +4039,15 @@
     appliquerModeRem(bq);
     toast("Mode de remontée de " + boutiqueName(bq) + " : " + (e.target.value || "Espèces ou Mobile money") + ".");
   });
+  // Boutique du cadre « Remonter les fonds » : celle choisie dans le filtre (admin, vue toutes boutiques), sinon celle du CC
+  function remBoutique() {
+    const f = $("#fd-boutique").value;
+    if (isAdmin()) return f && f !== "ALL" ? f : "";
+    if (isGlobal() && f && f !== "ALL") return f;
+    return canEntrees() ? myBoutiqueCode() : "";
+  }
   function majRmInfo(proposer) {
-    const admin = isAdmin(), remBq = admin ? ($("#fd-boutique").value !== "ALL" ? $("#fd-boutique").value : "") : (canEntrees() ? myBoutiqueCode() : "");
+    const admin = isAdmin(), remBq = remBoutique();
     if (!remBq) { if ($("#rm-mode-bq")) $("#rm-mode-bq").disabled = true; return; }
     appliquerModeRem(remBq); // mode imposé par l'admin pour cette boutique
     // 🔓 Admin / Edwige : autoriser la remontée aujourd'hui (un autre jour que le lundi) pour cette boutique
@@ -4521,9 +4528,10 @@
   syncRmNote();
   $("#rm-save").addEventListener("click", (e) => {
     const admin = isAdmin();
-    const bq = admin ? $("#fd-boutique").value : myBoutiqueCode();
+    const bq = remBoutique();
     const montant = Number($("#rm-montant").value);
     if (!bq || bq === "ALL") return toast("Choisissez une boutique.");
+    if (!admin && bq !== myBoutiqueCode()) return toast("Seul le CC de " + boutiqueName(bq) + " peut déclarer sa remontée (vous voyez ses chiffres en consultation).");
     if (!(montant > 0)) return toast("Indiquez le montant remis.");
     if (remonteeVerrouillee()) return toast("🔒 Les remontées se font uniquement le lundi (prochain : lundi " + fmtDate(prochainLundi()) + ").");
     if (!admin && $("#rm-semaine").value >= mondayOf(today())) return toast("La semaine en cours se remonte le lundi suivant.");
