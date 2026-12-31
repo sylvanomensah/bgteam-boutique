@@ -167,19 +167,42 @@
     if (res && res.error) throw res.error;
     return res ? res.data : undefined;
   }
-  async function fetchAll(table, order) {
-    const size = 1000;
-    let all = [], from = 0;
+  async function rpcAll(nom, ordre) {
+    const size = 1000; let all = [], from = 0;
     for (;;) {
-      let q = sb.from(table).select("*").range(from, from + size - 1);
-      if (order) q = q.order(order, { ascending: true });
-      const data = chk(await q);
+      let q = sb.rpc(nom);
+      (ordre || []).forEach((c) => { q = q.order(c, { ascending: true }); });
+      const data = chk(await q.range(from, from + size - 1)) || [];
       all = all.concat(data);
       if (data.length < size) break;
       from += size;
     }
     return all;
   }
+  // Lecture d'une table par pages de 1 000 lignes. 🐞 L'ordre doit être UNIQUE : plusieurs lignes d'un même ticket ont la même heure
+  // (created_at) et, en limite de page, certaines pouvaient être lues deux fois ou sautées. On ajoute donc l'identifiant (id) au tri.
+  const sansId = new Set();
+  async function fetchAll(table, order) {
+    const size = 1000;
+    const lire = async (avecId) => {
+      let all = [], from = 0;
+      for (;;) {
+        let q = sb.from(table).select("*");
+        if (order) q = q.order(order, { ascending: true });
+        if (avecId && order !== "id") q = q.order("id", { ascending: true });
+        const data = chk(await q.range(from, from + size - 1));
+        all = all.concat(data);
+        if (data.length < size) break;
+        from += size;
+      }
+      return all;
+    };
+    if (!sansId.has(table)) {
+      try { return await lire(true); } catch (e) { if (!/id/i.test(errMsg(e))) throw e; sansId.add(table); } // table sans colonne id
+    }
+    return lire(false);
+  }
+
   async function reload() {
     const [settingsRes, products, costs, ccs, entries, sales, users, courses, boutiques, conges, fiches, charges, remontees, bobines, stocksInit, retraits, crAchats, crVers, crSoldes, crVentes] = await Promise.all([
       sb.from("settings").select("*").eq("id", 1).maybeSingle(),
@@ -225,7 +248,7 @@
       isAdmin() ? fetchAll("frigo_retraits", "created_at") : Promise.resolve([]),
       fetchAll("frigo_dotations", "created_at"),
       // Ventes en caisse des produits du frigo (calculées par la base : prix d'achat de la dernière course)
-      sb.rpc("frigo_sorties").then((r) => chk(r) || [], vide),
+      rpcAll("frigo_sorties", ["created_at", "sale_id", "code"]).catch(vide),
       fetchAll("tresor_mouvements", "date").catch(vide), // la base ne renvoie rien aux autres CC
       // 1er Bet : surplus, saisies (GG Rapide, GG Zone, total des fonds remontés), objectifs
       fetchAll("bet_remontees", "date").catch(vide),
@@ -234,7 +257,7 @@
       // Corrections du stock frigo faites par l'admin (écart d'inventaire)
       fetchAll("frigo_ajustements", "created_at").catch(vide),
       // Stock frigo : lignes des courses (quantités ; prix d'achat selon les droits)
-      sb.rpc("frigo_stock_lignes").then((r) => chk(r) || [], vide),
+      rpcAll("frigo_stock_lignes", ["created_at", "course_id", "code"]).catch(vide),
       // Anniversaires du jour (sans date ni âge) : pour les notifications
       sb.rpc("anniversaires_du_jour").then((r) => chk(r) || [], vide)
     ]);
