@@ -2290,3 +2290,64 @@ language sql stable security definer set search_path = public as $f$
       or (d >= date '2026-11-01' and d <= date '2026-11-30' and d < (now() at time zone 'Africa/Lome')::date
           and (now() at time zone 'Africa/Lome')::date <= date '2026-12-01');
 $f$;
+
+-- Remontée des fonds autorisée un autre jour que le lundi (admin ou gestionnaire des commissions), pour un jour donné
+create table if not exists public.remontee_autorisations (
+  id uuid primary key default gen_random_uuid(),
+  boutique text not null references public.boutiques(code) on update cascade on delete cascade,
+  jour date not null default ((now() at time zone 'Africa/Lome')::date),
+  par text not null default '',
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  unique (boutique, jour)
+);
+alter table public.remontee_autorisations enable row level security;
+drop policy if exists rem_auto_select on public.remontee_autorisations;
+create policy rem_auto_select on public.remontee_autorisations for select to authenticated using (public.is_member());
+drop policy if exists rem_auto_insert on public.remontee_autorisations;
+create policy rem_auto_insert on public.remontee_autorisations for insert to authenticated with check (public.is_admin() or public.can_gerer_commissions());
+drop policy if exists rem_auto_delete on public.remontee_autorisations;
+create policy rem_auto_delete on public.remontee_autorisations for delete to authenticated using (public.is_admin() or public.can_gerer_commissions());
+grant select, insert, delete on public.remontee_autorisations to authenticated;
+-- Remontées : lundi (sauf autorisation du jour) ; reçu = justificatif (écarts signalés en alerte, plus bloquants)
+create or replace function public.remontees_before_insert() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_num text; v_dest text; v_mt numeric; v_tel text; v_exp text;
+begin
+  new.tx_id := nullif(regexp_replace(coalesce(new.tx_id, ''), '\D', '', 'g'), '');
+  new.reception_confirmee_le := null; new.reception_confirmee_par := '';
+  -- Versement des fonds par les CC : uniquement le lundi (heure de Lomé), pour des semaines terminées
+  if not public.is_admin() then
+    if extract(isodow from (now() at time zone 'Africa/Lome')) <> 1
+       and not exists (select 1 from public.remontee_autorisations a where a.boutique = new.boutique and a.jour = (now() at time zone 'Africa/Lome')::date) then
+      raise exception 'Les remontées se font uniquement le lundi (sauf autorisation du jour par l''admin ou le gestionnaire)';
+    end if;
+    if new.semaine >= date_trunc('week', now() at time zone 'Africa/Lome')::date then
+      raise exception 'La semaine en cours se remonte le lundi suivant';
+    end if;
+  end if;
+  if new.mode = 'Espèces' then
+    -- Service « Reçoit les espèces » supprimé (13/11/2026) : remise directe, validée par l'admin
+    new.cc_receveur := null;
+    return new;
+  end if;
+  if public.is_admin() then return new; end if;
+  v_mt := nullif(new.recu_infos ->> 'montant', '')::numeric;
+  -- reçu = simple justificatif : un écart est signalé à l'admin, il ne bloque plus la remontée
+  if v_mt is not null and v_mt <> new.montant then
+    new.alerte := trim(coalesce(new.alerte, '') || ' Montant du reçu (' || v_mt || ' F) différent du montant déclaré.');
+  end if;
+  select regexp_replace(coalesce(nullif(paiement_code, ''), numero_depot, ''), '\D', '', 'g') into v_num from public.settings where id = 1;
+  v_dest := regexp_replace(coalesce(new.recu_infos ->> 'destinataire', ''), '\D', '', 'g');
+  if coalesce(v_num, '') <> '' and v_dest <> '' and right(v_num, 4) <> right(v_dest, 4) then
+    new.alerte := trim(coalesce(new.alerte, '') || ' Numéro marchand non retrouvé sur le reçu.');
+  end if;
+  -- Expéditeur du reçu ≠ numéro enregistré du CC (fiche RH) : on accepte mais on signale à l'admin
+  select regexp_replace(coalesce(telephone, ''), '\D', '', 'g') into v_tel from public.rh_fiches where cc = new.cc;
+  v_exp := regexp_replace(coalesce(new.recu_infos ->> 'expediteur', ''), '\D', '', 'g');
+  if coalesce(v_tel, '') <> '' and v_exp <> '' and right(v_tel, 4) <> right(v_exp, 4) then
+    new.alerte := trim(new.alerte || ' Expéditeur du reçu (****' || right(v_exp, 4) || ') différent du numéro du CC (****' || right(v_tel, 4) || ').');
+  end if;
+  if new.tx_id is null then new.alerte := trim(new.alerte || ' Reçu non lu automatiquement.'); end if;
+  return new;
+end $$;

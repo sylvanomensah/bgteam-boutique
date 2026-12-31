@@ -231,7 +231,7 @@
     // Chaque source garde son repli (table absente ou non autorisée = liste vide).
     const vide = () => [], rpcListe = (nom) => sb.rpc(nom).then((r) => (r.error ? [] : r.data || []), () => []);
     const [crAjust, crDemandes, visites, crContacts, bbContacts, notifVu, fgCourses, fgDetails, fgVentes, fgRetraits, fgDotations,
-      fgSorties, tresorMvts, betRems, betSaisies, betObjs, fgAjust, fgLignes, anniv] = await Promise.all([
+      fgSorties, tresorMvts, betRems, betSaisies, betObjs, fgAjust, remAutos, fgLignes, anniv] = await Promise.all([
       fetchAll("credit_ajustements", "created_at"),
       // Demandes de versement des commissions (gestionnaire des commissions) ; table absente = aucune demande
       fetchAll("credit_demandes", "created_at").catch(vide),
@@ -256,6 +256,7 @@
       fetchAll("bet_objectifs", "mois").catch(vide),
       // Corrections du stock frigo faites par l'admin (écart d'inventaire)
       fetchAll("frigo_ajustements", "created_at").catch(vide),
+      fetchAll("remontee_autorisations", "jour").catch(vide),
       // Stock frigo : lignes des courses (quantités ; prix d'achat selon les droits)
       rpcAll("frigo_stock_lignes", ["created_at", "course_id", "code"]).catch(vide),
       // Anniversaires du jour (sans date ni âge) : pour les notifications
@@ -336,6 +337,7 @@
       crContacts: (crContacts || []).map((x) => ({ cc: String(x.cc), boutique: x.boutique || "", tel: x.telephone || "" })),
       bbContacts: (bbContacts || []).map((x) => ({ cc: String(x.cc), tel: x.telephone || "" })),
       notifVu: notifVu || "",
+      remAuto: (remAutos || []).map((x) => ({ id: x.id, boutique: x.boutique, jour: x.jour, par: x.par || "" })),
       visites: (visites || []).map((v) => ({ userId: v.user_id, cc: v.cc ? String(v.cc) : "", nom: v.nom || "", jour: v.jour, nb: Number(v.nb) || 1, premiere: v.premiere, derniere: v.derniere })),
       crDemandes: (crDemandes || []).map((x) => ({ id: x.id, createdAt: x.created_at, demandeur: x.demandeur || "" })),
       crAjust: crAjust.map((x) => ({ id: x.id, boutique: x.boutique, date: x.date, op: x.operateur, montant: Number(x.montant), note: x.note || "", saisiPar: x.saisi_par || "", createdAt: x.created_at })),
@@ -3661,7 +3663,17 @@
   const REM_TOTAL_DEPUIS = "2026-11-12T17:00";
   // Reste à remonter d'une semaine (ventes déclarées − déjà remonté)
   // Versement des fonds : uniquement le lundi pour les CC (l'admin peut enregistrer à tout moment)
-  function remonteeVerrouillee() { return !isAdmin() && new Date().getDay() !== 1; }
+  // Remontée autorisée un autre jour que le lundi par l'admin ou Edwige (gestionnaire), pour aujourd'hui seulement
+  const remAutoriseeAuj = (bq) => (db.remAuto || []).find((a) => a.boutique === bq && a.jour === today()) || null;
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#rm-autoriser-btn") || !peutAutoriserRem()) return;
+    const bq = $("#fd-boutique").value; if (!bq || bq === "ALL") return toast("Choisissez une boutique dans le filtre.");
+    if (!confirm("Autoriser " + boutiqueName(bq) + " à remonter les fonds AUJOURD'HUI (" + fmtDate(today()) + ") ?")) return;
+    act(async () => chk(await sb.from("remontee_autorisations").insert({ boutique: bq, jour: today(), par: me.nom || me.email || "" })),
+      "🔓 " + boutiqueName(bq) + " peut remonter les fonds aujourd'hui.", e.target.closest("button"));
+  });
+  function remonteeVerrouillee() { return !isAdmin() && new Date().getDay() !== 1 && !remAutoriseeAuj(myBoutiqueCode()); }
+  const peutAutoriserRem = () => isAdmin() || canGererCom();
   function prochainLundi() { return addDays(mondayOf(today()), 7); }
   function resteRemSemaine(bq, w) { return Math.round((ventesDeclarees(bq, w, weekEnd(w)) - sumMontant(remonteesOf(bq, w))) * 100) / 100; }
   // Semaine proposée : la plus ancienne qui doit encore de l'argent, sinon la semaine en cours
@@ -4031,6 +4043,16 @@
     const admin = isAdmin(), remBq = admin ? ($("#fd-boutique").value !== "ALL" ? $("#fd-boutique").value : "") : (canEntrees() ? myBoutiqueCode() : "");
     if (!remBq) { if ($("#rm-mode-bq")) $("#rm-mode-bq").disabled = true; return; }
     appliquerModeRem(remBq); // mode imposé par l'admin pour cette boutique
+    // 🔓 Admin / Edwige : autoriser la remontée aujourd'hui (un autre jour que le lundi) pour cette boutique
+    const zAut = $("#rm-autoriser");
+    if (zAut) {
+      const montrer = peutAutoriserRem() && new Date().getDay() !== 1 && !!$("#fd-boutique").value && $("#fd-boutique").value !== "ALL";
+      zAut.classList.toggle("hidden", !montrer);
+      if (montrer) { const bqA = $("#fd-boutique").value, deja = remAutoriseeAuj(bqA);
+        zAut.innerHTML = deja ? '<p class="hint pos" style="margin:0">✅ Remontée autorisée aujourd\'hui pour <b>' + esc(boutiqueName(bqA)) + "</b>" + (deja.par ? " par " + esc(deja.par) : "") + ".</p>"
+          : '<button type="button" class="btn small" id="rm-autoriser-btn">🔓 Autoriser ' + esc(boutiqueName(bqA)) + " à remonter les fonds aujourd'hui</button>" +
+            ' <small class="muted">(si le CC n\'a pas pu remonter le lundi)</small>'; }
+    }
     const w = $("#rm-semaine").value, r = sumMontant(remonteesOf(remBq, w)), frigo = db.fgCourses.some((c) => c.boutique === remBq);
     const fs = fgSemaine(remBq, w);
     const base = Math.max(0, fs.ventes - r);
@@ -4323,6 +4345,9 @@
         (sumBy(r.semaines, (x) => x.manque) - r.total >= 1 ? " · excédent déjà remonté : −" + money0(sumBy(r.semaines, (x) => x.manque) - r.total) : "") +
         '</span> <button class="btn small" data-alert-go="fonds-remonter|' + esc(myBoutiqueCode() || "") + "|" + esc((r.semaines[0] || {}).w || "") + '">Remonter les fonds</button></div>';
     }
+    if (me && !isAdmin() && myBoutiqueCode() && new Date().getDay() !== 1 && remAutoriseeAuj(myBoutiqueCode()) && fgDuTermine(myBoutiqueCode()) > 0.5)
+      h += '<div class="alert-line ok">🔓 <span><b>Remontée des fonds autorisée aujourd\'hui</b>' + (remAutoriseeAuj(myBoutiqueCode()).par ? " par " + esc(remAutoriseeAuj(myBoutiqueCode()).par) : "") +
+        " : " + money0(fgDuTermine(myBoutiqueCode())) + " à remonter.</span>" + '<button class="btn small success" data-alert-go="fonds-remonter|' + esc(myBoutiqueCode()) + '">Remonter les fonds</button></div>';
     // 👆 Proposition d'activer l'empreinte (appareil compatible, pas encore activée, pas refusée)
     let propose = ""; try { propose = sessionStorage.getItem("bio-proposee") || ""; } catch (e) {}
     const bioAct = bioInfo();
