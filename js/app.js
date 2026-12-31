@@ -4046,12 +4046,15 @@
     // 🔓 Admin / Edwige : autoriser la remontée aujourd'hui (un autre jour que le lundi) pour cette boutique
     const zAut = $("#rm-autoriser");
     if (zAut) {
-      const montrer = peutAutoriserRem() && new Date().getDay() !== 1 && !!$("#fd-boutique").value && $("#fd-boutique").value !== "ALL";
+      // seulement s'il reste de l'argent à remonter sur des semaines TERMINÉES (jamais pour la semaine en cours)
+      const bqA = $("#fd-boutique").value, semDues = bqA && bqA !== "ALL" ? fgSemainesDues(bqA) : [], duA = semDues.length ? fgDuTermine(bqA) : 0;
+      const montrer = peutAutoriserRem() && new Date().getDay() !== 1 && !!bqA && bqA !== "ALL" && (duA > 0.5 || !!remAutoriseeAuj(bqA));
       zAut.classList.toggle("hidden", !montrer);
-      if (montrer) { const bqA = $("#fd-boutique").value, deja = remAutoriseeAuj(bqA);
-        zAut.innerHTML = deja ? '<p class="hint pos" style="margin:0">✅ Remontée autorisée aujourd\'hui pour <b>' + esc(boutiqueName(bqA)) + "</b>" + (deja.par ? " par " + esc(deja.par) : "") + ".</p>"
-          : '<button type="button" class="btn small" id="rm-autoriser-btn">🔓 Autoriser ' + esc(boutiqueName(bqA)) + " à remonter les fonds aujourd'hui</button>" +
-            ' <small class="muted">(si le CC n\'a pas pu remonter le lundi)</small>'; }
+      if (montrer) { const deja = remAutoriseeAuj(bqA);
+        zAut.innerHTML = deja ? '<p class="hint pos" style="margin:0">✅ Remontée autorisée aujourd\'hui pour <b>' + esc(boutiqueName(bqA)) + "</b>" + (deja.par ? " par " + esc(deja.par) : "") + " (semaines terminées seulement).</p>"
+          : '<div class="rm-aut-boite"><div><b>⏰ ' + esc(boutiqueName(bqA)) + " n'a pas remonté " + money0(duA) + "</b> (semaine" + (semDues.length > 1 ? "s" : "") + " du " + semDues.map((x) => fmtDate(x.w)).join(", du ") + ").</div>" +
+            '<button type="button" class="btn primary" id="rm-autoriser-btn">🔓 Autoriser la remontée aujourd\'hui</button>' +
+            '<small class="muted">Valable aujourd\'hui seulement, pour les semaines terminées (pas la semaine en cours).</small></div>'; }
     }
     const w = $("#rm-semaine").value, r = sumMontant(remonteesOf(remBq, w)), frigo = db.fgCourses.some((c) => c.boutique === remBq);
     const fs = fgSemaine(remBq, w);
