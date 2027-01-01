@@ -108,6 +108,10 @@ garde("Notifications de suivi visibles par l'admin ET Edwige", /Administrateur E
 // Boutons « 📲 Prévenir » (WhatsApp) sur les notifications de suivi (31/12/2026)
 garde("Notifications de suivi : bouton WhatsApp « Prévenir » sur chacune", (app.match(/boutonsPrevenir\(/g) || []).length >= 6 && /function lienWhatsApp\(tel, message\)/.test(app));
 
+// 1er Bet du 01/01/2027 : l'admin bloqué (« Demain, avant 15 h 30 ») sur un mois futur ou le 1er du mois
+garde("1er Bet : admin et Edwige contrôlent à tout moment (jours jusqu'à aujourd'hui)", /if \(isAdmin\(\) \|\| peutObjBet\(\)\) \{\s*const m = [^\n]*< today\(\) \? lastDayOfMonth\(m \+ "-01"\) : today\(\);/.test(app));
+garde("1er Bet : pas de mois futur, mois passé proposé à tous du 1er au 3", app.includes('$("#bet-mois").max = today().slice(0, 7);') && app.includes('if (pOuverte && !betMoisChoisi) $("#bet-mois").value = pOuverte.slice(0, 7);'));
+
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)
 garde("Frigo : seuil de dotation sur la valeur réelle du stock", /seuilAtteint: [^\n]*stockAchat <= db\.settings\.frigoSeuil/.test(app));
 

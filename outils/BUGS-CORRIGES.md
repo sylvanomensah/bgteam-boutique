@@ -22,5 +22,6 @@ Règle : chaque nouveau bug corrigé reçoit une ligne ici **et** un garde-fou d
 | 31/12/2026 | Remontée en échec sur une base pas à jour | Colonne `excedent` absente | Excédent utilisé seulement si la base a la colonne ; compté dans ce qui couvre la semaine |
 | 31/12/2026 | « Fonds de la semaine non remontés » toujours affiché alors que c'était réglé | Les alertes ne comptaient que l'argent rattaché à cette semaine précise, sans l'excédent | Toutes les alertes utilisent `resteAlerteSem` et `fgDuTermine`, qui déduisent l'excédent |
 | 31/12/2026 | Edwige ne voyait pas les notifications de suivi (écart crédit, contrôle non fait, fonds non remontés, dotation sans course…) | Bloc réservé à l'admin | Bloc ouvert à `isAdmin() \|\| canGererCom()` ; remontées à valider filtrées par `canValiderRem` |
+| 01/01/2027 | Admin bloqué au 1er Bet (« Demain, avant 15 h 30 ») | Mois futur (décembre 2027) possible, et le 1er du mois aucun jour n'était ouvert (jusqu'à hier seulement) | Admin et Edwige : jours jusqu'à aujourd'hui ; pas de mois futur ; mois passé proposé à tous du 1er au 3 |
 | — | Téléphones bloqués sur l'ancienne version | Repères de version modifiés | Repères anti-cache vérifiés |
 | — | Fuite de secrets | Jeton ou clé dans le code | Pas de jeton `sbp_`, pas de `service_role`, dossier `prive` jamais suivi par git |

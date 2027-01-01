@@ -5682,9 +5682,9 @@
   const BET_RATTRAPAGE_MOIS = "2026-11";
   function betJoursRem() {
     const hier = addDays(today(), -1);
-    // Admin, Nic (CC 01) et Edwige (CC 02) : tous les jours du mois choisi (jusqu'à hier) pour rattraper les surplus d'une boutique
+    // Admin, Nic (CC 01) et Edwige (CC 02) : à tout moment, tous les jours du mois choisi (jusqu'à aujourd'hui) pour déclarer ou rattraper
     if (isAdmin() || peutObjBet()) {
-      const m = ($("#bet-mois") && $("#bet-mois").value) || today().slice(0, 7), fin = lastDayOfMonth(m + "-01") < hier ? lastDayOfMonth(m + "-01") : hier;
+      const m = ($("#bet-mois") && $("#bet-mois").value) || today().slice(0, 7), fin = lastDayOfMonth(m + "-01") < today() ? lastDayOfMonth(m + "-01") : today();
       const j = []; for (let d = fin; d >= m + "-01"; d = addDays(d, -1)) j.push(d);
       return j;
     }
@@ -6015,13 +6015,17 @@
     sel.value = [...sel.options].some((o) => o.value === cur) ? cur : sel.options[0] ? sel.options[0].value : "";
     sel.disabled = !glob;
     if (!$("#bet-mois").value) $("#bet-mois").value = today().slice(0, 7);
+    // pas de mois futur (ex. « décembre 2027 » choisi par erreur : rien à contrôler, tout était verrouillé)
+    $("#bet-mois").max = today().slice(0, 7);
+    if ($("#bet-mois").value > today().slice(0, 7)) { $("#bet-mois").value = today().slice(0, 7); betMoisChoisi = false; }
     // Période de contrôle ouverte pour le CC : le jour même (15 ou fin de mois) et le lendemain toute la journée
     // (mise à jour des GG le 16, et le 1er du mois suivant pour la fin de mois)
     const hierB = addDays(today(), -1), mC = today().slice(0, 7), mH = hierB.slice(0, 7);
     // contrôle du mois : le dernier jour du mois, puis jusqu'au 3 du mois suivant inclus
     void mH; const finPrec = addDays(premierDuMois(today()), -1);
     const pOuverte = lastDayOfMonth(mC + "-01") === today() ? today() : Number(today().slice(8, 10)) <= 3 ? finPrec : null;
-    if (!isAdmin() && pOuverte && !betMoisChoisi) $("#bet-mois").value = pOuverte.slice(0, 7);
+    // du 1er au 3 : tout le monde (admin compris) arrive sur le mois à contrôler (le mois passé)
+    if (pOuverte && !betMoisChoisi) $("#bet-mois").value = pOuverte.slice(0, 7);
     const bq = sel.value, mois = $("#bet-mois").value;
     // Contrôle 1er Bet : du 1er au 15, puis du 1er à la fin du mois (30 ou 31, selon le mois)
     const p15 = mois + "-15", pFin = lastDayOfMonth(mois + "-01"), dcur = $("#bet-date").value;
