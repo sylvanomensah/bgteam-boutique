@@ -473,7 +473,7 @@
   // Vérifié par la base (fonction admin_pin_verifier) ; valable 2 minutes pour enchaîner plusieurs suppressions.
   let pinValideJusqua = 0;
   const estBoutonSuppression = (b) => !!b && [...b.attributes].some((a) => /^data-([a-z]+-)?del$|^data-[a-z]?del$/.test(a.name));
-  async function dialoguePin(mode) {
+  async function dialoguePin(mode, titres) {
     // mode : "verifier" | "creer" | "changer"
     const dlg = $("#pin-dialog"), p0 = $("#pin-0"), p1 = $("#pin-1"), p2 = $("#pin-2");
     [p0, p1, p2].forEach((x) => { x.value = ""; }); $("#pin-err").textContent = "";
@@ -483,6 +483,7 @@
     $("#pin-texte").textContent = mode === "verifier" ? "Saisissez votre code PIN à 4 chiffres pour supprimer." :
       mode === "creer" ? "Pour protéger les historiques, choisissez un code PIN à 4 chiffres. Il sera demandé avant chaque suppression." : "Saisissez l'ancien code puis le nouveau (4 chiffres).";
     $("#pin-1").previousSibling.textContent = mode === "verifier" ? "Code PIN" : "Nouveau code PIN";
+    if (titres) { $("#pin-titre").textContent = titres[0]; $("#pin-texte").textContent = titres[1]; $("#pin-1").previousSibling.textContent = titres[2]; }
     dlg.returnValue = "";
     const ok = await new Promise((resolve) => { dlg.onclose = () => resolve(dlg.returnValue === "oui"); dlg.showModal(); setTimeout(() => (mode === "changer" ? p0 : p1).focus(), 50); });
     return ok ? { ancien: p0.value.trim(), pin: p1.value.trim(), confirme: p2.value.trim() } : null;
@@ -5552,13 +5553,12 @@
   $("#cvt-rows").addEventListener("click", async (e) => {
     const d = e.target.closest("[data-cvt-del]");
     if (!d) return;
-    // Edwige (pas l'admin) : code de confirmation = l'année en cours (2027, puis 2028…), pour éviter une suppression par erreur
-    // Admin : son code personnel (vérifié par empreinte, jamais écrit en clair dans l'application)
-    const code = prompt(isAdmin() ? "Code de suppression (admin) :" : "Code de suppression (pour Edwige) :"); if (code == null) return;
-    let ok = false;
-    if (isAdmin()) { try { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("bgteam-ctl:" + code.trim())); ok = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("") === "844ebf7ff8247c1e06867a990f61a539d50ab0c90f7a52270809b4a1a9a4eb59"; } catch (er) { ok = false; } }
-    else ok = code.trim() === today().slice(0, 4);
-    if (!ok) return toast("Code incorrect : contrôle non supprimé.");
+    // Admin : son code PIN habituel (demandé avant toute suppression, vérifié par la base).
+    // Edwige : même fenêtre, code = l'année en cours (2027, puis 2028…)
+    if (!isAdmin()) {
+      const r = await dialoguePin("verifier", ["🔐 Code de suppression", "Saisissez le code à 4 chiffres pour supprimer ce contrôle.", "Code"]); if (!r) return;
+      if (r.pin !== today().slice(0, 4)) return toast("⛔ Code incorrect : contrôle non supprimé.");
+    }
     if (confirm("Supprimer le contrôle du " + fmtDate(d.dataset.d) + " — " + boutiqueName(d.dataset.bq) + " ? Le CC pourra le refaire avec les bons chiffres.")) act(async () => {
       const r = await sb.from("credit_soldes").delete().eq("boutique", d.dataset.bq).eq("date", d.dataset.d).select("id");
       chk(r); if (!r.data || !r.data.length) throw new Error("Suppression refusée par la base (autorisation manquante).");
