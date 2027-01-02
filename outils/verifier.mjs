@@ -154,6 +154,9 @@ garde("1er Bet : bouton Modifier le contrôle quand il est déjà fait", app.inc
 // 02/01/2027 : recharge oubliée déclarée en retard puis remise à sa vraie date => l'écart doit disparaître (la date fait foi)
 garde("Crédit : une recharge remise à sa vraie date efface l'écart (la date fait foi)", app.includes('if (x.date !== r.date) return x.date > r.date;'));
 
+// 02/01/2027 : bouton « ✓ Régulariser » sur les écarts de crédit (admin + Edwige), fonction regulariser_recharge dans la base
+garde("Crédit : bouton Régulariser les écarts (admin + gestionnaire des commissions)", /const boutonRegul = \(a\) => \(isAdmin\(\) \|\| canGererCom\(\)/.test(app) && app.includes('sb.rpc("regulariser_recharge"') && fs.readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8").includes("public.can_gerer_commissions()) then raise exception 'Réservé à l''administrateur ou au gestionnaire des commissions'; end if;\n  if p_date is null or p_date > current_date"));
+
 // Rubrique « 1er Bet » du tableau de bord (02/01/2027) : balance et vente par mois / boutique, comparaison des exercices ; réservée à admin, Nic, Edwige
 garde("Tableau de bord : rubrique 1er Bet (balance réservée à admin / Nic / Edwige)", html.includes('id="dash-bet"') && /function renderDashBet\(\) \{\s*if \(!peutObjBet\(\)\) return;/.test(app) && /dashBetPage = on && peutObjBet\(\)/.test(app));
 

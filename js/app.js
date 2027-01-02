@@ -4330,7 +4330,7 @@
         h += '<div class="alert-line">💰 <span><b>' + remAV.length + " remontée" + (remAV.length > 1 ? "s" : "") + " de fonds à valider</b> — " + money0(sumMontant(remAV)) + " (" + bqs.map((b) => esc(boutiqueName(b))).join(", ") +
           "). Vérifiez le reçu, puis validez.</span>" + '<button class="btn small" data-alert-go="fonds-valider|' + esc(bqs.length === 1 ? bqs[0] : "ALL") + '">Valider</button></div>'; }
       const anoms = anomaliesCredit(boutiquesCredit().map((b) => b.code), addDays(today(), -7));
-      if (anoms.length) h += '<div class="alert-line">📱 <span><b>Écart au contrôle du crédit</b> — ' + anoms.slice(0, 4).map((a) => esc(boutiqueName(a.bq)) + " " + a.op + " le " + fmtDate(a.date) + " : " + ecartTxt(a)).join(" · ") +
+      if (anoms.length) h += '<div class="alert-line">📱 <span><b>Écart au contrôle du crédit</b> — ' + anoms.slice(0, 4).map((a) => esc(boutiqueName(a.bq)) + " " + a.op + " le " + fmtDate(a.date) + " : " + ecartTxt(a) + boutonRegul(a)).join(" · ") +
         "</span>" + boutonsPrevenir([...new Set(anoms.slice(0, 4).map((a) => a.bq))].map((bq) => ({ bq, droit: (c) => c.credit, msg: (cc) => bonjour() + civiliteNom(cc) + ", un écart a été trouvé au contrôle du crédit de " + boutiqueName(bq) + " : " +
           anoms.filter((a) => a.bq === bq).slice(0, 3).map((a) => a.op + " le " + fmtDate(a.date) + " (" + ecartTxt(a) + ")").join(", ") + ". Merci de vérifier (recharge non déclarée ?) et de corriger sur l'application BGTEAM." }))) +
         ' <button class="btn small" data-alert-go="credit-ecart|' + esc(anoms[0].bq) + "|" + anoms[0].date + '">Voir et corriger</button></div>';
@@ -4917,6 +4917,43 @@
     return out;
   }
   const ecartTxt = (a) => "+" + money0(a.ecart) + " (recharge non déclarée ?)";
+  // ✓ Régulariser (admin + Edwige) : rattacher la recharge oubliée à sa vraie date, ou la saisir à cette date
+  const boutonRegul = (a) => (isAdmin() || canGererCom() ? ' <button type="button" class="btn small success" data-regul="' + esc(a.bq + "|" + a.op + "|" + a.date + "|" + Math.round(a.ecart)) + '">✓ Régulariser</button>' : "");
+  async function regulariserEcart(bq, op, date, ecart, btn) {
+    if (!(isAdmin() || canGererCom())) return;
+    const taux = tauxOp(op), exact = Math.round(ecart / (1 + taux / 100));
+    // recharges de la même boutique / du même réseau déclarées APRÈS ce contrôle, la plus proche du montant de l'écart d'abord
+    const cands = db.crAchats.filter((x) => x.boutique === bq && x.op === op && x.date > date)
+      .sort((a, b) => Math.abs(a.montant + a.commission - ecart) - Math.abs(b.montant + b.commission - ecart)).slice(0, 8);
+    const NOUV = "➕ Nouvelle recharge (pas encore déclarée)";
+    const libs = cands.map((x) => op + " " + money0(x.montant) + " — déclarée le " + fmtDate(x.date) + " par " + (x.saisiPar || "—")).concat(NOUV);
+    const v = await editerDialog("✓ Régulariser l'écart du crédit",
+      "Écart de <b>+" + money0(ecart) + "</b> au contrôle <b>" + op + "</b> du <b>" + fmtDate(date) + "</b> — <b>" + esc(boutiqueName(bq)) + "</b>.<br>" +
+      "Choisissez la recharge oubliée et sa vraie date. Montant qui efface l'écart exactement : <b>" + money0(exact) + "</b> (+ commission " + taux + " % = " + money0(ecart) + ").<br>" +
+      "<small>Ensuite, le crédit restant repart du dernier contrôle, c'est-à-dire du montant lu sur le téléphone : l'application et la puce affichent la même chose.</small>",
+      [{ k: "rech", label: "Recharge à rattacher", options: libs, value: libs[0] },
+       { k: "date", label: "Vraie date de la recharge", type: "date", value: date },
+       { k: "montant", label: "Montant exact de la recharge (sans commission)", type: "number", value: cands[0] ? cands[0].montant : exact }]);
+    if (!v) return;
+    const x = cands[libs.indexOf(v.rech)] || null, m = Number(v.montant);
+    if (!v.date || v.date > today()) return toast("Date invalide (pas de date future).");
+    if (!(m > 0)) return toast("Montant invalide.");
+    act(async () => {
+      const r = await sb.rpc("regulariser_recharge", { p_id: x ? x.id : null, p_boutique: bq, p_op: op, p_montant: m, p_date: v.date, p_saisi: me.nom || me.email || "" });
+      if (r.error && /regulariser_recharge|schema cache|function/i.test(r.error.message || "")) {
+        // base pas encore mise à jour : l'admin le fait directement
+        if (!isAdmin()) throw new Error("Régularisation pas encore activée dans la base : prévenez l'administrateur.");
+        chk(x ? await sb.from("credit_achats").update({ date: v.date, montant: m }).eq("id", x.id)
+          : await sb.from("credit_achats").insert({ boutique: bq, cc: null, date: v.date, operateur: op, montant: m, reference: "REGUL-" + Date.now().toString(36).toUpperCase(), saisi_par: me.nom || me.email || "" }));
+      } else chk(r);
+    }, "Recharge " + op + " de " + money0(m) + " rattachée au " + fmtDate(v.date) + " : écart régularisé.", btn);
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-regul]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const [bq, op, d, ec] = b.dataset.regul.split("|");
+    regulariserEcart(bq, op, d, Number(ec), b);
+  }, true);
   function quandSolde(r) {
     if (!r) return "aucun contrôle";
     const j = Math.round((parse(today()) - parse(r.date)) / 86400000);
@@ -4987,9 +5024,9 @@
     if (crTab === "recap") renderRecapCredit(scope);
 
     // Alertes anti-fraude (admin / toutes boutiques) : recharges non déclarées des 30 derniers jours
-    const anom = glob ? anomaliesCredit(codes, addDays(t, -30)) : [];
+    const anom = glob || canGererCom() ? anomaliesCredit(glob ? codes : boutiquesCredit().map((b) => b.code), addDays(t, -30)) : [];
     $("#cr-alertes").innerHTML = anom.length ? '<div class="v-alert danger"><b>⚠ Écart au contrôle du crédit</b> — le crédit lu sur la puce ne correspond pas au crédit attendu (recharges − ventes déclarées) :<ul style="margin:6px 0 0 18px;padding:0">' +
-      anom.slice(0, 8).map((a) => "<li>" + esc(boutiqueName(a.bq)) + " · " + a.op + " · " + fmtDate(a.date) + " : <b>" + ecartTxt(a) + "</b></li>").join("") + "</ul></div>" : "";
+      anom.slice(0, 8).map((a) => "<li>" + esc(boutiqueName(a.bq)) + " · " + a.op + " · " + fmtDate(a.date) + " : <b>" + ecartTxt(a) + "</b>" + boutonRegul(a) + "</li>").join("") + "</ul></div>" : "";
 
     // Une boutique : une carte par réseau ; plusieurs : tableau
     const une = scope.length === 1 && !restreint;
