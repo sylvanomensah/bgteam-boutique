@@ -1565,10 +1565,10 @@
     const cache = {};
     const lignes = (an, m, tab) => { const k = an + "-" + String(m).padStart(2, "0"); const c = k + tab; if (!cache[c]) cache[c] = lignesObjBet(k, tab); return cache[c]; };
     // valeur d'une boutique (ou de toutes) pour un mois : null si rien de saisi
-    const val = (an, m, tab, bq) => {
+    const val = (an, m, tab, bq, k = "vr") => {
       if (an === anC && m > moisC) return null;
-      const l = lignes(an, m, tab).filter((r) => (bq ? r.b.code === bq : fQ === "ALL" || r.b.code === fQ) && r.vr != null);
-      return l.length ? sumBy(l, (r) => r.vr) : null;
+      const l = lignes(an, m, tab).filter((r) => (bq ? r.b.code === bq : fQ === "ALL" || r.b.code === fQ) && r[k] != null);
+      return l.length ? sumBy(l, (r) => r[k]) : null;
     };
     const tot = (an, tab, bq) => { let t = null; for (let m = 1; m <= M; m++) { const v = val(an, m, tab, bq); if (v != null) t = (t || 0) + v; } return t; };
     const evol = (a, b) => (a == null || !b ? '<td class="num vide">—</td>' : (() => { const d = Math.round((a - b) * 100 / Math.abs(b)); return '<td class="num ' + (d > 0 ? "evol-up" : d < 0 ? "evol-down" : "") + '">' + (d > 0 ? "▲ +" : d < 0 ? "▼ " : "= ") + d + " %</td>"; })());
@@ -1604,7 +1604,16 @@
       { label: String(A), data: serie(A, tab), backgroundColor: coul, borderRadius: 4 }] },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => c.dataset.label + " : " + (c.raw == null ? "—" : money0(c.raw)) } } },
         scales: { y: { beginAtZero: true, ticks: { callback: (v) => Number(v).toLocaleString("fr-FR") } } } } });
-    graph("ch-bet-bal", "balance", "#4338ca"); graph("ch-bet-vte", "vente", "#0d9488");
+    graph("ch-bet-bal", "balance", "#4338ca");
+    // Vente rapide et mise zone par mois : courbes sur le même graphique (année choisie en trait plein, année comparée en pointillés)
+    const serieK = (an, k) => MOIS.map((_, i) => val(an, i + 1, "vente", undefined, k));
+    const ligne = (label, data, coul, pointille) => ({ label, data, borderColor: coul, backgroundColor: coul, borderWidth: 2, borderDash: pointille ? [6, 4] : [], pointRadius: 4, pointHoverRadius: 6, tension: 0.3, spanGaps: true });
+    drawChart("ch-bet-vte", { type: "line", data: { labels: MOIS, datasets: [
+      ligne("Vente rapide " + A, serieK(A, "vr"), "#0d9488", false), ligne("Vente rapide " + B, serieK(B, "vr"), "#5eead4", true),
+      ligne("Mise zone " + A, serieK(A, "mz"), "#d97706", false), ligne("Mise zone " + B, serieK(B, "mz"), "#fcd34d", true)] },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => c.dataset.label + " : " + (c.raw == null ? "—" : money0(c.raw)) } } },
+        scales: { y: { beginAtZero: true, ticks: { callback: (v) => Number(v).toLocaleString("fr-FR") } } } } });
   }
   function renderDashFg() {
     if (!canGererCom()) return;
