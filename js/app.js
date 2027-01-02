@@ -6057,7 +6057,8 @@
       const simNote = slot("save"); if (!enregOk) simNote.insertAdjacentHTML("beforeend", '<small class="surplus-cumul">🧮 Simulation — enregistrement le 15/16 et en fin de mois</small>');
       $("#bet-fonds").value = r2_(surplusP); betMajEcart();
       const dj = db.bet.find((r) => r.boutique === bq && r.date === perK);
-      if (dj && $("#bet-rapide").dataset.per !== bq + perK) { $("#bet-rapide").value = dj.rapide; $("#bet-zone").value = dj.zone; betMajEcart(); }
+      // changement de boutique ou de période : on affiche SES GG (ou des champs vides), jamais ceux de la boutique précédente
+      if ($("#bet-rapide").dataset.per !== bq + perK) { $("#bet-rapide").value = dj ? dj.rapide : ""; $("#bet-zone").value = dj ? dj.zone : ""; betMajEcart(); }
       $("#bet-rapide").dataset.per = bq + perK;
     }
     $("#bet-rows").innerHTML = liste.length ? liste.map((r) => {

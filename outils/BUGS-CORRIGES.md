@@ -27,3 +27,5 @@ Règle : chaque nouveau bug corrigé reçoit une ligne ici **et** un garde-fou d
 | 02/01/2027 | Notifications encombrées (14 boutons « Prévenir » sur une seule) | Un bouton par CC ayant le droit, dans chaque boutique | Un seul bouton « 📲 Prévenir ▾ » qui ouvre la liste : une ligne par boutique, CC de service seulement (2 au maximum) |
 | — | Téléphones bloqués sur l'ancienne version | Repères de version modifiés | Repères anti-cache vérifiés |
 | — | Fuite de secrets | Jeton ou clé dans le code | Pas de jeton `sbp_`, pas de `service_role`, dossier `prive` jamais suivi par git |
+
+- **02/01/2027 — 1er Bet : GG d'une autre boutique affichés.** En passant d'AMOUTIEVE (contrôle fait) à MISSION DE TOVE (pas de contrôle), les champs GG Rapide / GG Zone gardaient les chiffres d'AMOUTIEVE. Correction : au changement de boutique ou de période, on affiche les GG de la boutique choisie ou des champs vides. Garde : « 1er Bet : les champs GG sont vidés… ».

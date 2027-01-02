@@ -142,6 +142,9 @@ garde("Cloche des notifications avec le nombre", (html.match(/class="cloche" dat
 // Carte « À surveiller » (cartes par boutique) retirée du tableau de bord le 02/01/2027 : tout passe par la cloche
 garde("Carte « À surveiller » retirée (admin et Edwige)", !/suiviBoutiques|id="tb-alerts"|id="dc-suivi"/.test(app + html));
 
+// 02/01/2027 : les GG d'AMOUTIEVE restaient affichés sur MISSION (pas encore de contrôle) après changement de boutique
+garde("1er Bet : les champs GG sont vidés quand la boutique choisie n'a pas de contrôle", app.includes('$("#bet-rapide").value = dj ? dj.rapide : ""'));
+
 // Rubrique « 1er Bet » du tableau de bord (02/01/2027) : balance et vente par mois / boutique, comparaison des exercices ; réservée à admin, Nic, Edwige
 garde("Tableau de bord : rubrique 1er Bet (balance réservée à admin / Nic / Edwige)", html.includes('id="dash-bet"') && /function renderDashBet\(\) \{\s*if \(!peutObjBet\(\)\) return;/.test(app) && /dashBetPage = on && peutObjBet\(\)/.test(app));
 
