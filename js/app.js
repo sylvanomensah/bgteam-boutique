@@ -5549,11 +5549,16 @@
     if (d && confirm("Supprimer cet ajustement ? Le crédit restant sera recalculé.")) act(async () => chk(await sb.from("credit_ajustements").delete().eq("id", d.dataset.ajDel)), "Ajustement supprimé.", d);
   });
   $("#cs-date").addEventListener("change", () => { $("#cs-yas").value = ""; $("#cs-moov").value = ""; renderCredit(); });
-  $("#cvt-rows").addEventListener("click", (e) => {
+  $("#cvt-rows").addEventListener("click", async (e) => {
     const d = e.target.closest("[data-cvt-del]");
     if (!d) return;
     // Edwige (pas l'admin) : code de confirmation = l'année en cours (2027, puis 2028…), pour éviter une suppression par erreur
-    if (!isAdmin()) { const code = prompt("Code de suppression (pour Edwige) :"); if (code == null) return; if (code.trim() !== today().slice(0, 4)) return toast("Code incorrect : contrôle non supprimé."); }
+    // Admin : son code personnel (vérifié par empreinte, jamais écrit en clair dans l'application)
+    const code = prompt(isAdmin() ? "Code de suppression (admin) :" : "Code de suppression (pour Edwige) :"); if (code == null) return;
+    let ok = false;
+    if (isAdmin()) { try { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("bgteam-ctl:" + code.trim())); ok = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, "0")).join("") === "844ebf7ff8247c1e06867a990f61a539d50ab0c90f7a52270809b4a1a9a4eb59"; } catch (er) { ok = false; } }
+    else ok = code.trim() === today().slice(0, 4);
+    if (!ok) return toast("Code incorrect : contrôle non supprimé.");
     if (confirm("Supprimer le contrôle du " + fmtDate(d.dataset.d) + " — " + boutiqueName(d.dataset.bq) + " ? Le CC pourra le refaire avec les bons chiffres.")) act(async () => {
       const r = await sb.from("credit_soldes").delete().eq("boutique", d.dataset.bq).eq("date", d.dataset.d).select("id");
       chk(r); if (!r.data || !r.data.length) throw new Error("Suppression refusée par la base (autorisation manquante).");
