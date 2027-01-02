@@ -215,6 +215,11 @@ input[type=checkbox], input[type=radio] { min-height: 0; width: 18px; height: 18
 #view-credit.cr-restreint #cr-main > *:not(#cr-table-card),
 #view-credit.cr-restreint .cr-det,
 #cr-table-card .table-wrap { display: none !important; }
+/* Edwige sur une autre boutique (ou toutes) : seulement l'historique des contrôles du crédit restant */
+#view-credit.cr-restreint.cr-ctl-com #cr-main details#cr-hist { display: block !important; }
+#view-credit.cr-ctl-com #cr-hist .hist-sec:not([data-hist="controles"]) { display: none !important; }
+#view-credit.cr-ctl-com #cr-hist .hist-sec[data-hist="controles"] { display: block !important; }
+#view-credit.cr-ctl-com #cr-hist label:has(#hist-filtre) { display: none !important; }
 .cr-resume { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1100px) { .cr-resume { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .cr-resume { grid-template-columns: 1fr; } }

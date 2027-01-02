@@ -5153,7 +5153,11 @@
       '</td><td class="num">' + money0(x.montant) + '</td><td class="num pos">+' + money0(x.commission) + "</td><td>" + esc(x.saisiPar || "—") +
       "</td><td>" + (admin ? '<button class="btn small" data-cr-edit="' + x.id + '" title="Modifier">✏</button> <button class="btn small danger" data-cr-del="' + x.id + '">✕</button>' : "") + "</td></tr>").join("")
       : '<tr><td colspan="8" class="empty">Aucune recharge ce mois-ci.</td></tr>';
-    $("#cvt-rows").innerHTML = controlesRows(codes, moisH, admin);
+    // Edwige : contrôles du crédit restant de TOUTES les boutiques (ou de celle choisie), avec ✕ pour supprimer un contrôle mal déclaré
+    const ctlCom = canGererCom() && !admin, fCr = $("#cr-boutique").value;
+    const codesCtl = ctlCom ? (glob && fCr && fCr !== "ALL" ? [fCr] : db.boutiques.map((b) => b.code)) : codes;
+    $("#view-credit").classList.toggle("cr-ctl-com", ctlCom && restreint);
+    $("#cvt-rows").innerHTML = controlesRows(codesCtl, moisH, admin, ctlCom);
     $("#cvc-rows").innerHTML = ventesRows(codes, moisH);
     limiterLignes("#cr-rows", 8);
     const ajs = db.crAjust.filter((x) => codes.includes(x.boutique) && x.date.slice(0, 7) === moisH).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -5207,7 +5211,8 @@
     const tb = b.closest("tbody"); tb.querySelectorAll(".lim-cache").forEach((r) => r.classList.remove("hidden", "lim-cache")); b.closest("tr").remove();
   });
   // Contrôles du crédit restant d'un mois (une ligne par jour et par boutique)
-  function controlesRows(codes, mois, admin) {
+  // delOk : Edwige (gestionnaire des commissions) peut supprimer un contrôle mal déclaré (✕), sans le modifier
+  function controlesRows(codes, mois, admin, delOk) {
     const g = {};
     db.crSoldes.filter((x) => codes.includes(x.boutique) && x.date.slice(0, 7) === mois).forEach((x) => {
       const k = x.date + "|" + x.boutique; g[k] = g[k] || { date: x.date, bq: x.boutique, par: x.saisiPar, at: "" }; g[k][x.op] = x.solde;
@@ -5216,11 +5221,11 @@
     const l = Object.values(g).sort((a, b) => b.date.localeCompare(a.date) || boutiqueName(a.bq).localeCompare(boutiqueName(b.bq)));
     const ligneC = (j) => "<tr><td>" + esc(jourLong(j.date)) + "</td><td>" + heureDe(j.at) + "</td><td>" + esc(boutiqueName(j.bq)) + '</td><td class="num">' + (j.YAS != null ? money0(j.YAS) : "—") +
       '</td><td class="num">' + (j.MOOV != null ? money0(j.MOOV) : "—") + "</td><td>" + esc(j.par || "—") + "</td><td>" +
-      (admin ? '<button class="btn small" data-cvt-edit="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '" title="Modifier">✏</button> <button class="btn small danger" data-cvt-del="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '">✕</button>' : "") + "</td></tr>";
+      ((admin ? '<button class="btn small" data-cvt-edit="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '" title="Modifier">✏</button> ' : "") + (admin || delOk ? '<button class="btn small danger" data-cvt-del="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '">✕</button>' : "")) + "</td></tr>";
     if (l.length) return lignesParSemaine("ctl", l, ligneC, () => [], 7);
     return l.length ? l.map((j) => "<tr><td>" + esc(jourLong(j.date)) + "</td><td>" + heureDe(j.at) + "</td><td>" + esc(boutiqueName(j.bq)) + '</td><td class="num">' + (j.YAS != null ? money0(j.YAS) : "—") +
       '</td><td class="num">' + (j.MOOV != null ? money0(j.MOOV) : "—") + "</td><td>" + esc(j.par || "—") + "</td><td>" +
-      (admin ? '<button class="btn small" data-cvt-edit="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '" title="Modifier">✏</button> <button class="btn small danger" data-cvt-del="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '">✕</button>' : "") + "</td></tr>").join("")
+      ((admin ? '<button class="btn small" data-cvt-edit="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '" title="Modifier">✏</button> ' : "") + (admin || delOk ? '<button class="btn small danger" data-cvt-del="1" data-bq="' + esc(j.bq) + '" data-d="' + j.date + '">✕</button>' : "")) + "</td></tr>").join("")
       : '<tr><td colspan="7" class="empty">Aucun contrôle ce mois-ci.</td></tr>';
   }
   // Heure de saisie (hh:mm) d'un horodatage ; « — » si inconnue
@@ -5546,7 +5551,10 @@
   $("#cs-date").addEventListener("change", () => { $("#cs-yas").value = ""; $("#cs-moov").value = ""; renderCredit(); });
   $("#cvt-rows").addEventListener("click", (e) => {
     const d = e.target.closest("[data-cvt-del]");
-    if (d && confirm("Supprimer ce contrôle ? Le CC pourra le refaire.")) act(async () => chk(await sb.from("credit_soldes").delete().eq("boutique", d.dataset.bq).eq("date", d.dataset.d)), "Contrôle supprimé.", d);
+    if (d && confirm("Supprimer le contrôle du " + fmtDate(d.dataset.d) + " — " + boutiqueName(d.dataset.bq) + " ? Le CC pourra le refaire avec les bons chiffres.")) act(async () => {
+      const r = await sb.from("credit_soldes").delete().eq("boutique", d.dataset.bq).eq("date", d.dataset.d).select("id");
+      chk(r); if (!r.data || !r.data.length) throw new Error("Suppression refusée par la base (autorisation manquante).");
+    }, "Contrôle supprimé.", d);
   });
   $("#cr-rows").addEventListener("click", (e) => {
     const d = e.target.closest("[data-cr-del]");

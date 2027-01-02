@@ -2376,3 +2376,8 @@ begin
   if new.mode = 'Espèces' then new.cc_receveur := null; end if;
   return new;
 end $$;
+
+-- Contrôles du crédit restant (02/01/2027) : le gestionnaire des commissions (Edwige) peut SUPPRIMER un contrôle mal déclaré par un CC
+-- (le CC le refait ensuite) ; la modification reste réservée à l'admin.
+drop policy if exists credit_soldes_delete on public.credit_soldes;
+create policy credit_soldes_delete on public.credit_soldes for delete to authenticated using (public.is_admin() or public.can_gerer_commissions());
