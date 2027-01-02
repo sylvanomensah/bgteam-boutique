@@ -1389,7 +1389,11 @@
     sel.innerHTML = '<option value="ALL">Toutes les boutiques</option>' + bqs.map((b) => '<option value="' + esc(b.code) + '">' + esc(b.nom) + "</option>").join("");
     sel.value = cur === "ALL" || bqs.some((b) => b.code === cur) ? cur : "ALL";
     const scope = sel.value === "ALL" ? bqs : bqs.filter((b) => b.code === sel.value), codes = scope.map((b) => b.code);
-    const mois = today().slice(0, 7);
+    // Filtre Mois / Année : commission gagnée et versements reçus du mois choisi (mois en cours par défaut, pas de mois futur)
+    const mi = $("#dc-mois"); mi.max = today().slice(0, 7);
+    if (!mi.value || mi.value > mi.max) mi.value = today().slice(0, 7);
+    const mois = mi.value, libM = fmtMonth(mois + "-01");
+    const recuMois = sumBy(db.crVers.filter((v) => codes.includes(v.boutique) && v.statut === "Reçue" && String(v.mois || "").slice(0, 7) === mois), (v) => v.montant);
     const infos = scope.map((b) => ({ b, c: commissionInfo(b.code), m: sumBy(db.crAchats.filter((x) => x.boutique === b.code && String(x.date).slice(0, 7) === mois), (x) => x.commission) }));
     const s = (f) => infos.reduce((a, x) => a + f(x), 0);
     const reste = s((x) => x.c.aDeclarer), attente = s((x) => x.c.attente);
@@ -1398,10 +1402,10 @@
         // détail par mois pour savoir d'où vient le total
         const pm = {}; db.crAchats.filter((x) => codes.includes(x.boutique)).forEach((x) => { const k = String(x.date).slice(0, 7); pm[k] = (pm[k] || 0) + (Number(x.commission) || 0); });
         const l = Object.keys(pm).sort().filter((k) => pm[k] > 0);
-        return l.length ? '<span class="sub">' + l.map((k) => esc(fmtMonth(k + "-01")) + " : " + money0(pm[k])).join(" · ") + "</span>" : "";
+        return l.length ? '<span class="sub">' + l.map((k) => (k === mois ? "<b>" : "") + esc(fmtMonth(k + "-01")) + " : " + money0(pm[k]) + (k === mois ? "</b>" : "")).join(" · ") + "</span>" : "";
       })(), "", 'title="Total des commissions gagnées sur les recharges, tous mois confondus"'],
-      ["Commission du mois", money0(s((x) => x.m))],
-      ["Reçue (confirmée)", money0(s((x) => x.c.recu)), "hero-good"],
+      ["Commission — " + esc(libM), money0(s((x) => x.m)), "", 'title="Commissions gagnées sur les recharges de ce mois"'],
+      ["Reçue en " + esc(libM) + " (confirmée)", money0(recuMois), "hero-good", 'title="Versements confirmés faits pendant ce mois (total tous les mois : ' + money0(s((x) => x.c.recu)) + ')"'],
       ["Déclarée, à confirmer", money0(attente), attente > 0 ? "warn" : ""],
       ["Reste à verser (mois passés)", money0(reste), reste > 0 ? "danger" : "hero-good"]
     ]);
@@ -1519,6 +1523,7 @@
       : '<tr><td colspan="6" class="empty">Aucun versement déclaré.</td></tr>';
   }
   $("#dc-boutique").addEventListener("change", () => renderDashCom());
+  $("#dc-mois").addEventListener("change", () => renderDashCom());
   // 🧊 CC qui gèrent les reversements du frigo (CC « remontée des fonds » des boutiques avec frigo) : téléphone, WhatsApp, montant à remonter
   let fgRelanceOuvert = false, fgRelanceEnvoyees = new Set(), fgRelanceJour = "";
   function fgDuTermine(bq) { const lc = mondayOf(today()); return Math.max(0, r2_(sumBy(resteARemonter(bq).semaines.filter((x) => x.w < lc), (x) => x.manque) - excedentDispo(bq))); } // excédent disponible déduit
