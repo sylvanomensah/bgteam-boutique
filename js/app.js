@@ -6003,6 +6003,13 @@
     // le message « Simulation » est déjà dans la case Écart : le bandeau ne s'affiche que quand l'enregistrement est ouvert
     $("#bet-ctrl-info").classList.toggle("hidden", !ctrlOuvert);
     $("#bet-titre").textContent = fmtMonth(mois + "-01");
+    // Badge à côté du titre + repère dans la liste : contrôle des GG du mois fait (✅) ou non (⚠) pour chaque boutique
+    const ctrlFait = (code) => db.bet.some((r) => r.boutique === code && r.date === pFin);
+    [...sel.options].forEach((o) => { if (o.value !== "ALL") o.textContent = boutiqueName(o.value) + (ctrlFait(o.value) ? "  ✅" : "  ⚠ non fait"); });
+    const etat = $("#bet-etat");
+    if (bq === "ALL") { const l = betBoutiques().filter((b) => b.actif !== false), n = l.filter((b) => ctrlFait(b.code)).length; etat.className = "bet-etat " + (n === l.length ? "fait" : "non-fait"); etat.textContent = n === l.length ? "✅ Tous les contrôles faits" : "⚠ Contrôles faits : " + n + " / " + l.length; }
+    else if (bq) { const ok = ctrlFait(bq); etat.className = "bet-etat " + (ok ? "fait" : "non-fait"); etat.textContent = ok ? "✅ Contrôle fait" : "⚠ Contrôle non fait"; }
+    else etat.textContent = "";
     $("#bet-save").disabled = !bq || bq === "ALL" || !canBet();
     renderBetRem(bq, mois);
     try { renderBetObj(); } catch (er) { console.error(er); }
