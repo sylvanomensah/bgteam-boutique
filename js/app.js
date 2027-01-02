@@ -64,6 +64,7 @@
   const dash = { periode: "jour", ref: today(), cc: "ALL", boutique: "ALL" };
   let dashFgPage = false; // page « Frigo » du tableau de bord (admin et gestionnaire des commissions)
   let dashComPage = false; // admin : page « Commissions du crédit télécom » du tableau de bord
+  let dashBetPage = false; // page « 1er Bet » du tableau de bord : balance et vente, comparaison des exercices (admin, Nic, Edwige)
 
   function emptyDb() {
     return { settings: { nom: "BGTeam", devise: "FCFA", ccList: [] }, products: [], entries: [], sales: [], users: [], courses: [], boutiques: [], conges: [], fiches: [], charges: [], remontees: [], bobines: [], stocksInit: [], retraits: [], anniv: [], crAchats: [], crVers: [], crSoldes: [], crVentes: [], crAjust: [], crDemandes: [], crContacts: [], fgCourses: [], fgVentes: [], fgRetraits: [], fgSorties: [], fgDotations: [], fgLignes: [], fgAjust: [], bet: [], betRem: [], tresor: [] };
@@ -1041,7 +1042,7 @@
   }
   function show(view) {
     if (!canView(view)) view = isAdmin() ? "dashboard" : "caisse";
-    dashComPage = false; dashFgPage = false; // le menu ramène au tableau de bord principal
+    dashComPage = false; dashFgPage = false; dashBetPage = false; // le menu ramène au tableau de bord principal
     currentView = view;
     // Mémorise le menu ouvert (adresse + navigateur) pour le retrouver après une actualisation
     try { if (location.hash !== "#" + view) history.replaceState(null, "", "#" + view); } catch (e) {}
@@ -1086,8 +1087,10 @@
     document.body.classList.toggle("no-frigo-course", !canFrigoCourse());
     document.body.classList.toggle("rh-limite", isRhCc());
     document.body.classList.toggle("no-dash", !canView("dashboard"));
-    $("#view-dashboard").classList.toggle("fg-only", dashFgPage);
-    $("#view-dashboard").classList.toggle("com-only", !dashFgPage && (!isAdmin() || dashComPage));
+    $("#view-dashboard").classList.toggle("fg-only", dashFgPage && !dashBetPage);
+    $("#view-dashboard").classList.toggle("bet-only", dashBetPage);
+    $("#view-dashboard").classList.toggle("com-only", !dashFgPage && !dashBetPage && (!isAdmin() || dashComPage));
+    ["#tb-bet-ouvrir", "#tb-bet-ouvrir2"].forEach((id) => { const b = $(id); if (b) b.classList.toggle("hidden", !peutObjBet()); });
     document.body.classList.toggle("is-admin", isAdmin());
     if (!canView(view)) return show(view); // droit retiré en direct : on quitte la page
     try { renderAppAlert(); } catch (e) { /* jamais bloquant */ }
@@ -1268,10 +1271,15 @@
   }
 
   // Admin : page « Commissions du crédit télécom » ouverte depuis le tableau de bord (bouton sous « Statistiques détaillées »)
-  function setDashComPage(on) { dashComPage = on; render("dashboard"); window.scrollTo(0, 0); }
+  function setDashComPage(on) { dashComPage = on; dashBetPage = false; render("dashboard"); window.scrollTo(0, 0); }
   $("#tb-com-ouvrir").addEventListener("click", () => setDashComPage(true));
   $("#tb-com-retour").addEventListener("click", () => setDashComPage(false));
-  function setDashFgPage(on) { dashFgPage = on; render("dashboard"); window.scrollTo(0, 0); }
+  function setDashFgPage(on) { dashFgPage = on; dashBetPage = false; render("dashboard"); window.scrollTo(0, 0); }
+  function setDashBetPage(on) { dashBetPage = on && peutObjBet(); render("dashboard"); window.scrollTo(0, 0); }
+  $("#tb-bet-ouvrir").addEventListener("click", () => setDashBetPage(true));
+  $("#tb-bet-ouvrir2").addEventListener("click", () => setDashBetPage(true));
+  $("#tb-bet-retour").addEventListener("click", () => setDashBetPage(false));
+  ["#dbt-annee", "#dbt-comp", "#dbt-boutique"].forEach((id) => $(id).addEventListener("change", () => renderDashBet()));
   $("#tb-fg-ouvrir").addEventListener("click", () => { dashComPage = false; setDashFgPage(true); });
   $("#tb-fg-ouvrir2").addEventListener("click", () => setDashFgPage(true));
   $("#tb-fg-retour").addEventListener("click", () => setDashFgPage(false));
@@ -1534,6 +1542,69 @@
       (sem.length ? " (semaine" + (sem.length > 1 ? "s" : "") + " du " + sem.map((x) => fmtDate(x.w)).join(", du ") + ")" : "") + " : " + money0(du) + ", par " + paiementMarchand() + ", puis à déclarer sur l'application BGTEAM.";
   }
   // Page « 🧊 Frigo » du tableau de bord
+  // 🎲 1er Bet : balance (GG Rapide du contrôle, ou saisie) et vente rapide de chaque boutique, mois par mois,
+  // comparées d'une année à l'autre sur la même période (ex. janvier → mois en cours). Réservé à l'admin, Nic et Edwige (jamais aux autres CC).
+  function renderDashBet() {
+    if (!peutObjBet()) return;
+    const anC = Number(today().slice(0, 4)), moisC = Number(today().slice(5, 7));
+    const moisData = [...(db.betObj || []).map((o) => o.mois), ...(db.bet || []).map((r) => r.date.slice(0, 7))];
+    const an0 = Math.min(anC - 1, ...moisData.map((m) => Number(m.slice(0, 4))).filter((x) => x > 2000));
+    const annees = []; for (let a = anC; a >= an0; a--) annees.push(a);
+    const sA = $("#dbt-annee"), sB = $("#dbt-comp"), sQ = $("#dbt-boutique");
+    const curA = Number(sA.value) || anC, curB = Number(sB.value) || curA - 1, curQ = sQ.value || "ALL";
+    sA.innerHTML = annees.map((a) => "<option>" + a + "</option>").join(""); sA.value = annees.includes(curA) ? curA : anC;
+    sB.innerHTML = annees.map((a) => "<option>" + a + "</option>").join(""); sB.value = annees.includes(curB) ? curB : annees[Math.min(1, annees.length - 1)];
+    const bqs = betBoutiques().filter((b) => b.actif !== false);
+    sQ.innerHTML = '<option value="ALL">Toutes les boutiques</option>' + bqs.map((b) => '<option value="' + esc(b.code) + '">' + esc(b.nom) + "</option>").join("");
+    sQ.value = curQ === "ALL" || bqs.some((b) => b.code === curQ) ? curQ : "ALL";
+    const A = Number(sA.value), B = Number(sB.value), fQ = sQ.value;
+    // Période comparable : janvier → mois en cours si l'une des années est l'année en cours, sinon l'année entière
+    const M = A === anC || B === anC ? moisC : 12;
+    const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+    const cache = {};
+    const lignes = (an, m, tab) => { const k = an + "-" + String(m).padStart(2, "0"); const c = k + tab; if (!cache[c]) cache[c] = lignesObjBet(k, tab); return cache[c]; };
+    // valeur d'une boutique (ou de toutes) pour un mois : null si rien de saisi
+    const val = (an, m, tab, bq) => {
+      if (an === anC && m > moisC) return null;
+      const l = lignes(an, m, tab).filter((r) => (bq ? r.b.code === bq : fQ === "ALL" || r.b.code === fQ) && r.vr != null);
+      return l.length ? sumBy(l, (r) => r.vr) : null;
+    };
+    const tot = (an, tab, bq) => { let t = null; for (let m = 1; m <= M; m++) { const v = val(an, m, tab, bq); if (v != null) t = (t || 0) + v; } return t; };
+    const evol = (a, b) => (a == null || !b ? '<td class="num vide">—</td>' : (() => { const d = Math.round((a - b) * 100 / Math.abs(b)); return '<td class="num ' + (d > 0 ? "evol-up" : d < 0 ? "evol-down" : "") + '">' + (d > 0 ? "▲ +" : d < 0 ? "▼ " : "= ") + d + " %</td>"; })());
+    const cel = (v) => (v == null ? '<td class="num vide">—</td>' : '<td class="num">' + money0(v) + "</td>");
+    const libP = "janvier → " + fmtMonth(anC + "-" + String(M).padStart(2, "0") + "-01").split(" ")[0] + (M === 12 ? " (année entière)" : "");
+    $("#dbt-periode").innerHTML = "Comparaison <b>" + A + "</b> / <b>" + B + "</b> sur la même période : <b>" + libP + "</b>" + (fQ === "ALL" ? " · toutes les boutiques" : " · " + esc(boutiqueName(fQ))) + ".";
+    // Cases : totaux de la période, avec l'évolution par rapport à l'année comparée
+    const bA = tot(A, "balance"), bB = tot(B, "balance"), vA = tot(A, "vente"), vB = tot(B, "vente");
+    const kv = (v, p) => (v == null ? "—" : money0(v)) + (v != null && p ? deltaHtml(v, p, true).replace(/vs période préc\./, "vs " + B) : "");
+    $("#dbt-kpis").innerHTML = kpiHtml([["Balance " + A, kv(bA, bB), "hero-good"], ["Balance " + B, bB == null ? "—" : money0(bB)], ["Vente rapide " + A, kv(vA, vB), "hero-good"], ["Vente rapide " + B, vB == null ? "—" : money0(vB)]]);
+    // Tableau par mois
+    const tete = "<tr><th></th><th class=\"num\">Balance " + B + '</th><th class="num">Balance ' + A + '</th><th class="num">Évol.</th><th class="num">Vente ' + B + '</th><th class="num">Vente ' + A + '</th><th class="num">Évol.</th></tr>';
+    $("#dbt-mois-h").innerHTML = tete.replace("<th></th>", "<th>Mois</th>");
+    $("#dbt-titre-mois").textContent = "— " + (fQ === "ALL" ? "toutes les boutiques" : boutiqueName(fQ));
+    let h = "";
+    for (let m = 1; m <= 12; m++) {
+      const b1 = val(B, m, "balance"), b2 = val(A, m, "balance"), v1 = val(B, m, "vente"), v2 = val(A, m, "vente");
+      h += "<tr" + (m > M ? ' class="muted"' : "") + "><td>" + MOIS[m - 1] + "</td>" + cel(b1) + cel(b2) + evol(b2, b1) + cel(v1) + cel(v2) + evol(v2, v1) + "</tr>";
+    }
+    $("#dbt-mois").innerHTML = h;
+    $("#dbt-mois-f").innerHTML = '<tr class="total-row"><td><b>TOTAL ' + esc(libP) + "</b></td>" + cel(bB) + cel(bA) + evol(bA, bB) + cel(vB) + cel(vA) + evol(vA, vB) + "</tr>";
+    // Tableau par boutique (totaux de la période comparable)
+    $("#dbt-bq-h").innerHTML = tete.replace("<th></th>", "<th>Boutique</th>");
+    $("#dbt-titre-bq").textContent = "— " + libP;
+    const lb = bqs.filter((b) => fQ === "ALL" || b.code === fQ).map((b) => ({ b, b1: tot(B, "balance", b.code), b2: tot(A, "balance", b.code), v1: tot(B, "vente", b.code), v2: tot(A, "vente", b.code) }));
+    $("#dbt-bq").innerHTML = lb.length ? lb.map((x) => "<tr><td><b>" + esc(x.b.nom) + "</b></td>" + cel(x.b1) + cel(x.b2) + evol(x.b2, x.b1) + cel(x.v1) + cel(x.v2) + evol(x.v2, x.v1) + "</tr>").join("")
+      : '<tr><td colspan="7" class="empty">Aucune boutique.</td></tr>';
+    $("#dbt-bq-f").innerHTML = lb.length > 1 ? '<tr class="total-row"><td><b>TOTAL</b></td>' + cel(bB) + cel(bA) + evol(bA, bB) + cel(vB) + cel(vA) + evol(vA, vB) + "</tr>" : "";
+    // Graphiques : l'année comparée en clair, l'année choisie en foncé
+    const serie = (an, tab) => MOIS.map((_, i) => val(an, i + 1, tab));
+    const graph = (id, tab, coul) => drawChart(id, { type: "bar", data: { labels: MOIS, datasets: [
+      { label: String(B), data: serie(B, tab), backgroundColor: "#cbd5e1", borderRadius: 4 },
+      { label: String(A), data: serie(A, tab), backgroundColor: coul, borderRadius: 4 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => c.dataset.label + " : " + (c.raw == null ? "—" : money0(c.raw)) } } },
+        scales: { y: { beginAtZero: true, ticks: { callback: (v) => Number(v).toLocaleString("fr-FR") } } } } });
+    graph("ch-bet-bal", "balance", "#4338ca"); graph("ch-bet-vte", "vente", "#0d9488");
+  }
   function renderDashFg() {
     if (!canGererCom()) return;
     const bqs = boutiquesFrigo(), sel = $("#dfg-boutique"), cur = sel.value || "ALL";
@@ -1774,7 +1845,7 @@
     } else if (vue === "credit") {
       crTab = "ops"; show("credit"); choisir("#cr-boutique", bq); renderCredit();
     } else if (vue === "dashcom") {
-      show("dashboard"); dashComPage = true; dashFgPage = false; render("dashboard"); window.scrollTo(0, 0);
+      show("dashboard"); dashComPage = true; dashFgPage = false; dashBetPage = false; render("dashboard"); window.scrollTo(0, 0);
     } else if (vue === "credit-controle" || vue === "credit-ecart") {
       // Contrôle du crédit à faire (formulaire) / écart à corriger (historique des contrôles de la boutique)
       crTab = "ops"; show("credit"); choisir("#cr-boutique", bq); renderCredit();
@@ -1804,12 +1875,12 @@
       return cibler($("#bet-rem-date") && $("#bet-rem-date").closest(".card"), "Choisissez le jour et indiquez le surplus du 1er Bet.");
     } else if (vue === "com-boutique") {
       // Commission non reversée d'une boutique : page des commissions filtrée sur la boutique
-      show("dashboard"); dashComPage = true; dashFgPage = false; render("dashboard");
+      show("dashboard"); dashComPage = true; dashFgPage = false; dashBetPage = false; render("dashboard");
       choisir("#dc-boutique", bq); try { renderDashCom(); } catch (er) { console.error(er); }
       return cibler($("#dc-rows"), "Commission de " + boutiqueName(bq) + " : relancez le CC ou confirmez le versement reçu.");
     } else if (vue === "com-confirmer") {
       // Versement à confirmer : tableau de bord des commissions, filtré sur la boutique, positionné sur le bouton « J'ai reçu »
-      show("dashboard"); dashComPage = true; dashFgPage = false; render("dashboard");
+      show("dashboard"); dashComPage = true; dashFgPage = false; dashBetPage = false; render("dashboard");
       choisir("#dc-boutique", bq); try { renderDashCom(); } catch (er) { console.error(er); }
       setTimeout(() => {
         const b = (opt && document.querySelector('[data-dc-recu="' + opt + '"]')) || document.querySelector("#dc-vers [data-dc-recu]") || $("#dc-vers-bloc");
@@ -1855,6 +1926,7 @@
   function renderDashboard() {
     try { renderVisites(); } catch (er) { console.error(er); }
     renderDashCom();
+    if (dashBetPage) { try { renderDashBet(); } catch (er) { console.error(er); } return; }
     if (dashFgPage) { renderDashFg(); return; }
     if (!isAdmin()) return; // gestionnaire des commissions : seulement le cadre des commissions
     if (!dash.boutique) dash.boutique = "ALL";

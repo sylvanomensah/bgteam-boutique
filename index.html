@@ -162,6 +162,7 @@
           <button class="btn small" data-view-link="stats">Statistiques détaillées par CC</button>
           <button class="btn small" id="tb-com-ouvrir">📱 Crédit télécom</button>
           <button class="btn small" id="tb-fg-ouvrir">🧊 Frigo</button>
+          <button class="btn small" id="tb-bet-ouvrir">🎲 1er Bet</button>
         </div>
       </div>
       <div class="card filterbar" style="margin-top:12px">
@@ -240,6 +241,27 @@
       </div>
 
       <!-- Commissions du crédit télécom : gestionnaire des commissions (ex. EDWIGE) et admin -->
+      <!-- 🎲 1er Bet : balance et vente par boutique, par mois et par année, comparaison d'un exercice à l'autre (admin, Nic, Edwige) -->
+      <div class="card" id="dash-bet">
+        <div class="toolbar" style="margin:0 0 10px">
+          <button class="btn small" id="tb-bet-retour">← Retour</button>
+          <h2 style="margin:0;margin-right:auto">🎲 1er Bet — balance et vente</h2>
+          <label class="cc-filter">Année<select id="dbt-annee"></select></label>
+          <label class="cc-filter">Comparer avec<select id="dbt-comp"></select></label>
+          <label class="cc-filter">Boutique<select id="dbt-boutique"></select></label>
+        </div>
+        <p class="hint" id="dbt-periode" style="margin:0 0 10px"></p>
+        <div class="kpis" id="dbt-kpis"></div>
+        <div class="grid2">
+          <div><h3 class="sub-title">⚖ Balance par mois</h3><div class="chart-box"><canvas id="ch-bet-bal"></canvas></div></div>
+          <div><h3 class="sub-title">🛒 Vente rapide par mois</h3><div class="chart-box"><canvas id="ch-bet-vte"></canvas></div></div>
+        </div>
+        <h3 class="sub-title">📅 Par mois <span class="muted" id="dbt-titre-mois"></span></h3>
+        <div class="table-wrap"><table class="table"><thead id="dbt-mois-h"></thead><tbody id="dbt-mois"></tbody><tfoot id="dbt-mois-f"></tfoot></table></div>
+        <h3 class="sub-title">🏪 Par boutique <span class="muted" id="dbt-titre-bq"></span></h3>
+        <div class="table-wrap"><table class="table"><thead id="dbt-bq-h"></thead><tbody id="dbt-bq"></tbody><tfoot id="dbt-bq-f"></tfoot></table></div>
+      </div>
+
       <div class="card" id="dash-fg">
         <div class="toolbar" style="margin:0 0 10px">
           <button class="btn small" id="tb-fg-retour">← Retour</button>
@@ -262,6 +284,7 @@
           <button class="btn small admin-only" id="tb-com-retour">← Tableau de bord</button>
           <h2 style="margin:0;margin-right:auto">📱 Crédit télécom</h2>
           <button class="btn small not-admin" id="tb-fg-ouvrir2">🧊 Frigo</button>
+          <button class="btn small not-admin" id="tb-bet-ouvrir2">🎲 1er Bet</button>
           <label class="cc-filter">Mois<input type="month" id="dc-mois"></label>
           <label class="cc-filter">Boutique<select id="dc-boutique"></select></label>
         </div>

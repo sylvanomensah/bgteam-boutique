@@ -253,6 +253,10 @@ body.no-entrees .only-entrees { display: none !important; }
 /* Tableau de bord : le gestionnaire des commissions ne voit que le cadre des commissions */
 body.no-dash .need-dash, #view-dashboard.com-only > :not(#dash-com), #view-dashboard.fg-only > :not(#dash-fg) { display: none !important; }
 #view-dashboard:not(.fg-only) #dash-fg { display: none !important; }
+#view-dashboard.bet-only > :not(#dash-bet) { display: none !important; }
+#view-dashboard:not(.bet-only) #dash-bet { display: none !important; }
+#dash-bet .evol-up { color: var(--success); font-weight: 700; } #dash-bet .evol-down { color: var(--danger); font-weight: 700; }
+#dash-bet td.vide { color: #9aa3b5; }
 body:not(.is-admin) #tb-fg-ouvrir2 { display: inline-flex; }
 body.is-admin #tb-fg-ouvrir2 { display: none !important; }
 .tb-liens { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
