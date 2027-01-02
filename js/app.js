@@ -4834,8 +4834,17 @@
   // Ordre des contrôles : par JOUR d'abord (une correction par l'admin d'un ancien jour ne devient pas « le dernier »), puis par heure de saisie
   const ordreCtrl = (a, b) => a.date.localeCompare(b.date) || String(a.at || a.date).localeCompare(String(b.at || b.date));
   function dernierSolde(bq, op) { return db.crSoldes.filter((x) => x.boutique === bq && x.op === op && x.date <= today()).sort((a, b) => ordreCtrl(b, a))[0] || null; }
-  // Une recharge / un ajustement est-il postérieur à un contrôle ? (comparé à l'heure de saisie du contrôle)
-  const apresCloture = (x, r) => (r.at && x.createdAt ? new Date(x.createdAt) > new Date(r.at) : x.date > r.date);
+  // Une recharge / un ajustement est-il postérieur à un contrôle ?
+  // - dates différentes : la DATE fait foi (une recharge oubliée puis déclarée en retard, remise à sa vraie date par l'admin,
+  //   est rangée avant le contrôle de ce jour-là : l'écart « recharge non déclarée ? » disparaît) ;
+  // - même jour : on compare l'heure de saisie à celle du contrôle ; si la recharge a été datée après coup (saisie un autre jour),
+  //   elle compte dans la journée, donc avant le contrôle du soir.
+  const jourDe = (ts) => { const d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const apresCloture = (x, r) => {
+    if (x.date !== r.date) return x.date > r.date;
+    if (r.at && x.createdAt && jourDe(x.createdAt) === x.date) return new Date(x.createdAt) > new Date(r.at);
+    return false;
+  };
   // Ventes de crédit calculées : contrôle précédent + recharges (avec commission) + ajustements − contrôle du jour
   function ventesCredit(bqs) {
     const out = {};

@@ -29,3 +29,5 @@ Règle : chaque nouveau bug corrigé reçoit une ligne ici **et** un garde-fou d
 | — | Fuite de secrets | Jeton ou clé dans le code | Pas de jeton `sbp_`, pas de `service_role`, dossier `prive` jamais suivi par git |
 
 - **02/01/2027 — 1er Bet : GG d'une autre boutique affichés.** En passant d'AMOUTIEVE (contrôle fait) à MISSION DE TOVE (pas de contrôle), les champs GG Rapide / GG Zone gardaient les chiffres d'AMOUTIEVE. Correction : au changement de boutique ou de période, on affiche les GG de la boutique choisie ou des champs vides. Garde : « 1er Bet : les champs GG sont vidés… ».
+
+- **02/01/2027 — Crédit : l'écart « recharge non déclarée ? » restait affiché.** Une recharge oubliée puis déclarée en retard était rangée après le dernier contrôle (heure de saisie), même une fois remise à sa vraie date par l'admin. Correction : quand les dates diffèrent, la date de la recharge fait foi. Garde : « Crédit : une recharge remise à sa vraie date efface l'écart ».
