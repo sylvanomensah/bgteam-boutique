@@ -1597,17 +1597,24 @@
     $("#dbt-bq").innerHTML = lb.length ? lb.map((x) => "<tr><td><b>" + esc(x.b.nom) + "</b></td>" + cel(x.b1) + cel(x.b2) + evol(x.b2, x.b1) + cel(x.v1) + cel(x.v2) + evol(x.v2, x.v1) + "</tr>").join("")
       : '<tr><td colspan="7" class="empty">Aucune boutique.</td></tr>';
     $("#dbt-bq-f").innerHTML = lb.length > 1 ? '<tr class="total-row"><td><b>TOTAL</b></td>' + cel(bB) + cel(bA) + evol(bA, bB) + cel(vB) + cel(vA) + evol(vA, vB) + "</tr>" : "";
-    // Graphiques : l'année comparée en clair, l'année choisie en foncé
-    const serie = (an, tab) => MOIS.map((_, i) => val(an, i + 1, tab));
-    const graph = (id, tab, coul) => drawChart(id, { type: "bar", data: { labels: MOIS, datasets: [
-      { label: String(B), data: serie(B, tab), backgroundColor: "#cbd5e1", borderRadius: 4 },
-      { label: String(A), data: serie(A, tab), backgroundColor: coul, borderRadius: 4 }] },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => c.dataset.label + " : " + (c.raw == null ? "—" : money0(c.raw)) } } },
-        scales: { y: { beginAtZero: true, ticks: { callback: (v) => Number(v).toLocaleString("fr-FR") } } } } });
-    graph("ch-bet-bal", "balance", "#4338ca");
     // Vente rapide et mise zone par mois : courbes sur le même graphique (année choisie en trait plein, année comparée en pointillés)
     const serieK = (an, k) => MOIS.map((_, i) => val(an, i + 1, "vente", undefined, k));
     const ligne = (label, data, coul, pointille) => ({ label, data, borderColor: coul, backgroundColor: coul, borderWidth: 2, borderDash: pointille ? [6, 4] : [], pointRadius: 4, pointHoverRadius: 6, tension: 0.3, spanGaps: true });
+    // Balance rapide (GG Rapide) et balance zone (GG Zone du contrôle du mois) : courbes sur le même graphique
+    const ggZone = (an, m) => {
+      if (an === anC && m > moisC) return null;
+      const k = an + "-" + String(m).padStart(2, "0");
+      const l = bqs.filter((b) => fQ === "ALL" || b.code === fQ).map((b) => (db.bet || []).filter((r) => r.boutique === b.code && r.date.slice(0, 7) === k).sort((x, y) => y.date.localeCompare(x.date))[0]).filter(Boolean);
+      return l.length ? sumBy(l, (r) => Number(r.zone) || 0) : null;
+    };
+    const serieZ = (an) => MOIS.map((_, i) => ggZone(an, i + 1));
+    const serieB = (an) => MOIS.map((_, i) => val(an, i + 1, "balance"));
+    drawChart("ch-bet-bal", { type: "line", data: { labels: MOIS, datasets: [
+      ligne("Balance rapide " + A, serieB(A), "#4338ca", false), ligne("Balance rapide " + B, serieB(B), "#a5b4fc", true),
+      ligne("Balance zone (GG Zone) " + A, serieZ(A), "#db2777", false), ligne("Balance zone (GG Zone) " + B, serieZ(B), "#f9a8d4", true)] },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: (c) => c.dataset.label + " : " + (c.raw == null ? "—" : money0(c.raw)) } } },
+        scales: { y: { beginAtZero: true, ticks: { callback: (v) => Number(v).toLocaleString("fr-FR") } } } } });
     drawChart("ch-bet-vte", { type: "line", data: { labels: MOIS, datasets: [
       ligne("Vente rapide " + A, serieK(A, "vr"), "#0d9488", false), ligne("Vente rapide " + B, serieK(B, "vr"), "#5eead4", true),
       ligne("Mise zone " + A, serieK(A, "mz"), "#d97706", false), ligne("Mise zone " + B, serieK(B, "mz"), "#fcd34d", true)] },
