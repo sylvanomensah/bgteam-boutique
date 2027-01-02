@@ -3284,6 +3284,11 @@
     $("#pdlg-open").href = url;
     $("#photo-dialog").showModal();
   }
+  // Clic dans le vide (en dehors de la fenêtre de la photo) : on ferme
+  $("#photo-dialog").addEventListener("click", (e) => {
+    const d = e.currentTarget, r = d.getBoundingClientRect();
+    if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+  });
   function uuid() {
     return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
   }
