@@ -89,14 +89,27 @@
   }
   var deco = document.getElementById("splash-deco"); if (deco) deco.innerHTML = h;
 
+  // Nom écrit lettre par lettre (les lettres du logo, ex. « BG » de BGTeam, en couleur)
+  var nomAffiche = "";
+  function ecrireNom(nom) {
+    nomAffiche = nom;
+    var logo = (document.getElementById("splash-logo").textContent || "").toUpperCase(), h = "";
+    for (var i = 0; i < nom.length; i++) {
+      var acc = i < logo.length && nom.charAt(i).toUpperCase() === logo.charAt(i);
+      h += '<span' + (acc ? ' class="acc"' : "") + ' style="animation-delay:' + (1.15 + i * 0.06).toFixed(2) + 's">' + (nom.charAt(i) === " " ? "&nbsp;" : nom.charAt(i).replace(/[<>&"]/g, "")) + "</span>";
+    }
+    document.getElementById("splash-nom").innerHTML = h;
+  }
+  ecrireNom(document.getElementById("splash-nom").textContent || "BG Team");
+
   // Nom et logo de la plateforme (BGTeam, SYLKOM…) : lus dans la configuration dès qu'elle est chargée
   document.addEventListener("DOMContentLoaded", function () {
     var c = window.APP_CONFIG || {};
-    if (c.nom) document.getElementById("splash-nom").textContent = c.nom;
     if (c.logo) document.getElementById("splash-logo").textContent = c.logo;
+    if (c.nom && c.nom !== nomAffiche) ecrireNom(c.nom);
   });
 
-  // Disparition : après au moins 1,8 s, dès que le chargement est fini (ou en touchant l'écran) ; 8 s au maximum
+  // Disparition : après au moins 2,4 s (le temps de voir l'animation du logo), dès que le chargement est fini (ou en touchant l'écran) ; 8 s au maximum
   var fini = false;
   function fermer() {
     if (fini) return; fini = true;
@@ -107,6 +120,6 @@
   var tic = setInterval(function () {
     var ecoule = Date.now() - debut, ld = document.getElementById("loading-screen"), msg = document.getElementById("loading-msg");
     var charge = !ld || ld.classList.contains("hidden"), erreur = msg && msg.querySelector("button");
-    if ((ecoule > 1800 && (charge || erreur)) || ecoule > 8000) { clearInterval(tic); fermer(); }
+    if ((ecoule > 2400 && (charge || erreur)) || ecoule > 8000) { clearInterval(tic); fermer(); }
   }, 150);
 })();

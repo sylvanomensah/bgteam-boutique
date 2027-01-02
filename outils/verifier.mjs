@@ -120,6 +120,8 @@ catch (e) { garde("Syntaxe js/splash.js", false, String(e.stderr || e.message).s
 // L'écran de démarrage ne doit jamais bloquer l'application : il se retire tout seul (8 s au maximum)
 // Demande du 02/01/2027 : fond de l'écran de démarrage = couleur du menu (bleu nuit), quel que soit l'événement
 garde("Écran de démarrage : fond bleu nuit du menu conservé", !/--sp1|--sp2/.test(lire("js/splash.js")) && /\.splash \{[^}]*#0b1230 0%, #151a46 60%, #1d1b4f 100%/.test(lire("css/style.css")));
+// Demande du 02/01/2027 : animation propre à BGTeam (carreaux qui s'assemblent, métiers), jamais les formes tournantes façon Mixx ; nom « BG Team »
+garde("Écran de démarrage : animation propre à BGTeam", !/splash-vagues|splash-tourne/.test(lire("css/style.css") + html) && /splash-carreau/.test(lire("css/style.css")) && html.includes('class="splash-metiers"') && html.includes('id="splash-nom">BG Team<'));
 garde("Écran de démarrage : fermeture automatique garantie", /ecoule > 8000/.test(lire("js/splash.js")));
 
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)

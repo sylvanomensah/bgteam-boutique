@@ -24,12 +24,13 @@
 <body>
   <!-- Écran de démarrage (décor selon l'événement du moment : js/splash.js) -->
   <div id="splash" class="splash splash-standard" role="img" aria-label="Démarrage de l'application">
-    <div class="splash-vagues" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="splash-grille" aria-hidden="true"></div>
     <div id="splash-deco" class="splash-deco" aria-hidden="true"></div>
     <div class="splash-centre">
-      <span class="splash-logo" id="splash-logo">BG</span>
-      <strong class="splash-nom" id="splash-nom">BGTeam</strong>
+      <span class="splash-logo" aria-hidden="true"><i></i><i></i><i></i><i></i><b id="splash-logo">BG</b></span>
+      <strong class="splash-nom" id="splash-nom">BG Team</strong>
       <small class="splash-evt" id="splash-evt"></small>
+      <div class="splash-metiers" aria-hidden="true"><span title="Caisse">🛒</span><span title="Crédit télécom">📱</span><span title="Frigo">🧊</span><span title="Fonds">💰</span></div>
     </div>
   </div>
   <script src="js/splash.js"></script>
