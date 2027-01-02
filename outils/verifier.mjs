@@ -175,6 +175,9 @@ garde("Crédit : Edwige supprime un contrôle mal déclaré (toutes boutiques)",
 // 02/01/2027 : suppression d'un contrôle par Edwige = code de l'année en cours
 garde("Crédit : code année en cours avant suppression d'un contrôle (hors admin)", app.includes('if (r.pin !== today().slice(0, 4))') && !app.includes('bgteam-ctl:'));
 
+// 02/01/2027 : ZANGUERA affichait 3 F de commission à reverser (arrondis) => les restes < 25 F sont ignorés
+garde("Commission : petits restes (< 25 F) ignorés", app.includes("const SEUIL_RESTE_COM = 25;") && app.includes("if (petitReste > 0 && petitReste < SEUIL_RESTE_COM) recu += petitReste;"));
+
 // Rubrique « 1er Bet » du tableau de bord (02/01/2027) : balance et vente par mois / boutique, comparaison des exercices ; réservée à admin, Nic, Edwige
 garde("Tableau de bord : rubrique 1er Bet (balance réservée à admin / Nic / Edwige)", html.includes('id="dash-bet"') && /function renderDashBet\(\) \{\s*if \(!peutObjBet\(\)\) return;/.test(app) && /dashBetPage = on && peutObjBet\(\)/.test(app));
 

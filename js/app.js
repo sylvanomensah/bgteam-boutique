@@ -4822,15 +4822,19 @@
     let res = { com: 0, verse: 0, attente: 0, reste: 0 };
     Object.keys(parMois).sort().forEach((k) => {
       const c = parMois[k], v = Math.min(c, recu); recu -= v; const a = Math.min(c - v, att); att -= a;
-      if (k === mois) res = { com: c, verse: v, attente: a, reste: Math.max(0, c - v - a) };
+      if (k === mois) { const r = Math.max(0, c - v - a); res = { com: c, verse: v, attente: a, reste: r < SEUIL_RESTE_COM ? 0 : r }; }
     });
     return res;
   }
+  const SEUIL_RESTE_COM = 25; // FCFA : en dessous, un reste de commission est ignoré
   function commissionInfo(bq) {
     const s = (l, f) => l.reduce((t, x) => t + f(x), 0);
     const com = db.crAchats.filter((x) => x.boutique === bq), vers = db.crVers.filter((x) => x.boutique === bq);
-    const total = s(com, (x) => x.commission), recu = s(vers.filter((v) => v.statut === "Reçue"), (v) => v.montant), attente = s(vers.filter((v) => v.statut !== "Reçue"), (v) => v.montant);
+    const total = s(com, (x) => x.commission), attente = s(vers.filter((v) => v.statut !== "Reçue"), (v) => v.montant);
+    let recu = s(vers.filter((v) => v.statut === "Reçue"), (v) => v.montant);
     const avantMois = s(com.filter((x) => x.date < premierDuMois(today())), (x) => x.commission);
+    // Petit reste des mois passés (arrondis, ex. 3 F) : considéré comme réglé sous le seuil — ni affiché, ni relancé
+    const petitReste = avantMois - recu - attente; if (petitReste > 0 && petitReste < SEUIL_RESTE_COM) recu += petitReste;
     // Ce qui est dû = commissions des MOIS PASSÉS seulement (reversées le 1er ou le 2 du mois suivant).
     // La commission du mois en cours (ex. recharge faite le 1er ou le 2) sera due le mois prochain : elle ne gonfle pas le reversement.
     const aDecl = Math.max(0, avantMois - recu - attente);
