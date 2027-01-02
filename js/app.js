@@ -5720,8 +5720,11 @@
     $("#bet-rem-card").classList.add("hidden"); // la déclaration se fait dans la case « Surplus » en haut
     const jours = betJoursRem(), dcur = $("#bet-rem-date").value;
     $("#bet-rem-date").innerHTML = jours.map((d) => '<option value="' + d + '">' + (d === addDays(today(), -1) ? "Hier " : parse(d).toLocaleDateString("fr-FR", { weekday: "short" }) + " ") + fmtDate(d).slice(0, 5) + (betJoursRem().length === 1 && !isAdmin() ? " (avant 15 h 30)" : "") + (db.betRem.some((r) => r.boutique === $("#bet-boutique").value && r.date === d) ? " ✓" : "") + "</option>").join("");
-    if (jours.includes(dcur)) $("#bet-rem-date").value = dcur;
-    else if (jours.length) $("#bet-rem-date").value = jours.slice().reverse().find((d) => !db.betRem.some((r) => r.boutique === bq && r.date === d)) || jours[0];
+    // par défaut (et à chaque changement de boutique / mois) : la DERNIÈRE date déclarée de la boutique ; sinon le jour le plus récent
+    const selR = $("#bet-rem-date"), cleR = bq + "|" + ($("#bet-mois").value || "");
+    if (jours.includes(dcur) && selR.dataset.cle === cleR) selR.value = dcur;
+    else if (jours.length) selR.value = jours.find((d) => db.betRem.some((r) => r.boutique === bq && r.date === d)) || jours[0];
+    selR.dataset.cle = cleR;
     $("#bet-rem-save").disabled = !peut || !jours.length;
     const d = $("#bet-rem-date").value, deja = db.betRem.find((r) => r.boutique === bq && r.date === d);
     $("#bet-rem-info").innerHTML = !peut ? "Choisissez une boutique." : deja ? "✅ Surplus déjà déclaré pour le " + fmtDate(d) + " : <b>" + money0(deja.montant) + "</b> (par " + esc(deja.saisiPar || "—") + "). Une nouvelle déclaration le remplacera."
