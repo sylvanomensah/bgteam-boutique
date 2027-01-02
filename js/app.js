@@ -5551,7 +5551,10 @@
   $("#cs-date").addEventListener("change", () => { $("#cs-yas").value = ""; $("#cs-moov").value = ""; renderCredit(); });
   $("#cvt-rows").addEventListener("click", (e) => {
     const d = e.target.closest("[data-cvt-del]");
-    if (d && confirm("Supprimer le contrôle du " + fmtDate(d.dataset.d) + " — " + boutiqueName(d.dataset.bq) + " ? Le CC pourra le refaire avec les bons chiffres.")) act(async () => {
+    if (!d) return;
+    // Edwige (pas l'admin) : code de confirmation = l'année en cours (2027, puis 2028…), pour éviter une suppression par erreur
+    if (!isAdmin()) { const code = prompt("Code de suppression (pour Edwige) :"); if (code == null) return; if (code.trim() !== today().slice(0, 4)) return toast("Code incorrect : contrôle non supprimé."); }
+    if (confirm("Supprimer le contrôle du " + fmtDate(d.dataset.d) + " — " + boutiqueName(d.dataset.bq) + " ? Le CC pourra le refaire avec les bons chiffres.")) act(async () => {
       const r = await sb.from("credit_soldes").delete().eq("boutique", d.dataset.bq).eq("date", d.dataset.d).select("id");
       chk(r); if (!r.data || !r.data.length) throw new Error("Suppression refusée par la base (autorisation manquante).");
     }, "Contrôle supprimé.", d);
