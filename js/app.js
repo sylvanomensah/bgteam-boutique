@@ -3847,7 +3847,7 @@
       if (cs && fb && [...cs.options].some((o) => o.value === fb)) cs.value = fb;
       cvMoisFonds = $("#fd-mois").value || "";
       try { renderCredit(); } catch (er) { console.error(er); } finally { cvMoisFonds = ""; }
-      const c = $("#cv-card"); if (c) $("#fd-credit-zone").appendChild(c);
+      const c = $("#cv-card"); if (c) $("#fd-credit-zone").prepend(c); // « Commission à reverser » en haut, les versements dessous
       if (!$("#fd-boutique").options.length) { /* premier affichage : on laisse la suite remplir les filtres */ }
     } else remettreCvCard();
     const global = isGlobal(), admin = isAdmin();
@@ -5183,7 +5183,9 @@
     const versTous = db.crVers.filter((v) => codes.includes(v.boutique));
     const totRecu = versTous.filter((v) => v.statut === "Reçue").reduce((a, v) => a + v.montant, 0), totAtt = versTous.filter((v) => v.statut !== "Reçue").reduce((a, v) => a + v.montant, 0);
     $("#cv-total").innerHTML = '<span>✅ Total déjà reversé (validé par l\'admin) : <b class="pos">' + money0(totRecu) + "</b></span>" + (totAtt ? '<span>⏳ En attente de validation : <b>' + money0(totAtt) + "</b></span>" : "");
-    const vers = versTous.filter((v) => String(v.createdAt).slice(0, 7) === moisH).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    // versements affichés dans Fonds & dépenses → Crédit : mois choisi dans Fonds (sinon celui de l'historique)
+    const moisV = cvMoisFonds || moisH; $("#cv-hist-mois").textContent = "— " + fmtMonth(moisV + "-01");
+    const vers = versTous.filter((v) => String(v.createdAt).slice(0, 7) === moisV).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     $("#cv-rows").innerHTML = vers.length ? vers.map((v) => {
       const canDel = admin || (v.createdBy === me.id && v.statut === "Déclarée" && Date.now() - new Date(v.createdAt).getTime() < EDIT_WINDOW_MS);
       return "<tr><td>" + new Date(v.createdAt).toLocaleDateString("fr-FR") + "</td><td>" + heureDe(v.createdAt) + "</td><td>" + esc(boutiqueName(v.boutique)) + "</td><td>" + (v.cc ? esc(ccName(v.cc)) : "Admin") +
@@ -5536,7 +5538,7 @@
     document.querySelectorAll("#view-credit .hist-sec").forEach((s) => s.classList.toggle("hidden", v !== "tout" && s.dataset.hist !== v));
     try { localStorage.setItem("hist-credit", v); } catch (e) {}
   }
-  try { const v = localStorage.getItem("hist-credit"); if (v) $("#hist-filtre").value = v; } catch (e) {}
+  try { const v = localStorage.getItem("hist-credit"); if (v && [...$("#hist-filtre").options].some((o) => o.value === v)) $("#hist-filtre").value = v; } catch (e) {}
   majHistFiltre();
   $("#hist-filtre").addEventListener("change", majHistFiltre);
   // Ajustement du crédit (admin)

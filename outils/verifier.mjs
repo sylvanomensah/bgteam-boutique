@@ -160,6 +160,9 @@ garde("Crédit : bouton Régulariser les écarts (admin + gestionnaire des commi
 // 02/01/2027 : le jour du surplus affiché par défaut = la dernière date déclarée de la boutique
 garde("1er Bet : surplus du jour positionné sur la dernière date déclarée", app.includes('selR.value = jours.find((d) => db.betRem.some((r) => r.boutique === bq && r.date === d)) || jours[0]'));
 
+// 02/01/2027 : les versements de commission sont affichés dans Fonds & dépenses → Crédit (plus dans l'historique du Crédit)
+garde("Fonds : versements de commission dans la zone Crédit", /<div id="fd-credit-zone"[^>]*>\s*<!--[^>]*-->\s*<div class="card" id="cv-hist">/.test(html) && !html.includes('data-hist="versements"'));
+
 // Rubrique « 1er Bet » du tableau de bord (02/01/2027) : balance et vente par mois / boutique, comparaison des exercices ; réservée à admin, Nic, Edwige
 garde("Tableau de bord : rubrique 1er Bet (balance réservée à admin / Nic / Edwige)", html.includes('id="dash-bet"') && /function renderDashBet\(\) \{\s*if \(!peutObjBet\(\)\) return;/.test(app) && /dashBetPage = on && peutObjBet\(\)/.test(app));
 

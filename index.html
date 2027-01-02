@@ -566,7 +566,17 @@
         <div class="fd-mini admin-only" id="fd-mini"></div>
         <p class="hint explication" style="margin:0">Chaque lundi, le CC chargé des entrées remonte les fonds de vente de la semaine écoulée (lundi → dimanche). Ils sont comparés aux ventes déclarées dans l'application.</p>
       </div>
-      <div id="fd-credit-zone" class="hidden"></div>
+      <div id="fd-credit-zone" class="hidden">
+        <!-- Versements de commission (déplacés depuis l'historique du Crédit télécom) : suivent le mois de Fonds & dépenses -->
+        <div class="card" id="cv-hist">
+          <h2>Versements de commission <span class="muted" id="cv-hist-mois"></span></h2>
+          <div class="cv-total" id="cv-total"></div>
+          <div class="table-wrap"><table class="table">
+            <thead><tr><th>Date</th><th>Heure</th><th>Boutique</th><th>CC</th><th class="num">Montant</th><th>Mode</th><th>Statut</th><th></th></tr></thead>
+            <tbody id="cv-rows"></tbody>
+          </table></div>
+        </div>
+      </div>
       <!-- 🏦 TRÉSOR (admin et Edwige) : fonds remontés (frigo + crédit) − dotations − dépenses ± ajustements -->
       <div id="fd-tresor-zone" class="hidden">
         <div class="card tr-base" id="tr-base"></div>
@@ -822,7 +832,7 @@
 
       <!-- Historique (replié) -->
       <details class="card cr-details">
-        <summary><b id="hist-titre">Historique du mois en cours</b> — ventes, ajustements, recharges, contrôles et versements</summary>
+        <summary><b id="hist-titre">Historique du mois en cours</b> — ventes, ajustements, recharges et contrôles</summary>
         <div class="form form-inline" style="margin:12px 0 4px">
           <label>Mois<select id="hist-mois"></select></label>
           <label>Afficher<select id="hist-filtre">
@@ -830,7 +840,6 @@
             <option value="ajust">⚖ Ajustement du crédit</option>
             <option value="recharges">Recharges</option>
             <option value="controles">🔍 Contrôles du crédit restant</option>
-            <option value="versements">Versements de commission</option>
             <option value="tout">Tout afficher</option>
           </select></label>
         </div>
@@ -861,14 +870,6 @@
           <div class="table-wrap"><table class="table">
             <thead><tr><th>Jour</th><th>Heure</th><th>Boutique</th><th class="num">Restant YAS</th><th class="num">Restant MOOV</th><th>Fait par</th><th></th></tr></thead>
             <tbody id="cvt-rows"></tbody>
-          </table></div>
-        </div>
-        <div class="hist-sec" data-hist="versements">
-          <h3 class="sub-title">Versements de commission</h3>
-          <div class="cv-total" id="cv-total"></div>
-          <div class="table-wrap"><table class="table">
-            <thead><tr><th>Date</th><th>Heure</th><th>Boutique</th><th>CC</th><th class="num">Montant</th><th>Mode</th><th>Statut</th><th></th></tr></thead>
-            <tbody id="cv-rows"></tbody>
           </table></div>
         </div>
       </details>
