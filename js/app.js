@@ -3924,8 +3924,11 @@
     listeSemaines("#fd-match", "#fd-match-sem");
     limiter3("#fd-match", $("#fd-match-q").value, true);
     // Total du mois, semaine en cours comprise : un montant remonté sur une autre semaine est quand même compensé
-    const totV = rows.reduce((a, x) => a + x.v, 0), totR = rows.reduce((a, x) => a + x.r, 0), totE = totR - totV;
-    $("#fd-match-foot").innerHTML = rows.length ? "<tr><td colspan=2>TOTAL DU MOIS</td><td class=\"num\">" + money0(totV) + '</td><td class="num">' + money0(totR) +
+    // une semaine choisie dans la liste : le bas du tableau devient le TOTAL DE LA SEMAINE (sinon total du mois)
+    const qSem = ($("#fd-match-q").value || "").trim().toLowerCase();
+    const rowsT = qSem ? rows.filter((x) => ("Du " + fmtDate(x.w) + " au " + fmtDate(weekEnd(x.w))).toLowerCase().includes(qSem)) : rows;
+    const totV = rowsT.reduce((a, x) => a + x.v, 0), totR = rowsT.reduce((a, x) => a + x.r, 0), totE = totR - totV;
+    $("#fd-match-foot").innerHTML = rowsT.length ? "<tr><td colspan=2>" + (qSem ? "TOTAL DE LA SEMAINE" : "TOTAL DU MOIS") + "</td><td class=\"num\">" + money0(totV) + '</td><td class="num">' + money0(totR) +
       '</td><td class="num">' + ecartHtml(totE) + "</td><td>" +
       (totE < -0.5 ? '<span class="badge warn">⏳ Reste à remonter ' + money0(-totE) + "</span>" : totE > 0.5 ? '<span class="badge warn">Excédent ' + money0(totE) + "</span>" : '<span class="badge ok">✅ Conforme</span>') + "</td></tr>" : "";
 

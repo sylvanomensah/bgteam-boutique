@@ -163,6 +163,9 @@ garde("1er Bet : surplus du jour positionné sur la dernière date déclarée", 
 // 02/01/2027 : les versements de commission sont affichés dans Fonds & dépenses → Crédit (plus dans l'historique du Crédit)
 garde("Fonds : versements de commission dans la zone Crédit", /<div id="fd-credit-zone"[^>]*>\s*<!--[^>]*-->\s*<div class="card" id="cv-hist">/.test(html) && !html.includes('data-hist="versements"'));
 
+// 02/01/2027 : rapprochement — semaine choisie => total de la semaine
+garde("Fonds : total de la semaine quand une semaine est choisie dans le rapprochement", app.includes('(qSem ? "TOTAL DE LA SEMAINE" : "TOTAL DU MOIS")'));
+
 // Rubrique « 1er Bet » du tableau de bord (02/01/2027) : balance et vente par mois / boutique, comparaison des exercices ; réservée à admin, Nic, Edwige
 garde("Tableau de bord : rubrique 1er Bet (balance réservée à admin / Nic / Edwige)", html.includes('id="dash-bet"') && /function renderDashBet\(\) \{\s*if \(!peutObjBet\(\)\) return;/.test(app) && /dashBetPage = on && peutObjBet\(\)/.test(app));
 
