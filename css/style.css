@@ -1705,3 +1705,13 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
 @media (prefers-reduced-motion: reduce) {
   .splash-grille, .splash-coin, .splash-logo i, .splash-logo b, .splash-logo::before, .splash-logo::after, .splash-nom span, .splash-evt, .splash-metiers, .splash-metiers span { animation: none; opacity: 1; transform: none; filter: none; }
 }
+
+/* Notifications : un seul bouton « 📲 Prévenir » qui ouvre la liste (boutique → CC de service) */
+.prev-wrap { position: relative; display: inline-block; }
+.prev-liste { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column; gap: 6px; min-width: 300px; max-width: min(92vw, 420px);
+  max-height: 60vh; overflow: auto; padding: 10px; background: #fff; border: 1px solid #c7d2fe; border-radius: 12px; box-shadow: 0 12px 30px rgba(30, 41, 99, .18); }
+.prev-liste.hidden { display: none; }
+.prev-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 2px; border-bottom: 1px dashed #e5e7eb; color: #1e1b4b; font-weight: 400; }
+.prev-ligne:last-child { border-bottom: 0; }
+.prev-ligne > span { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+@media (max-width: 640px) { .prev-liste { right: auto; left: 50%; transform: translateX(-50%); position: fixed; top: 20vh; } }

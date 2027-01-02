@@ -132,6 +132,9 @@ garde("Écran de démarrage : fond bleu nuit du menu conservé", !/--sp1|--sp2/.
 garde("Écran de démarrage : animation propre à BGTeam", !/splash-vagues|splash-tourne/.test(lire("css/style.css") + html) && /splash-carreau/.test(lire("css/style.css")) && html.includes('class="splash-metiers"') && html.includes('id="splash-nom">Team<') && html.includes('class="splash-marque"'));
 garde("Écran de démarrage : fermeture automatique garantie", /ecoule > 8000/.test(lire("js/splash.js")));
 
+// Notifications encombrées (02/01/2027) : un seul bouton « Prévenir » par notification, CC de service seulement
+garde("Prévenir : un seul bouton par notification, CC de service", app.includes("data-prev-ouvrir") && /function ccAPrevenir\(bq, droit\)[\s\S]{0,400}enServiceMaintenant\(c\.code\)[\s\S]{0,120}\.slice\(0, 2\)/.test(app));
+
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)
 garde("Frigo : seuil de dotation sur la valeur réelle du stock", /seuilAtteint: [^\n]*stockAchat <= db\.settings\.frigoSeuil/.test(app));
 

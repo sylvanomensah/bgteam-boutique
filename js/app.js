@@ -1327,15 +1327,36 @@
   }
   // Boutons « 📲 Prévenir » des notifications : un par CC concerné (actif, avec le droit voulu), message WhatsApp prêt
   // cible = [{ bq, droit: (c) => bool, msg: (cc, bq) => texte }]
-  function boutonsPrevenir(cibles) {
-    const vus = new Set();
-    return cibles.map((x) => db.settings.ccList.filter((c) => c.actif && c.boutique === x.bq && x.droit(c) && String(c.code) !== String((me && me.cc) || "")).map((c) => {
-      if (vus.has(c.code)) return ""; vus.add(c.code);
-      const tel = telCc(c.code), nom = ccName(c.code);
-      return tel ? ' <a class="btn small btn-prevenir" target="_blank" rel="noopener" href="' + esc(lienWhatsApp(tel, x.msg(c.code, x.bq))) + '" title="Prévenir sur WhatsApp">📲 ' + esc(nom) + "</a>"
-        : ' <span class="badge warn" title="Ajoutez son numéro dans RH">' + esc(nom) + " : pas de téléphone</span>";
-    }).join("")).join("");
+  // « 📲 Prévenir » des notifications : UN seul bouton par notification, qui ouvre la liste des boutiques concernées
+  // avec, pour chacune, le CC DE SERVICE maintenant (planning matin / soir, hors jour de repos) ; s'il n'y en a pas, les CC qui ont le droit.
+  // cibles = [{ bq, droit: (c) => bool, msg: (cc, bq) => texte }]
+  function ccAPrevenir(bq, droit) {
+    const j = new Date().getDay(), moi = String((me && me.cc) || "");
+    const tous = db.settings.ccList.filter((c) => c.actif && c.boutique === bq && droit(c) && String(c.code) !== moi);
+    const dispo = tous.filter((c) => !(c.repos || []).includes(j));
+    const service = dispo.filter((c) => enServiceMaintenant(c.code));
+    return (service.length ? service : dispo.length ? dispo : tous).slice(0, 2);
   }
+  function lienPrevenir(c, bq, msg) {
+    const tel = telCc(c.code), nom = ccName(c.code);
+    return tel ? '<a class="btn small btn-prevenir" target="_blank" rel="noopener" href="' + esc(lienWhatsApp(tel, msg(c.code, bq))) + '" title="Prévenir sur WhatsApp">📲 ' + esc(nom) + "</a>"
+      : '<span class="badge warn" title="Ajoutez son numéro dans RH">' + esc(nom) + " : pas de téléphone</span>";
+  }
+  function boutonsPrevenir(cibles) {
+    const lignes = cibles.map((x) => ({ x, ccs: ccAPrevenir(x.bq, x.droit) })).filter((l) => l.ccs.length);
+    if (!lignes.length) return "";
+    // une seule personne à prévenir : le bouton direct suffit
+    if (lignes.length === 1 && lignes[0].ccs.length === 1) return " " + lienPrevenir(lignes[0].ccs[0], lignes[0].x.bq, lignes[0].x.msg);
+    return ' <span class="prev-wrap"><button type="button" class="btn small btn-prevenir" data-prev-ouvrir>📲 Prévenir ▾</button><span class="prev-liste hidden">' +
+      lignes.map((l) => '<span class="prev-ligne"><b>' + esc(boutiqueName(l.x.bq)) + "</b><span>" + l.ccs.map((c) => lienPrevenir(c, l.x.bq, l.x.msg)).join(" ") + "</span></span>").join("") +
+      "</span></span>";
+  }
+  // Ouvrir / fermer la liste « Prévenir » (un clic ailleurs la ferme)
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-prev-ouvrir]");
+    document.querySelectorAll(".prev-liste:not(.hidden)").forEach((l) => { if (!b || l !== b.nextElementSibling) l.classList.add("hidden"); });
+    if (b) b.nextElementSibling.classList.toggle("hidden");
+  });
   const bonjour = () => (new Date().getHours() >= 17 ? "Bonsoir " : "Bonjour ");
   function lienWhatsApp(tel, message) {
     let n = String(tel || "").replace(/\D/g, "");
