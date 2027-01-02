@@ -42,7 +42,7 @@
     martyrs: { titre: "21 juin — Journée des martyrs", fond: ["#1f2933", "#3e4c59"], accent: "#ffce00", deco: ["🕯️", "🌹", "🕊️", "⭐"], part: null, drapeau: true },
     assomption: { titre: "Bonne fête de l'Assomption", fond: ["#1b3f8a", "#5b8def"], accent: "#ffffff", deco: ["✨", "🌟", "🕊️", "💙"], part: "etoiles" },
     toussaint: { titre: "Toussaint — 1er novembre", fond: ["#3b2f2f", "#6b4f3a"], accent: "#ffd8a8", deco: ["🕯️", "🌼", "🍂", "✨"], part: "feuilles" },
-    standard: { titre: "", fond: ["#14213d", "#1f5fbf"], accent: "#ffcf3f", deco: [], part: "etoiles" }
+    standard: { titre: "", fond: ["#0b1230", "#1d1b4f"], accent: "#ff9f1c", deco: [], part: "etoiles" }
   };
 
   function choisir(d) {
@@ -68,7 +68,8 @@
   var force = (location.search.match(/[?&]fete=([a-z]+)/) || [])[1];
   var cle = force && T[force] ? force : choisir(new Date()), t = T[cle];
   el.className = "splash splash-" + cle;
-  el.style.setProperty("--sp1", t.fond[0]); el.style.setProperty("--sp2", t.fond[1]); el.style.setProperty("--spa", t.accent);
+  // Fond toujours aux couleurs du menu de l'application (bleu nuit) : seuls le décor, l'animation et le message changent
+  el.style.setProperty("--spa", t.accent);
   var titre = typeof t.titre === "function" ? t.titre(new Date()) : t.titre;
   var evt = document.getElementById("splash-evt"); if (evt) evt.textContent = titre;
   if (t.drapeau) el.insertAdjacentHTML("afterbegin", '<div class="splash-drapeau" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><b>★</b></div>');

@@ -118,6 +118,8 @@ garde("Écran de démarrage présent et à jour", fs.existsSync(path.join(racine
 try { execFileSync(process.execPath, ["--check", path.join(racine, "js/splash.js")], { stdio: "pipe" }); garde("Syntaxe js/splash.js", true); }
 catch (e) { garde("Syntaxe js/splash.js", false, String(e.stderr || e.message).split("\n")[0]); }
 // L'écran de démarrage ne doit jamais bloquer l'application : il se retire tout seul (8 s au maximum)
+// Demande du 02/01/2027 : fond de l'écran de démarrage = couleur du menu (bleu nuit), quel que soit l'événement
+garde("Écran de démarrage : fond bleu nuit du menu conservé", !/--sp1|--sp2/.test(lire("js/splash.js")) && /\.splash \{[^}]*#0b1230 0%, #151a46 60%, #1d1b4f 100%/.test(lire("css/style.css")));
 garde("Écran de démarrage : fermeture automatique garantie", /ecoule > 8000/.test(lire("js/splash.js")));
 
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)

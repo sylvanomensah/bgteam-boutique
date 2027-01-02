@@ -1639,8 +1639,8 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
 .rm-a-remonter { font-size: 1.15rem; }
 
 /* ===== Écran de démarrage (fond et décor selon l'événement : js/splash.js) ===== */
-.splash { --sp1: #14213d; --sp2: #1f5fbf; --spa: #ffcf3f; position: fixed; inset: 0; z-index: 10000; overflow: hidden; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(120% 90% at 50% 45%, var(--sp2) 0%, var(--sp1) 70%); color: #fff; cursor: pointer; transition: opacity .55s ease, transform .55s ease; }
+.splash { --spa: #ff9f1c; position: fixed; inset: 0; z-index: 10000; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(90% 60% at 50% 45%, rgba(99, 102, 241, .18), transparent 70%), linear-gradient(180deg, #0b1230 0%, #151a46 60%, #1d1b4f 100%); color: #fff; cursor: pointer; transition: opacity .55s ease, transform .55s ease; }
 .splash.splash-sortie { opacity: 0; transform: scale(1.04); pointer-events: none; }
 /* Vagues : formes arrondies emboîtées autour du logo */
 .splash-vagues { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
@@ -1652,7 +1652,7 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
 @keyframes splash-tourne { to { transform: rotate(360deg); } }
 .splash-centre { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 24px; animation: splash-entree .7s ease-out both; }
 @keyframes splash-entree { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
-.splash-logo { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 30px; background: var(--spa); color: var(--sp1); font-weight: 800; font-size: 46px; letter-spacing: -1px;
+.splash-logo { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 30px; background: var(--spa); color: #0b1230; font-weight: 800; font-size: 46px; letter-spacing: -1px;
   box-shadow: 0 14px 40px rgba(0, 0, 0, .35), inset 0 -6px 0 rgba(0, 0, 0, .12); }
 .splash-nom { font-size: 34px; font-weight: 800; letter-spacing: -.5px; color: var(--spa); text-shadow: 0 3px 14px rgba(0, 0, 0, .3); }
 .splash-evt { font-size: 17px; font-weight: 600; max-width: 520px; line-height: 1.35; color: #fff; opacity: .95; }
