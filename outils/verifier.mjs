@@ -112,6 +112,14 @@ garde("Notifications de suivi : bouton WhatsApp « Prévenir » sur chacune", (a
 garde("1er Bet : admin et Edwige contrôlent à tout moment (jours jusqu'à aujourd'hui)", /if \(isAdmin\(\) \|\| peutObjBet\(\)\) \{\s*const m = [^\n]*< today\(\) \? lastDayOfMonth\(m \+ "-01"\) : today\(\);/.test(app));
 garde("1er Bet : pas de mois futur, mois passé proposé à tous du 1er au 3", app.includes('$("#bet-mois").max = today().slice(0, 7);') && app.includes('if (pOuverte && !betMoisChoisi) $("#bet-mois").value = pOuverte.slice(0, 7);'));
 
+// Écran de démarrage selon l'événement (02/01/2027) : présent, versionné au déploiement, mis en cache hors ligne
+garde("Écran de démarrage présent et à jour", fs.existsSync(path.join(racine, "js/splash.js")) && html.includes('<script src="js/splash.js"></script>') && html.includes('id="splash"') &&
+  lire("deploy-cloudflare.ps1").includes("js/splash.js?v=") && sw.includes('"js/splash.js"'));
+try { execFileSync(process.execPath, ["--check", path.join(racine, "js/splash.js")], { stdio: "pipe" }); garde("Syntaxe js/splash.js", true); }
+catch (e) { garde("Syntaxe js/splash.js", false, String(e.stderr || e.message).split("\n")[0]); }
+// L'écran de démarrage ne doit jamais bloquer l'application : il se retire tout seul (8 s au maximum)
+garde("Écran de démarrage : fermeture automatique garantie", /ecoule > 8000/.test(lire("js/splash.js")));
+
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)
 garde("Frigo : seuil de dotation sur la valeur réelle du stock", /seuilAtteint: [^\n]*stockAchat <= db\.settings\.frigoSeuil/.test(app));
 

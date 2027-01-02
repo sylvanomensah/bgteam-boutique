@@ -3,7 +3,7 @@
 // - Bibliothèque Supabase (version figée sur le CDN) : cache d'abord.
 // - Appels à la base Supabase : jamais mis en cache (données toujours à jour).
 const CACHE = "bgteam-v1";
-const SHELL = ["./", "index.html", "css/style.css", "js/config.js", "js/app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
+const SHELL = ["./", "index.html", "css/style.css", "js/config.js", "js/splash.js", "js/app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 const CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";
 
 self.addEventListener("install", (e) => {

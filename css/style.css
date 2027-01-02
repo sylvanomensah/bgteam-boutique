@@ -1637,3 +1637,43 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
 .rm-exc input { width: 18px; height: 18px; }
 .info-row.rm-total { border-top: 2px solid var(--border, #e5e7eb); padding-top: 8px; font-size: 1.05rem; }
 .rm-a-remonter { font-size: 1.15rem; }
+
+/* ===== Écran de démarrage (fond et décor selon l'événement : js/splash.js) ===== */
+.splash { --sp1: #14213d; --sp2: #1f5fbf; --spa: #ffcf3f; position: fixed; inset: 0; z-index: 10000; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(120% 90% at 50% 45%, var(--sp2) 0%, var(--sp1) 70%); color: #fff; cursor: pointer; transition: opacity .55s ease, transform .55s ease; }
+.splash.splash-sortie { opacity: 0; transform: scale(1.04); pointer-events: none; }
+/* Vagues : formes arrondies emboîtées autour du logo */
+.splash-vagues { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.splash-vagues i { position: absolute; border-radius: 42% 58% 55% 45% / 48% 42% 58% 52%; background: rgba(255, 255, 255, .07); animation: splash-tourne 18s linear infinite; }
+.splash-vagues i:nth-child(1) { width: 190vmin; height: 150vmin; animation-duration: 26s; }
+.splash-vagues i:nth-child(2) { width: 145vmin; height: 115vmin; animation-duration: 22s; animation-direction: reverse; }
+.splash-vagues i:nth-child(3) { width: 105vmin; height: 85vmin; animation-duration: 18s; }
+.splash-vagues i:nth-child(4) { width: 70vmin; height: 58vmin; background: rgba(0, 0, 0, .12); animation-duration: 14s; animation-direction: reverse; }
+@keyframes splash-tourne { to { transform: rotate(360deg); } }
+.splash-centre { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 24px; animation: splash-entree .7s ease-out both; }
+@keyframes splash-entree { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
+.splash-logo { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 30px; background: var(--spa); color: var(--sp1); font-weight: 800; font-size: 46px; letter-spacing: -1px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .35), inset 0 -6px 0 rgba(0, 0, 0, .12); }
+.splash-nom { font-size: 34px; font-weight: 800; letter-spacing: -.5px; color: var(--spa); text-shadow: 0 3px 14px rgba(0, 0, 0, .3); }
+.splash-evt { font-size: 17px; font-weight: 600; max-width: 520px; line-height: 1.35; color: #fff; opacity: .95; }
+.splash-evt:empty { display: none; }
+/* Décor dans les coins */
+.splash-deco { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.splash-coin { position: absolute; font-size: clamp(34px, 9vmin, 64px); filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .3)); animation: splash-flotte 4s ease-in-out infinite; }
+.splash-hg { top: 5%; left: 6%; } .splash-hd { top: 7%; right: 7%; animation-delay: -1s; }
+.splash-bg { bottom: 7%; left: 7%; animation-delay: -2s; } .splash-bd { bottom: 5%; right: 6%; animation-delay: -3s; }
+@keyframes splash-flotte { 50% { transform: translateY(-10px) rotate(-4deg); } }
+/* Particules */
+.splash-p { position: absolute; top: -20px; display: block; border-radius: 50%; background: rgba(255, 255, 255, .85); animation: splash-tombe linear infinite; }
+.splash-p-confetti { border-radius: 2px; }
+.splash-p-etoiles { background: var(--spa); opacity: .7; animation-name: splash-brille; top: auto; bottom: -20px; }
+.splash-p-coeurs { background: #ff8fab; border-radius: 50% 50% 0 50%; transform: rotate(45deg); }
+.splash-p-petales { background: #ffd6e7; border-radius: 60% 0 60% 0; }
+.splash-p-feuilles { background: #e8a25c; border-radius: 0 70% 0 70%; }
+@keyframes splash-tombe { to { transform: translateY(110vh) rotate(540deg); } }
+@keyframes splash-brille { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: .8; } 100% { transform: translateY(-110vh); opacity: 0; } }
+/* Drapeau du Togo (fêtes nationales) : 5 bandes vert / jaune, carré rouge à l'étoile blanche */
+.splash-drapeau { position: absolute; top: 0; left: 0; right: 0; height: 90px; display: flex; flex-direction: column; opacity: .9; z-index: 1; }
+.splash-drapeau i { flex: 1; background: #006a4e; } .splash-drapeau i:nth-child(even) { background: #ffce00; }
+.splash-drapeau b { position: absolute; left: 0; top: 0; width: 54px; height: 54px; background: #d21034; color: #fff; display: grid; place-items: center; font-size: 30px; line-height: 1; }
+@media (prefers-reduced-motion: reduce) { .splash-vagues i, .splash-coin, .splash-centre { animation: none; } }
