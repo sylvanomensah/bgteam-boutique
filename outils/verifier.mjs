@@ -154,8 +154,8 @@ garde("1er Bet : bouton Modifier le contrôle quand il est déjà fait", app.inc
 // 02/01/2027 : recharge oubliée déclarée en retard puis remise à sa vraie date => l'écart doit disparaître (la date fait foi)
 garde("Crédit : une recharge remise à sa vraie date efface l'écart (la date fait foi)", app.includes('if (x.date !== r.date) return x.date > r.date;'));
 
-// 02/01/2027 : bouton « ✓ Régulariser » sur les écarts de crédit (admin + Edwige), fonction regulariser_recharge dans la base
-garde("Crédit : bouton Régulariser les écarts (admin + gestionnaire des commissions)", /const boutonRegul = \(a\) => \(isAdmin\(\) \|\| canGererCom\(\)/.test(app) && app.includes('sb.rpc("regulariser_recharge"') && fs.readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8").includes("public.can_gerer_commissions()) then raise exception 'Réservé à l''administrateur ou au gestionnaire des commissions'; end if;\n  if p_date is null or p_date > current_date"));
+// 02/01/2027 : « ✓ Effacer l'écart » (admin) — l'alerte disparaît sans modifier les chiffres
+garde("Crédit : écart effaçable par l'admin sans toucher aux chiffres", app.includes('!ecartsIgnores().includes(bq + "|" + op + "|" + l[i].date)') && app.includes('data-ecart-ok') && !app.includes("regulariser_recharge"));
 
 // 02/01/2027 : le jour du surplus affiché par défaut = la dernière date déclarée de la boutique
 garde("1er Bet : surplus du jour positionné sur la dernière date déclarée", app.includes('selR.value = jours.find((d) => db.betRem.some((r) => r.boutique === bq && r.date === d)) || jours[0]'));

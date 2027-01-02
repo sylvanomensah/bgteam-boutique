@@ -4919,48 +4919,25 @@
       for (let i = 1; i < l.length; i++) {
         if (l[i].date < depuis) continue;
         const attendu = l[i - 1].solde + acheteEntre(bq, op, l[i - 1], l[i]);
-        if (l[i].solde - attendu > 1) out.push({ bq, op, date: l[i].date, ecart: l[i].solde - attendu });
+        if (l[i].solde - attendu > 1 && !ecartsIgnores().includes(bq + "|" + op + "|" + l[i].date)) out.push({ bq, op, date: l[i].date, ecart: l[i].solde - attendu });
       }
     }));
     return out;
   }
   const ecartTxt = (a) => "+" + money0(a.ecart) + " (recharge non déclarée ?)";
-  // ✓ Régulariser (admin + Edwige) : rattacher la recharge oubliée à sa vraie date, ou la saisir à cette date
-  const boutonRegul = (a) => (isAdmin() || canGererCom() ? ' <button type="button" class="btn small success" data-regul="' + esc(a.bq + "|" + a.op + "|" + a.date + "|" + Math.round(a.ecart)) + '">✓ Régulariser</button>' : "");
-  async function regulariserEcart(bq, op, date, ecart, btn) {
-    if (!(isAdmin() || canGererCom())) return;
-    const taux = tauxOp(op), exact = Math.round(ecart / (1 + taux / 100));
-    // recharges de la même boutique / du même réseau déclarées APRÈS ce contrôle, la plus proche du montant de l'écart d'abord
-    const cands = db.crAchats.filter((x) => x.boutique === bq && x.op === op && x.date > date)
-      .sort((a, b) => Math.abs(a.montant + a.commission - ecart) - Math.abs(b.montant + b.commission - ecart)).slice(0, 8);
-    const NOUV = "➕ Nouvelle recharge (pas encore déclarée)";
-    const libs = cands.map((x) => op + " " + money0(x.montant) + " — déclarée le " + fmtDate(x.date) + " par " + (x.saisiPar || "—")).concat(NOUV);
-    const v = await editerDialog("✓ Régulariser l'écart du crédit",
-      "Écart de <b>+" + money0(ecart) + "</b> au contrôle <b>" + op + "</b> du <b>" + fmtDate(date) + "</b> — <b>" + esc(boutiqueName(bq)) + "</b>.<br>" +
-      "Choisissez la recharge oubliée et sa vraie date. Montant qui efface l'écart exactement : <b>" + money0(exact) + "</b> (+ commission " + taux + " % = " + money0(ecart) + ").<br>" +
-      "<small>Ensuite, le crédit restant repart du dernier contrôle, c'est-à-dire du montant lu sur le téléphone : l'application et la puce affichent la même chose.</small>",
-      [{ k: "rech", label: "Recharge à rattacher", options: libs, value: libs[0] },
-       { k: "date", label: "Vraie date de la recharge", type: "date", value: date },
-       { k: "montant", label: "Montant exact de la recharge (sans commission)", type: "number", value: cands[0] ? cands[0].montant : exact }]);
-    if (!v) return;
-    const x = cands[libs.indexOf(v.rech)] || null, m = Number(v.montant);
-    if (!v.date || v.date > today()) return toast("Date invalide (pas de date future).");
-    if (!(m > 0)) return toast("Montant invalide.");
-    act(async () => {
-      const r = await sb.rpc("regulariser_recharge", { p_id: x ? x.id : null, p_boutique: bq, p_op: op, p_montant: m, p_date: v.date, p_saisi: me.nom || me.email || "" });
-      if (r.error && /regulariser_recharge|schema cache|function/i.test(r.error.message || "")) {
-        // base pas encore mise à jour : l'admin le fait directement
-        if (!isAdmin()) throw new Error("Régularisation pas encore activée dans la base : prévenez l'administrateur.");
-        chk(x ? await sb.from("credit_achats").update({ date: v.date, montant: m }).eq("id", x.id)
-          : await sb.from("credit_achats").insert({ boutique: bq, cc: null, date: v.date, operateur: op, montant: m, reference: "REGUL-" + Date.now().toString(36).toUpperCase(), saisi_par: me.nom || me.email || "" }));
-      } else chk(r);
-    }, "Recharge " + op + " de " + money0(m) + " rattachée au " + fmtDate(v.date) + " : écart régularisé.", btn);
-  }
+  // ✓ Effacer l'écart (admin) : l'alerte disparaît, rien n'est modifié (recharges, crédit restant, ventes) ;
+  // le cycle en cours continue depuis le dernier contrôle. Mémorisé pour tous dans settings.ordre_blocs["ecarts-ignores"].
+  const cleEcart = (a) => a.bq + "|" + a.op + "|" + a.date;
+  function ecartsIgnores() { const l = ordresBlocs()["ecarts-ignores"]; return Array.isArray(l) ? l : []; }
+  const boutonRegul = (a) => (isAdmin() ? ' <button type="button" class="btn small success" data-ecart-ok="' + esc(cleEcart(a)) + '" title="Faire disparaître cet écart (aucun chiffre n\'est modifié)">✓ Effacer l\'écart</button>' : "");
   document.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-regul]"); if (!b) return;
+    const b = e.target.closest("[data-ecart-ok]"); if (!b || !isAdmin()) return;
     e.preventDefault(); e.stopPropagation();
-    const [bq, op, d, ec] = b.dataset.regul.split("|");
-    regulariserEcart(bq, op, d, Number(ec), b);
+    const [bq, op, d] = b.dataset.ecartOk.split("|");
+    if (!confirm("Effacer l'écart " + op + " du " + fmtDate(d) + " — " + boutiqueName(bq) + " ?\n\nL'alerte disparaît. Aucun chiffre n'est modifié : le crédit continue depuis le dernier contrôle.")) return;
+    const tout = { ...ordresBlocs(), "ecarts-ignores": [...new Set(ecartsIgnores().concat(b.dataset.ecartOk))] };
+    act(async () => { chk(await sb.from("settings").update({ ordre_blocs: tout }).eq("id", 1)); db.settings.ordreBlocs = tout; },
+      "Écart effacé : " + boutiqueName(bq) + " " + op + " du " + fmtDate(d) + ".", b);
   }, true);
   function quandSolde(r) {
     if (!r) return "aucun contrôle";
