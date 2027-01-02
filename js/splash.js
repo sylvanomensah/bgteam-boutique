@@ -89,18 +89,19 @@
   }
   var deco = document.getElementById("splash-deco"); if (deco) deco.innerHTML = h;
 
-  // Nom écrit lettre par lettre (les lettres du logo, ex. « BG » de BGTeam, en couleur)
+  // Nom écrit lettre par lettre À CÔTÉ du logo : le logo porte déjà « BG », on n'écrit que la suite (« Team ») → l'ensemble forme « BGTeam »
+  // (si le nom ne commence pas par les lettres du logo, ex. SK / SYLKOM, il est écrit en entier)
   var nomAffiche = "";
   function ecrireNom(nom) {
     nomAffiche = nom;
-    var logo = (document.getElementById("splash-logo").textContent || "").toUpperCase(), h = "";
-    for (var i = 0; i < nom.length; i++) {
-      var acc = i < logo.length && nom.charAt(i).toUpperCase() === logo.charAt(i);
-      h += '<span' + (acc ? ' class="acc"' : "") + ' style="animation-delay:' + (1.15 + i * 0.06).toFixed(2) + 's">' + (nom.charAt(i) === " " ? "&nbsp;" : nom.charAt(i).replace(/[<>&"]/g, "")) + "</span>";
+    var logo = (document.getElementById("splash-logo").textContent || "").trim(), txt = nom, h = "";
+    if (logo && nom.toUpperCase().indexOf(logo.toUpperCase()) === 0 && nom.length > logo.length) txt = nom.slice(logo.length).replace(/^\s+/, "");
+    for (var i = 0; i < txt.length; i++) {
+      h += '<span style="animation-delay:' + (1.15 + i * 0.07).toFixed(2) + 's">' + (txt.charAt(i) === " " ? "&nbsp;" : txt.charAt(i).replace(/[<>&"]/g, "")) + "</span>";
     }
     document.getElementById("splash-nom").innerHTML = h;
   }
-  ecrireNom(document.getElementById("splash-nom").textContent || "BG Team");
+  ecrireNom("BGTeam");
 
   // Nom et logo de la plateforme (BGTeam, SYLKOM…) : lus dans la configuration dès qu'elle est chargée
   document.addEventListener("DOMContentLoaded", function () {
