@@ -146,9 +146,6 @@
       return ws;
     }
   }
-  function toCsv(rows) {
-    return rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(";")).join("\r\n");
-  }
 
   // ---------- Accès Supabase ----------
   function errMsg(e) {
@@ -4209,9 +4206,6 @@
     return { total, semaines: total ? semaines : [] };
   }
   // Notification permanente en haut de l'application pour le CC qui doit remonter des fonds
-  // Remontées en espèces remises à mon CC et pas encore confirmées
-  // Service « Reçoit les espèces » supprimé le 13/11/2026 : plus de CC receveur à notifier
-  function especesAConfirmer() { return []; }
   // Fermer les annonces d'anniversaire pour la journée
   document.addEventListener("click", (e) => {
     if (!e.target.closest("[data-anniv-ok]")) return;
@@ -4246,7 +4240,6 @@
       const total = fgDuTermine(bq);
       return { total: total > 0.5 ? Math.round(total) : 0, semaines: total > 0.5 ? fgSemainesDues(bq) : [] };
     })();
-    const recus = especesAConfirmer();
     let h = "";
     // 🎂 Anniversaires du jour : message personnel pour le CC fêté, annonce pour tous les autres
     let fermes = ""; try { fermes = localStorage.getItem("anniv-ferme") || ""; } catch (e) {}
@@ -4263,11 +4256,6 @@
             '<span class="fete">🎊</span><button class="btn small" data-anniv-ok>OK</button></div>';
         }
       });
-    }
-    if (recus.length) {
-      h += '<div class="alert-line ok">💵 <span><b>Vous avez reçu en espèces ' + money0(sumMontant(recus)) + "</b> — " +
-        recus.map((x) => money0(x.montant) + " de " + esc(x.cc ? ccName(x.cc) : "l'admin") + " (" + esc(boutiqueName(x.boutique)) + ")").join(" · ") +
-        '</span> <button class="btn small success" data-view-link="compte">Voir et confirmer</button></div>';
     }
     // 🌙 Clôture du soir du crédit : rappel à tous les CC de la boutique (dès 17 h, ou si celle d'hier manque)
     // Contrôle du soir : le shift du soir ; s'il ne l'a pas fait, le contrôle d'hier passe à l'équipe du matin
@@ -5560,7 +5548,6 @@
   // Les CC déclarent chaque soir la vente du frigo (l'oubli d'hier d'abord), déduite du crédit vente restant.
   // Quand le restant atteint le seuil (5 000 par défaut), une nouvelle course est possible.
   let fsVue = (window.innerWidth <= 640 ? "stock" : "tous"), fgTab = (() => { try { return localStorage.getItem("onglet-frigo") || "ops"; } catch (e) { return "ops"; } })(), fcLignes = [{ code: "", qte: "", total: "" }];
-  const FRIGO_DEBUT = "2026-11-10";
   // Montants du frigo au centime près (prix unitaires = total ÷ quantité)
   // Montants affichés sans décimales (arrondis au franc) ; les calculs gardent les centimes
   const money2 = (n) => money(Math.round(Number(n || 0)));
@@ -5583,9 +5570,6 @@
   const dotOuverte = (bq) => db.fgDotations.find((d) => d.boutique === bq && d.statut === "Ouverte") || null;
   // Boutique du frigo : admin et CC qui dote le frigo (ex. Edwige) = celle du filtre (toutes les boutiques) ; les autres CC = la leur
   function frigoBq() { return isAdmin() || canFrigoDotation() || canCourseToutes() ? ($("#fg-boutique").value !== "ALL" ? $("#fg-boutique").value : "") : myBoutiqueCode(); }
-  const fgVenteLe = (bq, d) => db.fgVentes.find((v) => v.boutique === bq && v.date === d) || null;
-  function fgHierManquant(bq) { const h = addDays(today(), -1); return !!bq && h >= FRIGO_DEBUT && db.fgCourses.some((c) => c.boutique === bq && c.date <= h) && !fgVenteLe(bq, h); }
-  function fgCible(bq) { return fgHierManquant(bq) ? addDays(today(), -1) : today(); }
   function frigoInfo(bq, mois) {
     const courses = db.fgCourses.filter((c) => c.boutique === bq).sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt)));
     // Sorties = ventes en caisse des produits du frigo ; chacune consomme son prix d'achat (frais compris) du crédit
@@ -5612,7 +5596,6 @@
   // Boutiques qui ont un frigo (au moins une course)
   function boutiquesFrigo() { const s = new Set(db.fgCourses.map((c) => c.boutique)); return db.boutiques.filter((b) => s.has(b.code)); }
 
-  // 🛒 Proposition de rachat (CC « Courses frigo » de la boutique et admin) : meilleures ventes du frigo de la boutique
   // 🛒 Proposition d'achat (quand le frigo atteint le seuil) : produits déjà achetés d'habitude dans la boutique,
   // classés par RENTABILITÉ = vitesse de vente × marge unitaire ; quantités pour tenir 2 semaines, dans le budget de la course.
   function propositionAchat(bq) {
@@ -5643,30 +5626,6 @@
       "</tbody><tfoot><tr><td colspan=\"2\">Total</td><td class=\"n\">" + num(sumBy(liste, (x) => x.qte)) + " articles</td><td class=\"n\">" + money0(sumBy(liste, (x) => x.global)) + "</td><td></td><td></td></tr></tfoot></table></body></html>");
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-prop-achat]"); if (b) pdfPropositionAchat(b.dataset.propAchat); });
-  function renderRachat(scope) {
-    const card = $("#fg-rachat"), voir = false; // retiré de la page : remplacé par la notification « Proposition d'achat » (PDF)
-    void scope;
-    card.classList.toggle("hidden", !voir);
-    if (!voir) return;
-    const bq = scope[0].code, jours = Number($("#fg-rachat-jours").value) || 30, depuis = addDays(today(), -(jours - 1));
-    $("#fg-rachat-titre").textContent = "🛒 Proposition de rachat — " + boutiqueName(bq);
-    const g = {};
-    db.fgSorties.filter((x) => x.boutique === bq && x.date >= depuis).forEach((x) => {
-      const r = g[x.code] || (g[x.code] = { code: x.code, nom: (productByCode(x.code) || {}).nom || x.nom || x.code, qte: 0, montant: 0 });
-      r.qte += x.qte; r.montant += x.montant;
-    });
-    const lignes = Object.values(g).sort((a, b) => b.qte - a.qte || b.montant - a.montant).slice(0, 15).map((r) => {
-      const parJour = r.qte / jours, stock = Math.max(0, r2_(stockFrigoOf(r.code, bq)));
-      const tient = parJour > 0 ? Math.floor(stock / parJour) : null, aRacheter = Math.max(0, Math.ceil(parJour * 14 - stock));
-      return Object.assign(r, { parSem: r2_(parJour * 7), stock, tient, aRacheter });
-    });
-    $("#fg-rachat-rows").innerHTML = lignes.length ? lignes.map((r, i) => '<tr class="' + (r.aRacheter > 0 ? "rachat-oui" : "") + '"><td>' + (i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1) + "</td><td><b>" + esc(r.nom) + "</b></td>" +
-      '<td class="num">' + num(r.qte) + '</td><td class="num">' + num(Math.round(r.parSem * 10) / 10) + '</td><td class="num">' + num(r.stock) + "</td>" +
-      '<td class="num">' + (r.tient == null ? "—" : r.tient <= 3 ? '<b class="neg">' + r.tient + " j</b>" : r.tient + " j") + "</td>" +
-      '<td class="num">' + (r.aRacheter > 0 ? '<b class="rachat-q">' + num(r.aRacheter) + "</b>" : '<span class="pos">suffisant</span>') + '</td><td class="num">' + money0(r.montant) + "</td></tr>").join("")
-      : '<tr><td colspan="8" class="empty">Aucune vente du frigo sur cette période : pas encore de proposition.</td></tr>';
-  }
-  $("#fg-rachat-jours").addEventListener("change", () => renderRachat(frigoScope()));
   // ---------- 1er Bet ----------
   // CC autorisé « 1er Bet » (RH → Autorisations) : déclare la remontée de fonds de chaque jour de sa boutique
   // ATILAMONOU ne fait pas partie du 1er Bet (exclue de tout : menu, tableaux, notifications, exports)
@@ -6202,7 +6161,6 @@
     if (fgTab === "recap") return renderRecapFrigo(scope);
     if (fgTab === "stock") return renderStockFrigo(scope);
 
-    try { renderRachat(scope); } catch (er) { /* jamais bloquant */ }
     // Cartes (une boutique) ou tableau (plusieurs)
     const une = scope.length === 1;
     $("#fg-table-card").classList.toggle("hidden", une || !scope.length);
@@ -7764,7 +7722,6 @@
     { id: "superviseur", nom: "Superviseur", p: { entrees: true, voirStock: true, credit: true, frigoDotation: true, gereRh: true, recoitEspeces: true, bobines: "gestion" } }
   ];
   const COLS_TITRE = { entrees: "entrees", voirStock: "voir_stock", credit: "credit", frigoDotation: "frigo_dotation", gereRh: "gere_rh", recoitEspeces: "recoit_especes", bobines: "bobines" };
-  function titreDe(c) { const t = TITRES.find((x) => Object.keys(x.p).every((k) => (k === "bobines" ? c.bobines : !!c[k]) === x.p[k])); return t ? t.id : ""; }
   function renderPerms() {
     // Par défaut : ATILAMONOU
     const defBq = (db.boutiques.find((x) => /^ATILAMONOU/i.test(x.nom)) || {}).code || "ALL";

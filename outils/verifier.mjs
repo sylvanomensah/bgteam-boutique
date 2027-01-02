@@ -47,6 +47,14 @@ const fonctionsHaut = [...app.matchAll(/^ {2}(?:async )?function (\w+)\(/gm)].ma
 const fDoublons = [...new Set(fonctionsHaut.filter((x, i) => fonctionsHaut.indexOf(x) !== i))];
 garde("Aucune fonction définie deux fois", !fDoublons.length, fDoublons.join(", "));
 
+// Fonctions jamais appelées (code mort, nettoyé le 02/01/2027) : on n'en laisse plus s'accumuler
+const declarees = new Set([...app.matchAll(/(?:^|\n)\s*(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g), ...app.matchAll(/(?:^|\n)\s*(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/g)].map((m) => m[1]));
+const jamais = [...declarees].filter((n) => {
+  const e = n.replace(/\$/g, "\\$"), re = new RegExp("(?:\\.\\.\\.|(?<![\\w$.]))" + e + "(?![\\w$])", "g");
+  return (app.match(re) || []).length + (html.match(re) || []).length <= 1;
+});
+garde("Aucune fonction jamais appelée (code mort)", !jamais.length, jamais.join(", "));
+
 // ---------- 4. Sécurité ----------
 garde("Aucun jeton Supabase personnel dans le code", !/sbp_[a-z0-9]{20,}/i.test(app + html + sw));
 garde("Aucune clé service_role dans le code", !/service_role/i.test(app + lire("js/config.js")));
