@@ -1742,3 +1742,11 @@ select.sem-select { min-width: 230px; max-width: 100%; padding: 8px 12px; border
 .app-alert .prev-liste { position: static; flex-basis: 100%; transform: none; min-width: 0; max-width: none; box-shadow: none; max-height: none; }
 @media (max-width: 1023px) { .app-alert.panneau-notif { top: 62px; left: 3vw; right: 3vw; width: auto; max-height: 80vh; } }
 @media print { .cloche { display: none !important; } }
+
+/* Notifications plus compactes : l'icône et le texte restent sur la même ligne (plus de ligne vide avec l'icône seule),
+   les boutons passent dessous seulement si la place manque */
+.app-alert .alert-line { gap: 6px 10px; padding: 9px 12px; line-height: 1.35; }
+.app-alert .alert-line > span:first-of-type { flex: 1 1 220px; min-width: 0; }
+.app-alert .alert-line > br { display: none; }
+.app-alert.panneau-notif { gap: 6px; }
+@media (max-width: 640px) { .app-alert .alert-line { padding: 8px 10px; font-size: .84rem; } .app-alert .alert-line > span:first-of-type { flex-basis: 160px; } }
