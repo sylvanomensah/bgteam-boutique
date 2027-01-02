@@ -4439,9 +4439,26 @@
     const bioAct = bioInfo();
     if (me && bioOk && !propose && !(bioAct && bioAct.uid === me.id))
       h = '<div class="alert-line ok">👆 <span><b>Connectez-vous avec votre empreinte</b> — plus besoin de taper le mot de passe sur cet appareil.</span><button class="btn small success" data-bio-oui>Activer</button> <button class="btn small" data-bio-non>Plus tard</button></div>' + h;
-    el.innerHTML = h;
-    el.classList.toggle("hidden", !h);
+    // 🔔 Les notifications sont rangées derrière la cloche : le chiffre indique leur nombre, un clic ouvre le panneau
+    const nb = (h.match(/class="alert-line/g) || []).length;
+    el.innerHTML = nb ? '<div class="notif-tete"><b>🔔 Notifications (' + nb + ")</b>" + '<button type="button" class="btn small" data-cloche-fermer>✕ Fermer</button></div>' + h : "";
+    el.classList.toggle("hidden", !nb || !clocheOuverte);
+    document.querySelectorAll("[data-cloche]").forEach((b) => {
+      const n = b.querySelector(".cloche-n"); n.textContent = nb > 99 ? "99+" : String(nb); n.classList.toggle("hidden", !nb);
+      b.classList.toggle("a-lire", nb > 0); b.title = nb ? nb + " notification" + (nb > 1 ? "s" : "") : "Aucune notification";
+    });
   }
+  let clocheOuverte = false;
+  function ouvrirCloche(oui) { clocheOuverte = oui; const el = $("#app-alert"); el.classList.toggle("hidden", !oui || !el.innerHTML); }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-cloche]")) return ouvrirCloche(!clocheOuverte);
+    if (e.target.closest("[data-cloche-fermer]")) return ouvrirCloche(false);
+    if (!clocheOuverte) return;
+    const dedans = e.target.closest("#app-alert");
+    // clic en dehors du panneau, ou sur une action (Voir, Faire…) : on referme ; la liste « Prévenir » reste ouverte
+    if (!dedans || (e.target.closest("button, a") && !e.target.closest("[data-prev-ouvrir]"))) ouvrirCloche(false);
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && clocheOuverte) ouvrirCloche(false); });
   $("#rt-boutique").addEventListener("change", () => { $("#rt-info").textContent = "Solde bénéfice disponible : " + money0(soldesOf($("#rt-boutique").value).benefice) + "."; });
   $("#rt-save").addEventListener("click", (e) => {
     const bq = $("#rt-boutique").value, montant = Number($("#rt-montant").value);

@@ -135,6 +135,10 @@ garde("Écran de démarrage : fermeture automatique garantie", /ecoule > 8000/.t
 // Notifications encombrées (02/01/2027) : un seul bouton « Prévenir » par notification, CC de service seulement
 garde("Prévenir : un seul bouton par notification, CC de service", app.includes("data-prev-ouvrir") && /function ccAPrevenir\(bq, droit\)[\s\S]{0,400}enServiceMaintenant\(c\.code\)[\s\S]{0,120}\.slice\(0, 2\)/.test(app));
 
+// Notifications rangées derrière la cloche 🔔 avec le nombre (02/01/2027) : menu (ordinateur) + barre du haut (téléphone)
+garde("Cloche des notifications avec le nombre", (html.match(/class="cloche" data-cloche/g) || []).length === 2 && html.includes('id="app-alert" class="app-alert panneau-notif hidden') &&
+  /const nb = \(h\.match\(\/class="alert-line\/g\)/.test(app) && /el\.classList\.toggle\("hidden", !nb \|\| !clocheOuverte\)/.test(app));
+
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)
 garde("Frigo : seuil de dotation sur la valeur réelle du stock", /seuilAtteint: [^\n]*stockAchat <= db\.settings\.frigoSeuil/.test(app));
 

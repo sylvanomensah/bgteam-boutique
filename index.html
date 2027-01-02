@@ -111,6 +111,7 @@
     </button>
     <span class="logo sm">BG</span>
     <strong id="m-title">BGTeam</strong>
+    <button type="button" class="cloche" data-cloche aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="cloche-n hidden">0</span></button>
   </div>
   <div class="nav-overlay no-print" id="nav-overlay"></div>
   <header class="topbar no-print" id="sidebar">
@@ -120,6 +121,7 @@
         <strong id="brand-name">BGTeam</strong>
         <small>Gestion de boutique</small>
       </div>
+      <button type="button" class="cloche" data-cloche aria-label="Notifications" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="cloche-n hidden">0</span></button>
       <button type="button" class="brand-plus admin-only" id="brand-plus" title="Changer de plateforme">⇄</button>
       <div class="plat-menu hidden" id="plat-menu"></div>
     </div>
@@ -150,7 +152,8 @@
   </header>
 
   <main>
-    <div id="app-alert" class="app-alert hidden no-print"></div>
+    <!-- 🔔 Panneau des notifications (ouvert par la cloche du menu / de la barre du haut) -->
+    <div id="app-alert" class="app-alert panneau-notif hidden no-print"></div>
     <!-- TABLEAU DE BORD -->
     <section id="view-dashboard" class="view">
       <div class="toolbar"><h1 style="margin:0;margin-right:auto">Tableau de bord</h1>
