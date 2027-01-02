@@ -105,7 +105,7 @@ garde("Excédent : compté dans ce qui couvre la semaine", /function resteRemSem
 // Notification « Fonds non remontés » restée affichée alors que c'était réglé (31/12/2026) :
 // toutes les alertes doivent compter l'excédent utilisé et l'excédent disponible
 garde("Alertes de fonds : même calcul que le cadre « Remonter les fonds »", !/non remontés[^\n]*sumMontant\(remonteesOf|sumMontant\(remonteesOf\([^\n]*non remontés/.test(app) &&
-  (app.match(/resteAlerteSem\(/g) || []).length >= 6 && /function fgDuTermine\(bq\)[^\n]*excedentDispo\(bq\)/.test(app));
+  (app.match(/resteAlerteSem\(/g) || []).length >= 3 && /function fgDuTermine\(bq\)[^\n]*excedentDispo\(bq\)/.test(app));
 garde("Bandeau « Fonds à remonter » du CC : même calcul (fgDuTermine)", /const total = fgDuTermine\(bq\);/.test(app) && (app.match(/resteARemonter\(/g) || []).length <= 4,
   "un nouvel usage de resteARemonter(…) calcule sans l'excédent : passer par fgDuTermine / fgSemainesDues / resteAlerteSem");
 garde("Pas de « reste à remonter » calculé sans l'excédent utilisé", (app.match(/sumMontant\(remonteesOf\(/g) || []).length <= 1, "utiliser couvertRem(…) ou resteRemSemaine(…)");
@@ -138,6 +138,9 @@ garde("Prévenir : un seul bouton par notification, CC de service", app.includes
 // Notifications rangées derrière la cloche 🔔 avec le nombre (02/01/2027) : menu (ordinateur) + barre du haut (téléphone)
 garde("Cloche des notifications avec le nombre", (html.match(/class="cloche" data-cloche/g) || []).length === 2 && html.includes('id="app-alert" class="app-alert panneau-notif hidden') &&
   /const nb = \(h\.match\(\/class="alert-line\/g\)/.test(app) && /el\.classList\.toggle\("hidden", !nb \|\| !clocheOuverte\)/.test(app));
+
+// Carte « À surveiller » (cartes par boutique) retirée du tableau de bord le 02/01/2027 : tout passe par la cloche
+garde("Carte « À surveiller » retirée (admin et Edwige)", !/suiviBoutiques|id="tb-alerts"|id="dc-suivi"/.test(app + html));
 
 // Frigo du 31/12/2026 : seuil de dotation sur la VALEUR RÉELLE du stock (pas le crédit gonflé par les frais de course)
 garde("Frigo : seuil de dotation sur la valeur réelle du stock", /seuilAtteint: [^\n]*stockAchat <= db\.settings\.frigoSeuil/.test(app));
