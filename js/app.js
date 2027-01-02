@@ -1539,6 +1539,10 @@
     const bqs = boutiquesFrigo(), sel = $("#dfg-boutique"), cur = sel.value || "ALL";
     sel.innerHTML = '<option value="ALL">Toutes les boutiques</option>' + bqs.map((b) => '<option value="' + esc(b.code) + '">' + esc(b.nom) + "</option>").join("");
     sel.value = cur === "ALL" || bqs.some((b) => b.code === cur) ? cur : "ALL";
+    // Filtre Mois / Année : classement, ventes du frigo et remontées validées du mois choisi (mois en cours par défaut, pas de mois futur)
+    const mi = $("#dfg-mois"); mi.max = today().slice(0, 7);
+    if (!mi.value || mi.value > mi.max) mi.value = today().slice(0, 7);
+    const moisF = mi.value, libM = fmtMonth(moisF + "-01"), moisCourant = moisF === today().slice(0, 7);
     // Liste des boutiques (avec frigo) qui n'ont fait aucune vente du frigo hier
     try {
       const hier = addDays(today(), -1);
@@ -1548,16 +1552,16 @@
     } catch (e) { $("#dc-sansvente").innerHTML = ""; }
     // 🏆 Performance des frigos : classement des boutiques par ventes du frigo du mois (toutes les boutiques)
     try {
-      const moisP = today().slice(0, 7);
+      const moisP = moisF;
       const cl = bqs.map((x) => ({ b: x, v: sumBy(db.fgSorties.filter((y) => y.boutique === x.code && y.date.slice(0, 7) === moisP), (y) => y.montant) }))
         .sort((p, q) => q.v - p.v);
       const med = ["🥇", "🥈", "🥉"];
-      $("#dfg-podium").innerHTML = cl.length ? '<span class="fg-podium-t">🏆 Performance du mois :</span>' + cl.map((x, i) =>
+      $("#dfg-podium").innerHTML = cl.length ? '<span class="fg-podium-t">🏆 Performance ' + (moisCourant ? "du mois" : "de " + esc(libM)) + " :</span>" + cl.map((x, i) =>
         '<span class="fg-rang' + (i < 3 ? " top" : "") + '">' + (med[i] || (i + 1) + "e") + " <b>" + esc(x.b.nom) + "</b> <small>" + money0(x.v) + "</small></span>").join("") : "";
     } catch (er) { $("#dfg-podium").innerHTML = ""; }
     // Cases (comme le Crédit télécom) : ventes du frigo, remontées validées / à valider, reste à remonter
     try {
-      const scope = sel.value === "ALL" ? bqs : bqs.filter((x) => x.code === sel.value), codes = scope.map((x) => x.code), mois = today().slice(0, 7), lc = mondayOf(today());
+      const scope = sel.value === "ALL" ? bqs : bqs.filter((x) => x.code === sel.value), codes = scope.map((x) => x.code), mois = moisF, lc = mondayOf(today());
       const ventes = db.fgSorties.filter((x) => codes.includes(x.boutique));
       const rems = db.remontees.filter((r) => codes.includes(r.boutique));
       const recuMois = sumBy(rems.filter((r) => r.statut === "Reçue" && r.semaine.slice(0, 7) === mois), (r) => r.montant);
@@ -1566,9 +1570,9 @@
       const enCoursDe = (bq) => Math.max(0, r2_(ventesDeclarees(bq, lc, weekEnd(lc)) - couvertRem(remonteesOf(bq, lc))));
       const reste = r2_(sumBy(scope, (x) => fgDuTermine(x.code) + enCoursDe(x.code)));
       $("#dfg-kpis").innerHTML = kpiHtml([
-        [sel.value === "ALL" ? "Ventes du frigo — toutes les boutiques" : "Ventes du frigo — " + esc(scope[0] ? scope[0].nom : ""), money0(sumBy(ventes.filter((x) => x.date.slice(0, 7) === mois), (x) => x.montant)), "", 'title="Ventes du frigo en caisse ce mois-ci"'],
+        [(sel.value === "ALL" ? "Ventes du frigo — toutes les boutiques" : "Ventes du frigo — " + esc(scope[0] ? scope[0].nom : "")) + " (" + esc(libM) + ")", money0(sumBy(ventes.filter((x) => x.date.slice(0, 7) === mois), (x) => x.montant)), "", 'title="Ventes du frigo en caisse ce mois-ci"'],
         ["Ventes de la semaine", money0(sumBy(ventes.filter((x) => x.date >= lc), (x) => x.montant)), "", 'title="À remonter le lundi ' + fmtDate(addDays(lc, 7)) + '"'],
-        ["Remonté (validé) ce mois", money0(recuMois), "hero-good"],
+        [moisCourant ? "Remonté (validé) ce mois" : "Remonté (validé) — " + esc(libM), money0(recuMois), "hero-good"],
         ["Déclaré, à valider", money0(attente), attente > 0 ? "warn" : ""],
         ["Reste à remonter", money0(reste), reste > 0 ? "danger" : "hero-good", 'title="Semaines terminées pas encore remontées + reste de la semaine en cours"']
       ]);
@@ -1576,6 +1580,7 @@
     try { renderDashFrigo(sel.value); } catch (er) { /* jamais bloquant */ }
   }
   $("#dfg-boutique").addEventListener("change", () => renderDashFg());
+  $("#dfg-mois").addEventListener("change", () => renderDashFg());
   function renderDashFrigo(selVal) {
     const telDe = (cc) => { const f = (db.fiches || []).find((x) => String(x.cc) === String(cc)); return f ? f.telephone || "" : ""; };
     const avecFrigo = new Set(boutiquesFrigo().map((b) => b.code));
