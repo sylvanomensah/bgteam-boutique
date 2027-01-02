@@ -6067,6 +6067,8 @@
       // changement de boutique ou de période : on affiche SES GG (ou des champs vides), jamais ceux de la boutique précédente
       if ($("#bet-rapide").dataset.per !== bq + perK) { $("#bet-rapide").value = dj ? dj.rapide : ""; $("#bet-zone").value = dj ? dj.zone : ""; betMajEcart(); }
       $("#bet-rapide").dataset.per = bq + perK;
+      // contrôle déjà enregistré : le bouton devient « Modifier le contrôle »
+      $("#bet-save").textContent = dj ? "✏ Modifier le contrôle" : "Enregistrer le contrôle";
     }
     $("#bet-rows").innerHTML = liste.length ? liste.map((r) => {
       const canDel = isAdmin() || (r.createdBy === me.id && Date.now() - new Date(r.createdAt).getTime() < EDIT_WINDOW_MS);
@@ -6137,7 +6139,7 @@
       "\nÉcart : " + (ec > 0 ? "+" : "") + money0(ec) + "\n\nConfirmer ?")) return;
     act(async () => {
       chk(await sb.from("bet_saisies").upsert({ boutique: bq, date: d, ...v, saisi_par: me.nom || me.email || "" }, { onConflict: "boutique,date" }));
-      ["#bet-rapide", "#bet-zone", "#bet-fonds"].forEach((id) => { $(id).value = ""; });
+      $("#bet-rapide").dataset.per = ""; // après l'enregistrement, les champs réaffichent les GG enregistrés
     }, "1er Bet enregistré : écart " + (ec > 0 ? "+" : "") + money0(ec) + ".", e.target);
   });
   $("#bet-rows").addEventListener("click", (e) => {

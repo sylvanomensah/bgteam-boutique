@@ -148,6 +148,9 @@ garde("1er Bet : les champs GG sont vidés quand la boutique choisie n'a pas de 
 // 02/01/2027 : badge « Contrôle fait / non fait » dans 1er Bet
 garde("1er Bet : badge contrôle fait / non fait", html.includes('id="bet-etat"') && app.includes('"⚠ Contrôle non fait"') && app.includes('"✅ Contrôle fait"'));
 
+// 02/01/2027 : contrôle déjà fait => bouton « Modifier le contrôle »
+garde("1er Bet : bouton Modifier le contrôle quand il est déjà fait", app.includes('"✏ Modifier le contrôle"'));
+
 // Rubrique « 1er Bet » du tableau de bord (02/01/2027) : balance et vente par mois / boutique, comparaison des exercices ; réservée à admin, Nic, Edwige
 garde("Tableau de bord : rubrique 1er Bet (balance réservée à admin / Nic / Edwige)", html.includes('id="dash-bet"') && /function renderDashBet\(\) \{\s*if \(!peutObjBet\(\)\) return;/.test(app) && /dashBetPage = on && peutObjBet\(\)/.test(app));
 
